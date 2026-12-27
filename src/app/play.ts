@@ -91,7 +91,7 @@ export class Play {
   private fresh(state: State, hello = false) {
     this.save = { v: 1, now: state, undo: [], starts: Object.assign([], { [state.round]: structuredClone(state) }), played: [], dealt: [...state.trays], pages: [] }; const city = hello && state.run > 1; this.open(city); if (!city) return
     const n = RUNS.find((r) => r.id === state.run)!.rounds.length
-    this.busy = true; void this.toast(h('b', null, 'Новый город'), h('small', null, `До ворот ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`), 1.6).then(() => { this.busy = false; this.sync(); this.newTurn() })
+    this.busy = true; void this.toast(h('b', null, 'Новый город'), h('small', null, `До ворот ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`), state.run === 2 && h('small', null, 'Улицу больше не меняют'), state.run === 2 ? 2.4 : 1.6).then(() => { this.busy = false; this.sync(); this.newTurn() })
   }
   private open(quiet = false) { const s = this.state; this.busy = false; this.hand = null; this.signs.el.classList.remove('away'); this.hud.el.classList.remove('away'); void this.p.field.night(false, 0); this.p.sound.place(s.phase === 'lost' || s.phase === 'won' ? s.phase : 'town'); this.p.field.set(s.blocks); void this.p.field.room(s.rules.length, 0); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') { if (!quiet) this.newTurn() } else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else if (s.phase === 'lost') { this.think(); void this.ending() } else { this.busy = true; void this.finale().then(() => { this.busy = false; void this.ending() }) } }
   private keep() { keep(this.save, this.profile) }
@@ -141,6 +141,7 @@ export class Play {
       price: empty(() => (payable(this.state) ? placeOf(this.hud.trayEl(this.state.trays.findIndex(Boolean)), 'top') : null)),
       wide: held(() => { const x = [...this.hintMap!.values()].find((q) => spill(this.now, q) !== 0); return x ? this.signs.column(x.block) : null }),
       bites: empty(() => around(this.now.bites.map((id) => this.signs.tile(id)), 'bottom')), cheese: empty(() => { const b = this.shown.find((x) => x.plots.some((q) => q?.kind === 'cheesery')); return b ? this.signs.column(b.id) : null }),
+      domes: held(() => placeOf(this.hud.holeEl()?.closest('.road'), 'right')),
       gray: ok(() => { const p = this.now.plates.find((q) => q.never); return p ? this.signs.column(p.block) : null }),
       sum: empty(() => { const p = this.now.plates.find((q) => q.parts.length > 1); return p ? this.signs.column(p.block) : null }), belly: empty(() => placeOf(this.hud.bellyEl, 'right')), order: empty(() => placeOf(this.hud.orderEl, 'bottom')),
     }

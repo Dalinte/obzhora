@@ -9,7 +9,7 @@ export const NEWS: News[] = [
   { id: 'upgrade', title: 'Улучшение', text: 'Поставь такое же здание поверх старого.', scene: 'same-house-stacks' },
   // забег 2
   { id: 'fish', title: 'Рыбная лавка', text: 'Сразу 12 сытости, потом −3 каждый ход.', building: 'fishery', scene: 'fish-fades-along-the-road' },
-  { id: 'hungry', title: 'Голодный ход', text: 'В этот ход еды не хватит: он съест два квартала.', scene: 'red-cloche-means-two-blocks' },
+  { id: 'hungry', title: 'Голодный ход', text: 'Красный колпак: если не строить, он съест столько кварталов.', scene: 'red-cloche-means-two-blocks' },
   { id: 'oven', title: 'Печь', text: 'Каждый ход +2 всему, что растёт рядом.', building: 'oven', scene: 'oven-warms-around' },
   { id: 'order', title: 'Заказ', text: 'Подай это блюдо до привала и получи подарок.', scene: 'order-becomes-a-gift' },
   { id: 'cellar', title: 'Погреб', text: 'Каждый ход +5 сыру и рыбе рядом.', building: 'cellar', scene: 'cellar-helps-cheese-and-fish' },
