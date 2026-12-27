@@ -59,8 +59,9 @@ function openRound(s: State, log: Log) {
   const bag = Object.keys(pool(s)), maker = (needs: readonly string[]) => bag.find((k) => needs.includes(buildingOf(k).product ?? ''))
   const can = DISHES.filter((d) => d.needs.length === 2 && maker(d.needs) && s.blocks.slice(1, 4).some((b) => b.plots.includes(null) && d.needs.includes(b.wild.product)) && !s.blocks.some((b) => serve(b)?.id === d.id))
   if (!can.length) return
-  const d = pick(s.rng.order, can)
-  s.order = d.id; s.promised = maker(d.needs)!
+  // Одно и то же подряд скучно: сначала то, чего он в этом городе ещё не просил.
+  const asked = s.asked ?? [], fresh = can.filter((d) => !asked.includes(d.id)), d = pick(s.rng.order, fresh.length ? fresh : can)
+  s.asked = [...asked, d.id]; s.order = d.id; s.promised = maker(d.needs)!
   log.say({ e: 'order', dish: d.id })
 }
 /** Новый ход: подносы из сценария или из мешка. */
@@ -69,7 +70,7 @@ function deal(s: State, log: Log) {
   if (turn.with && !trays.includes(turn.with)) trays[0] = turn.with
   if (s.promised && s.turn < 2) {
     if (trays.includes(s.promised)) s.promised = null
-    else if (!turn.trays && (s.turn === 1 || int(s.rng.order, 0, 1))) { trays[trays.length - 1] = s.promised; s.promised = null }
+    else if (!turn.trays && (s.turn === 1 || int(s.rng.order, 0, 1))) { trays[trays.findLastIndex((k) => k !== turn.with)] = s.promised; s.promised = null } // новинку с карточки не вытесняет
   }
   s.builds = Math.min(s.rules.builds, trays.length)
   while (trays.length < n) trays.push(null)

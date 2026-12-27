@@ -134,6 +134,23 @@ test('крошки покупают лишнюю постройку, когда 
   const poor = { ...s, crumbs: 1 }; assert.deepEqual(hints(poor, 0), []); assert.equal(apply(poor, { do: 'place', tray: 0, block: h[0]!.block, plot: h[0]!.plot }).refusal, 'noCrumbs')
   const early = { ...s, open: s.open.filter((x) => x !== 'crumbs') }; assert.equal(apply(early, { do: 'place', tray: 0, block: h[0]!.block, plot: h[0]!.plot }).refusal, 'noBuilds')
 })
+test('новое здание с карточки лежит на подносе, даже когда туда просится здание под заказ', () => {
+  let turns = 0; const lost: string[] = []
+  for (const id of [2, 3]) for (let seed = 1; seed <= 150; seed++) {
+    let s = startRun(id, `новое-${seed}`).state; const see = () => { const w = roundOf(s).turns[s.turn]!.with; if (!w || s.phase !== 'build') return; turns++; if (!s.trays.includes(w)) lost.push(`${id}.${s.round + 1} зерно ${seed}`) }
+    // Город накормлен заранее: проверяем только подносы, до каждого раунда надо дойти.
+    for (let n = 0; n < 60 && s.phase !== 'won' && s.phase !== 'lost'; n++) { if (s.phase === 'camp') { s = must(s, { do: 'go' }).state; see(); continue } if (s.phase === 'gift') { s = must(s, { do: 'gift', pick: 0 }).state; continue } s.beast.belly = 999; s = must(s, { do: 'ring' }).state }
+  }
+  assert.ok(turns > 500, `проверено ${turns}`); assert.deepEqual(lost, [])
+})
+test('зверь не просит одно и то же блюдо подряд, пока может попросить другое', () => {
+  let same = 0, all = 0
+  for (const id of [2, 3]) for (let seed = 1; seed <= 60; seed++) {
+    let s = startRun(id, `заказ-${seed}`).state, was: string | null = null
+    for (let n = 0; n < 60 && s.phase !== 'won' && s.phase !== 'lost'; n++) { if (s.phase === 'camp') { s = must(s, { do: 'go' }).state; if (s.order) { all++; if (s.order === was) same++; was = s.order } continue } if (s.phase === 'gift') { s = must(s, { do: 'gift', pick: 0 }).state; continue } s.beast.belly = 999; s = must(s, { do: 'ring' }).state }
+  }
+  assert.ok(all > 200 && same / all < 0.02, `подряд ${same} из ${all}`)
+})
 test('от чего отказался, то в следующем подарке не предлагают, пока есть другое', () => {
   for (const seed of ['раз', 'два', 'три', 'четыре']) {
     let s = startRun(2, seed).state; const seen: string[][] = []; Object.assign(s, { phase: 'gift', gifts: ['spoon', 'cloth'] })

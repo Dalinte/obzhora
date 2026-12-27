@@ -208,6 +208,7 @@ export interface State {
   crumbs: number
   tools: ToolId[]
   order: DishId | null    // заказанное блюдо, пока его не подали
+  asked?: DishId[]        // что зверь уже заказывал в этом городе; в старых сохранениях поля нет
   promised: BuildingId | null  // здание для заказа: точно окажется на подносе в первые два хода раунда
   gifts: ToolId[]         // из чего выбирать, пока phase равна 'gift'
   known: DishId[]         // открытые страницы: из профиля и из этого забега
