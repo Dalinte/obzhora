@@ -61,12 +61,12 @@ def bee(m, x, y, z, size=.07, tilt=0):
 
 
 def honey():
-    m = Part('honey', rough=.006); z = -.06; coils = [(.335, .02), (.385, .16), (.385, .31), (.35, .46), (.285, .60), (.20, .73), (.115, .84)]; prof = [(.30, 0)]
+    m = Part('honey', rough=.006); z = -.03; coils = [(.335, .02), (.385, .16), (.385, .31), (.35, .46), (.285, .60), (.20, .73), (.115, .84)]; prof = [(.30, 0)]
     # Улей из жгутов: каждый виток валиком, между витками глубокая складка.
     for i, (r, y) in enumerate(coils): prof += [(r, y + .035), (r * 1.0, y + .095)] + ([((r + coils[i + 1][0]) / 2 - .045, coils[i + 1][1] - .012)] if i < 6 else [(.05, y + .16), (0, y + .165)])
-    lift = .18; v, f = lathe([(r, y + lift) for r, y in prof], 13, (0, 0, z), lump=.012); deep = np.array([0] + [k for i in range(7) for k in ((1, 1, 0) if i < 6 else (1, 1, 1, 1))], float); m.add(v, f, mix('coil', 'honey', np.repeat(deep, 13)) * (.92 + .16 * step(lift, 1.05, v[:, 1]))[:, None])
+    lift = .18; v, f = lathe([(r, y + lift) for r, y in prof], 13, (0, 0, z), squash=.90, lump=.012); deep = np.array([0] + [k for i in range(7) for k in ((1, 1, 0) if i < 6 else (1, 1, 1, 1))], float); m.add(v, f, mix('coil', 'honey', np.repeat(deep, 13)) * (.92 + .16 * step(lift, 1.05, v[:, 1]))[:, None])
     # Лаз в верхней половине, из него тянется капля мёда.
-    y, front, tilt = .62, z + .365, turn(-12); o = lambda s: put(s, (0, y, front), tilt); m.add(*o(ball((.088, .098, .03), sides=12, rows=3, cut=.5)), 'lair'); m.add(*o(hoop(.105, .034, 5, 11, flat=.9)), 'honeylight', .4)
+    y, front, tilt = .62, z + .332, turn(-12); o = lambda s: put(s, (0, y, front), tilt); m.add(*o(ball((.088, .098, .03), sides=12, rows=3, cut=.5)), 'lair'); m.add(*o(hoop(.105, .034, 5, 11, flat=.9)), 'honeylight', .4)
     m.add(*rope([(.03, y - .09, front + .035), (.035, y - .17, front + .055), (.035, y - .25, front + .062), (.035, y - .315, front + .055)], [.032, .036, .034, .050], 7, up=(0, 0, 1), cap=1, tail=2), 'drip', .7); m.add(*rope([(-.045, y - .10, front + .03), (-.05, y - .16, front + .045)], [.026, .034], 6, up=(0, 0, 1), cap=1, tail=2), 'drip', .7)
     m.add(*lathe([(.37, 0), (.38, .06), (.32, .17), (.29, .20)], 9, (0, 0, z), lump=.03), 'bark'); bee(m, -.47, .93, .10, .085, 14); bee(m, .45, .66, .16, .078, -10)
     for x, yy, a in ((.30, .20, -35), (.38, .16, -62), (-.34, .18, 48)): m.add(*put(petal(.27, .10, bend=.2, puff=.03), (x, yy, .10), turn(-18, 0, a)), 'leaf')
