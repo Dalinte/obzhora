@@ -8,147 +8,15 @@
 За какими точками головы идут глаза, брови и щёки, когда рот меняется, записано в extras узла head.
 Цвет и мягкая тень лежат в вершинах, прозрачность цвета значит влажность: 1 сухой пластилин, 0 мокрый язык.
 """
-import json, math, os, struct, sys
-import numpy as np
-from mathutils import Vector, noise
-from mathutils.bvhtree import BVHTree
+import math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from clay import *
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'beast.glb')
-RAD = math.pi / 180
-
-PAINT = {
+PAINT.update({
     'head': '#b6d9a8', 'back': '#8ebd92', 'paw': '#bcd49a', 'belly': '#f3dfa6', 'lip': '#8a4a3c', 'cheek': '#fb9285', 'knob': '#ffdf62',
     'mouth': '#9c443f', 'deep': '#4e1517', 'tongue': '#f2776f', 'groove': '#d2504f', 'eye': '#fff5e2', 'dark': '#4a2616', 'toe': '#9a5a3e',
     'wing': '#93c395', 'skin': '#fbe8c2', 'rib': '#f6dcab', 'spark': '#fff8e8',
-}
-
-
-# --- мелочи ------------------------------------------------------------------
-def lin(value):
-    v = PAINT.get(value, value).lstrip('#'); c = np.array([int(v[i:i + 2], 16) / 255 for i in (0, 2, 4)])
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
-
-def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
-def step(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
-def bell(x, w): return np.exp(-(np.asarray(x, float) / w) ** 2)
-
-
-def turn(x=0, y=0, z=0):
-    """Поворот в градусах, порядок YXZ, как у Three.js."""
-    a, b, c = x * RAD, y * RAD, z * RAD
-    X = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
-    Y = np.array([[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]])
-    Z = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
-    return Y @ X @ Z
-
-
-def lumps(p, size=1.0, seed=0.0):
-    """Неровность руки: плавные вмятины и бугры."""
-    out = np.empty(len(p))
-    for i, (x, y, z) in enumerate(p):
-        out[i] = noise.noise(Vector((x * 1.3 + seed, y * 1.3, z * 1.3))) + .42 * noise.noise(Vector((x * 3.1, y * 3.1 + seed, z * 3.1)))
-    return out * size
-
-
-# --- части -------------------------------------------------------------------
-PARTS = []
-
-
-class Part:
-    """Узел модели: куски сетки, ось вращения и формы."""
-    def __init__(self, name, at=(0, 0, 0), parent=None, material='matte', rough=.012, shade=1.0, extras=None):
-        self.name, self.at, self.parent, self.material, self.rough, self.shade, self.extras = name, np.array(at, float), parent, material, rough, shade, extras or {}
-        self.v, self.f, self.c, self.n, self.shapes, self.solid, self.turn = [], [], [], 0, {}, [], np.eye(3)
-        PARTS.append(self)
-
-    def add(self, verts, faces, paint, wet=0.0, shapes=None, solid=False):
-        """verts: точки, faces: тройки и четвёрки, paint: имя цвета или массив цветов по точкам. shapes: имя -> точки той же сетки. solid: True, если кусок замкнут, или замкнутая форма (точки, грани), внутри которой ничего не видно."""
-        verts = np.asarray(verts, float); c = np.empty((len(verts), 4)); c[:, :3] = lin(paint) if isinstance(paint, str) else paint; c[:, 3] = 1 - np.asarray(wet, float)
-        tri = []
-        for f in faces: tri += [(f[0], f[1], f[2])] if len(f) == 3 else [(f[0], f[1], f[2]), (f[0], f[2], f[3])]
-        self.solid.append(solid); self.v.append(verts); self.c.append(c); self.f.append(np.array(tri, int) + self.n)
-        for name in set(self.shapes) | set(shapes or {}):
-            self.shapes.setdefault(name, [None] * (len(self.v) - 1)); self.shapes[name].append(np.asarray(shapes[name], float) if shapes and name in shapes else None)
-        self.n += len(verts); return self
-
-    def world(self):
-        p, out = self, np.zeros(3)
-        while p: out = out + p.at; p = next((q for q in PARTS if q.name == p.parent), None)
-        return out
-
-    def cull(self):
-        """Убирает грани, которые целиком сидят внутри другого куска той же части: их никто не увидит."""
-        if len(self.v) < 2 or self.shapes: return
-        start = np.cumsum([0] + [len(v) for v in self.v]); trees = [None if not s else BVHTree.FromPolygons([tuple(p) for p in s[0]], s[1]) if isinstance(s, tuple) else BVHTree.FromPolygons([tuple(p) for p in v], (f - n).tolist()) for v, f, n, s in zip(self.v, self.f, start, self.solid)]
-        for i, v in enumerate(self.v):
-            deep = np.zeros(len(v), bool)
-            for j, tree in enumerate(trees):
-                if j == i or not tree: continue
-                for k, q in enumerate(v):
-                    at, nor, _, far = tree.find_nearest(Vector(q)); deep[k] |= far > .02 and (Vector(q) - at).dot(nor) < 0
-            self.f[i] = self.f[i][~deep[self.f[i] - start[i]].all(1)]
-
-    def bake(self):
-        if not self.v: return
-        self.cull()
-        self.V, self.F, self.C = np.vstack(self.v), np.vstack(self.f), np.vstack(self.c)
-        self.S = {k: np.vstack([b if a is None else a for a, b in zip(s + [None] * (len(self.v) - len(s)), self.v)]) for k, s in self.shapes.items()}
-        # Нулевые треугольники у полюсов ничего не рисуют.
-        a, b, c = (self.V[self.F[:, i]] for i in range(3)); keep = np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-9
-        for s in self.S.values(): a, b, c = (s[self.F[:, i]] for i in range(3)); keep |= np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-9
-        self.F = self.F[keep]
-        if self.rough:
-            bump = lumps(self.V + self.world(), self.rough)[:, None]; self.N = normals(self.V, self.F); self.V = self.V + self.N * bump
-            for k in self.S: self.S[k] = self.S[k] + normals(self.S[k], self.F) * bump
-        self.N = normals(self.V, self.F); self.SN = {k: normals(s, self.F) for k, s in self.S.items()}
-
-
-def normals(v, f):
-    """Гладкие нормали. Точки, которые совпали местом (шов цвета, полюс), получают общую."""
-    a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; n = np.zeros_like(v); face = np.cross(b - a, c - a)
-    # Вес угла, а не площади: иначе узкие полюса заваливаются.
-    for p, q, r, i in ((a, b, c, 0), (b, c, a, 1), (c, a, b, 2)):
-        w = np.arccos(np.clip((unit(q - p) * unit(r - p)).sum(1), -1, 1)); np.add.at(n, f[:, i], unit(face) * w[:, None])
-    _, inv = np.unique(np.round(v, 5), axis=0, return_inverse=True); s = np.zeros((inv.max() + 1, 3)); np.add.at(s, inv.ravel(), n); return unit(s[inv.ravel()])
-
-
-def sheet(P, around=True, flip=False):
-    """Сетка из строк точек P[строка][столбец]: грани смотрят наружу, если строки идут снизу вверх, а столбцы против часовой."""
-    r, c = P.shape[:2]; f = []
-    for i in range(r - 1):
-        for j in range(c if around else c - 1):
-            k = (j + 1) % c; q = (i * c + j, i * c + k, (i + 1) * c + k, (i + 1) * c + j); f.append(q[::-1] if flip else q)
-    return P.reshape(-1, 3), f
-
-
-def ball(radii, at=(0, 0, 0), rot=None, sides=14, rows=9, cut=1.0):
-    """Эллипсоид, полюс смотрит на +Z. cut меньше 1 оставляет только переднюю часть: зад спрятан внутри."""
-    P = []
-    for i in range(rows + 1):
-        a = math.pi * cut * (1 - i / rows); P.append([(math.sin(a) * math.cos(2 * math.pi * j / sides), math.sin(a) * math.sin(2 * math.pi * j / sides), math.cos(a)) for j in range(sides)])
-    v, f = sheet(np.array(P)); v = v * np.array(radii if hasattr(radii, '__len__') else (radii,) * 3, float)
-    return (v if rot is None else v @ rot.T) + np.array(at, float), f
-
-
-def rope(path, radii, sides=8, up=(0, 0, 1), flat=1.0, cap=3):
-    """Колбаска вдоль ломаной path с круглыми концами. flat сплющивает её по направлению up."""
-    path = np.asarray(path, float); radii = np.broadcast_to(np.asarray(radii, float), (len(path),)); t = unit(np.gradient(path, axis=0)); rows = []
-    def ring(p, d, r):
-        b = unit(np.cross(d, np.array(up, float))); a = np.cross(b, d); w = 2 * math.pi * np.arange(sides) / sides
-        return p + r * (np.cos(w)[:, None] * b + np.sin(w)[:, None] * a * flat)
-    for k in range(cap): w = math.pi / 2 * k / cap; rows.append(ring(path[0] - t[0] * radii[0] * math.cos(w), t[0], radii[0] * math.sin(w)))
-    for p, d, r in zip(path, t, radii): rows.append(ring(p, d, r))
-    for k in range(1, cap + 1): w = math.pi / 2 * k / cap; rows.append(ring(path[-1] + t[-1] * radii[-1] * math.sin(w), t[-1], radii[-1] * math.cos(w) if k < cap else 0))
-    return sheet(np.array(rows), flip=True)
-
-
-def curve(points, n):
-    """Плавная линия через точки (Катмулл — Ром)."""
-    p = np.asarray(points, float); p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); out = []
-    for x in np.linspace(0, len(p) - 3 - 1e-9, n):
-        i = int(x); t = x - i; a, b, c, d = p[i:i + 4]; out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
-    return np.array(out)
+})
 
 
 # --- голова ------------------------------------------------------------------
@@ -234,15 +102,6 @@ def spot(e, uv, base=BASE):
     at = R1[j] + (back[j] - R1[j]) * t[i, 0, 0] + uv - grid[i, j]; h = .5
     p, a, b = skin(at, e), skin(at + (h, 0), e) - skin(at - (h, 0), e), skin(at + (0, h), e) - skin(at - (0, h), e)
     return p, unit(np.cross(a, b))
-
-
-def aim(n, forward=.4):
-    """Поворот детали, которая смотрит вдоль +Z: между нормалью кожи и взглядом вперёд."""
-    z = unit(n * (1 - forward) + np.array([0, 0, 1.0]) * forward); x = unit(np.cross([0, 1.0, 0], z)); return np.stack([x, np.cross(z, x), z], 1)
-
-
-def quat(m):
-    w = math.sqrt(max(0, 1 + m[0, 0] + m[1, 1] + m[2, 2])) / 2; return [(m[2, 1] - m[1, 2]) / (4 * w), (m[0, 2] - m[2, 0]) / (4 * w), (m[1, 0] - m[0, 1]) / (4 * w), w]
 
 
 def build_head():
@@ -444,69 +303,6 @@ def wing(side, s):
         v, f = rope(line([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .09), b], 5), np.linspace(.072, .046, 5), 6, up=(1, 0, 0), cap=1); w.add(v, f, 'rib')
 
 
-# --- мягкая тень -------------------------------------------------------------
-def shade(rays=int(os.environ.get('RAYS', 72)), reach=.85, power=.62):
-    """Из каждой вершины расходятся лучи: чем больше упёрлось, тем темнее. Считаем в обычной позе, с землёй."""
-    golden = math.pi * (3 - math.sqrt(5)); dirs = []
-    for i in range(rays): z = math.sqrt(1 - (i + .5) / rays); r = math.sqrt(1 - z * z); dirs.append((math.cos(golden * i) * r, math.sin(golden * i) * r, z))
-    dirs = np.array(dirs); verts, faces, n = [], [], 0
-    for p in PARTS:
-        if not p.v or p.material != 'matte' or p.name in ('crumb', 'neck') or p.name[:-1] in ('lid', 'under', 'wink', 'pupil'): continue
-        verts.append(p.V @ p.turn.T + p.world()); faces += (p.F + n).tolist(); n += len(p.V)
-    ground = [(-9, 0, -9), (9, 0, -9), (9, 0, 9), (-9, 0, 9)]; tree = BVHTree.FromPolygons([tuple(v) for v in np.vstack(verts)] + ground, faces + [(n, n + 1, n + 2, n + 3)])
-    for p in PARTS:
-        if not p.v or not p.shade: continue
-        V, N = p.V @ p.turn.T + p.world(), p.N @ p.turn.T; x = unit(np.cross(N, np.where(np.abs(N[:, 1:2]) < .9, (0, 1.0, 0), (1.0, 0, 0)))); y = np.cross(N, x)
-        ways = dirs[None, :, :1] * x[:, None] + dirs[None, :, 1:2] * y[:, None] + dirs[None, :, 2:] * N[:, None]; from_ = V + N * .012
-        dark = np.zeros(len(V)); under = np.zeros(len(V), bool)
-        for i in range(len(V)):
-            o, hit, close = Vector(from_[i]), 0, 0
-            for d in ways[i].tolist():
-                q = tree.ray_cast(o, d, reach)[3]
-                if q is not None: hit += 1 - (q / reach) ** 1.5; close += q < .22
-            dark[i] = min(1, hit / rays * 1.15); under[i] = close > rays * .8
-        # Точка под щекой или шишкой не видна, но красит грань рядом. Ей отдаём тень соседей снаружи.
-        edges = np.vstack([p.F[:, [0, 1]], p.F[:, [1, 2]], p.F[:, [2, 0]]]); edges = np.vstack([edges, edges[:, ::-1]])
-        for _ in range(4):
-            use = edges[~under[edges[:, 1]] & under[edges[:, 0]]]
-            if not len(use): break
-            total, count = np.zeros(len(V)), np.zeros(len(V)); np.add.at(total, use[:, 0], dark[use[:, 1]]); np.add.at(count, use[:, 0], 1); done = count > 0; dark[done] = total[done] / count[done]; under[done] = False
-        k = (1 - power * p.shade * dark)[:, None]; c = p.C[:, :3]; m = np.maximum(c.max(1, keepdims=True), 1e-4)
-        # В тени пластилин не сереет, а густеет: цвет становится насыщеннее.
-        p.C[:, :3] = c * k * (c / m) ** ((1 - k) * .55)
-
-
-# --- выгрузка ----------------------------------------------------------------
-def write(path):
-    """Свой .glb: положения во float, нормали и цвета в байтах, формы разницей от обычной позы. Three.js читает его без распаковщика."""
-    blob, views, acc, meshes, nodes = bytearray(), [], [], [], []
-    def put(x, kind, code, target=None, **extra):
-        while len(blob) % 4: blob.append(0)
-        view = {'buffer': 0, 'byteOffset': len(blob), 'byteLength': x.nbytes}
-        if target: view['target'] = target
-        if target == 34962: view['byteStride'] = x.shape[1] * x.itemsize
-        blob.extend(x.tobytes()); views.append(view); acc.append({'bufferView': len(views) - 1, 'componentType': code, 'count': len(x), 'type': kind, **extra}); return len(acc) - 1
-    def place(x): x = x.astype(np.float32); return put(x, 'VEC3', 5126, 34962, min=x.min(0).tolist(), max=x.max(0).tolist())
-    def way(x): out = np.zeros((len(x), 4), np.int8); out[:, :3] = np.round(np.clip(x, -1, 1) * 127); return put(out, 'VEC3', 5120, 34962, normalized=True)
-    mats = sorted({p.material for p in PARTS if p.v}, key=('matte', 'bubble').index); look = {'matte': dict(roughnessFactor=.82, metallicFactor=0), 'bubble': dict(roughnessFactor=.16, metallicFactor=0, baseColorFactor=[1, 1, 1, .7])}
-    index = {p.name: i + 1 for i, p in enumerate(PARTS)}; nodes.append({'name': 'beast', 'children': [index[p.name] for p in PARTS if not p.parent]})
-    for p in PARTS:
-        node = {'name': p.name, 'translation': [round(float(x), 5) for x in p.at]}; kids = [index[q.name] for q in PARTS if q.parent == p.name]
-        if kids: node['children'] = kids
-        if p.extras: node['extras'] = p.extras
-        if not np.allclose(p.turn, np.eye(3)): node['rotation'] = [round(float(x), 5) for x in quat(p.turn)]
-        if p.v:
-            col = np.round(np.clip(p.C, 0, 1) * 255).astype(np.uint8); prim = {'attributes': {'POSITION': place(p.V), 'NORMAL': way(p.N), 'COLOR_0': put(col, 'VEC4', 5121, 34962, normalized=True)},
-                'indices': put(p.F.reshape(-1, 1).astype(np.uint16), 'SCALAR', 5123, 34963), 'material': mats.index(p.material)}; mesh = {'name': p.name, 'primitives': [prim]}
-            if p.S: prim['targets'] = [{'POSITION': place(s - p.V), 'NORMAL': way(p.SN[k] - p.N)} for k, s in p.S.items()]; mesh['weights'] = [0] * len(p.S); mesh['extras'] = {'targetNames': list(p.S)}
-            meshes.append(mesh); node['mesh'] = len(meshes) - 1
-        nodes.append(node)
-    g = {'asset': {'version': '2.0', 'generator': 'beast.py'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': nodes, 'meshes': meshes, 'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}],
-         'materials': [{'name': m, 'pbrMetallicRoughness': look[m], **({'alphaMode': 'BLEND'} if m == 'bubble' else {})} for m in mats], 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization']}
-    text = json.dumps(g, separators=(',', ':'), ensure_ascii=False).encode(); text += b' ' * (-len(text) % 4); blob += b'\0' * (-len(blob) % 4); os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, 'wb') as f: f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(text) + len(blob)) + struct.pack('<I4s', len(text), b'JSON') + text + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
-
-
 def main():
     noise.seed_set(7); table = spots()
     Part('head', HEAD, extras={'spots': table}); build_head(); build_face(table); build_body(); build_bits()
@@ -516,12 +312,10 @@ def main():
         x, y, z, w = row['open'][3:]; m = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
         for q in PARTS:
             if name in (q.name, q.parent): q.turn = m
-    shade()
+    shade(skip=lambda p: p.name in ('crumb', 'neck') or p.name[:-1] in ('lid', 'under', 'wink', 'pupil'))
     for p in PARTS:
         if p.parent and p.parent.startswith('eye'): p.turn = np.eye(3)
-    write(OUT); total = sum(len(p.F) for p in PARTS if p.v)
-    print(f'ГОТОВО beast.glb: частей {sum(1 for p in PARTS if p.v)}, треугольников {total}, {os.path.getsize(OUT) // 1024} КБ')
-    print('  ' + ', '.join(f'{p.name} {len(p.F)}' for p in PARTS if p.v))
+    write('public/models/beast.glb', root='beast')
 
 
 main()

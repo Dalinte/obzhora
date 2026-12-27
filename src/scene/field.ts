@@ -13,7 +13,8 @@ interface Body { id: Uid; group: THREE.Group; wild: THREE.Object3D; houses: Map<
 const GATE = { x: -2.7, z: 0.75, turn: -0.85 }
 export type Shine = 'dish' | 'upgrade' | 'free'
 const SHINE: Record<Shine, string> = { dish: '#ffd23f', upgrade: '#8fdc3a', free: '#fff4de' }
-const scaleOf = (level: number) => 1 + (level - 1) * 0.13
+/** Одно здание стоит на квартале крупно, два рядом уменьшаются. С каждым уровнем здание растёт. */
+const sizeOf = (level: number, plots: number) => (1 + (level - 1) * 0.13) * (plots > 1 ? 0.86 : 1.16)
 
 export class Field {
   readonly root = new THREE.Group()
@@ -65,7 +66,7 @@ export class Field {
   private settle(body: Body, h: House, plot: number) {
     let o = body.houses.get(h.id)
     if (!o) { o = this.model(h.kind, () => shapes.house(h.kind)); body.houses.set(h.id, o); body.group.add(o) }
-    o.position.set(shapes.plotX(plot, body.plots), 0, 0.42); o.scale.setScalar(scaleOf(h.level) * (body.plots > 1 ? 0.86 : 1)); return o
+    o.position.set(shapes.plotX(plot, body.plots), 0, 0.42); o.scale.setScalar(sizeOf(h.level, body.plots)); return o
   }
   private lots(body: Body, free: boolean[]) { const marks = body.group.getObjectByName('lots'); marks?.children.forEach((m, i) => { m.visible = !!free[i] }) }
   private wagonAt(n: number) { return blockAt(n).add(new THREE.Vector3(0.1, 0.1, -0.75)) }
@@ -135,7 +136,7 @@ export class Field {
   shadow(at: { block: Uid; plot: number; kind: BuildingId; upgrade: boolean } | null) {
     this.shade?.removeFromParent(); this.shade = null
     const body = at && this.bodies.get(at.block)
-    if (at && body) { const o = ghost(this.model(at.kind, () => shapes.house(at.kind)), at.upgrade ? '#b6f06a' : '#fff4c2', 0.7); o.position.set(shapes.plotX(at.plot, body.plots), 0, 0.42); o.scale.setScalar(at.upgrade ? 1.16 : body.plots > 1 ? 0.86 : 1); body.group.add(o); this.shade = o }
+    if (at && body) { const o = ghost(this.model(at.kind, () => shapes.house(at.kind)), at.upgrade ? '#b6f06a' : '#fff4c2', 0.7); o.position.set(shapes.plotX(at.plot, body.plots), 0, 0.42); o.scale.setScalar(sizeOf(at.upgrade ? 2.2 : 1, body.plots)); body.group.add(o); this.shade = o }
     this.stage.invalidate()
   }
   /** Прямоугольник квартала на экране: от верхушки дома до переднего края плитки. */

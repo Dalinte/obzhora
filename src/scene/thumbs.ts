@@ -10,7 +10,7 @@ export function portraits(models: Models, kinds: readonly string[], products: re
   const box = new THREE.Box3(), c = new THREE.Vector3(), size = new THREE.Vector3()
   for (const [id, make] of [...kinds.map((k) => [k, () => house(k)] as const), ...products.map((p) => [p, () => wild(p)] as const)]) {
     const o = models.has(id) ? models.make(id) : make(); scene.add(o); box.setFromObject(o); box.getCenter(c); box.getSize(size)
-    const far = Math.max(size.x, size.y * 1.05) * 2.9; cam.position.set(c.x + far * 0.2, c.y + far * 0.32, c.z + far); cam.lookAt(c); gl.render(scene, cam); out.set(id, gl.domElement.toDataURL('image/webp', 0.9)); o.removeFromParent()
+    const far = Math.max(size.x, size.y * 1.05) * 2.9; cam.position.set(c.x + far * 0.16, c.y + far * 0.46, c.z + far * 0.94); cam.lookAt(c); gl.render(scene, cam); out.set(id, gl.domElement.toDataURL('image/webp', 0.9)); o.removeFromParent()
   }
   gl.dispose(); gl.forceContextLoss(); return out
 }

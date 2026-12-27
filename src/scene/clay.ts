@@ -128,6 +128,8 @@ export function clay<M extends THREE.Material>(material: M): M {
       .replace('#include <lights_fragment_end>', FRAGMENT_LIGHT)
   }
   material.customProgramCacheKey = () => 'clay'
+  // Тень бросает лицевая сторона: у моделей нет граней, которые отвёрнуты от камеры.
+  material.shadowSide = THREE.FrontSide
   material.needsUpdate = true
   return material
 }
