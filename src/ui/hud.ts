@@ -1,6 +1,6 @@
 // Стол игрока: живот, полоса раундов, заказ, подносы, звонок и кнопки справа. Места взяты с макета docs/shots/screen.webp.
-import { RUNS } from '../content/index.ts'
-import { buildingOf, toolOf } from '../core/rules.ts'
+import { DISHES, RUNS } from '../content/index.ts'
+import { buildingOf, productOf, toolOf } from '../core/rules.ts'
 import type { BuildingId, DishId, State } from '../core/types.ts'
 import { tempo } from '../app/settings.ts'
 import { h, plural } from './dom.ts'
@@ -36,6 +36,7 @@ export class Hud {
   private readonly pics: Map<string, string>
   private readonly act: Actions
   private noteTimer = 0
+  private wish: DishId | null = null
   constructor(root: HTMLElement, act: Actions, pics: Map<string, string>) {
     this.act = act; this.pics = pics
     // Подсказки обходят числа живота, а не весь предмет: пустое горлышко закрыть не жалко.
@@ -52,7 +53,8 @@ export class Hud {
     this.noteEl = h('div', { class: 'note', role: 'status' })
     this.el = h('div', { class: 'hud' }, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
     root.prepend(this.el)
-    tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько зверю нужно на обед.\nПолосы показывают, что добавит этот обед.' }))
+    tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько нужно зверю на каждый обед. После обеда эта сытость уходит из живота.\nПолосы показывают, что добавит этот обед.' }))
+    tip(this.orderEl, () => { const d = DISHES.find((x) => x.id === this.wish); return d ? { title: d.name, body: () => h('div', { class: 'recipe' }, d.needs.flatMap((id, i) => [i ? h('span', null, '+') : null, productPic(id), h('span', null, productOf(id).name.toLowerCase())])) } : null })
     tip(this.crumbsEl, () => ({ title: 'Крошки', text: `Каждое съеденное блюдо роняет крошку.\nЗа ${RUNS[0]!.rules.extra} крошки можно взять ещё одно здание в тот же ход.` }))
     tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: без новых построек он съест в этот ход столько кварталов. Повозка вместо числа означает, что он её догонит.' : ''}` }))
   }
@@ -65,12 +67,12 @@ export class Hud {
     const marks = Array.from({ length: Math.max(1, Math.min(6, Math.floor(Math.max(now, after) / hunger))) }, (_, i) => (i + 1) * hunger)
     this.bellyEl.querySelector('.lines')!.innerHTML = marks.map((m, i) => `<path d="M0 ${y(m)} H${GUT.width}" stroke="#c8321f" stroke-width="${i ? 8 : 12}" ${i ? 'stroke-dasharray="26 16"' : ''} opacity="${i ? 0.75 : 1}"/>`).join('')
     const n = this.bellyEl.querySelector<HTMLElement>('.now')!, tag = this.bellyEl.querySelector<HTMLElement>('.tag')!, pc = (v: number) => `${(v / TALL) * 100}%`
-    n.textContent = now > 0 ? String(now) : ''; n.style.top = pc(Math.min(FLOOR - 62, (y(now) + FLOOR) / 2)); tag.replaceChildren(icon('hunger'), String(hunger)); tag.style.top = pc(y(hunger))
+    n.textContent = now > 0 ? String(now) : ''; n.style.top = pc(Math.min(FLOOR - 62, (y(now) + FLOOR) / 2)); tag.replaceChildren(icon('hunger'), String(hunger), h('small', null, 'на', h('br'), 'обед')); tag.style.top = pc(y(hunger))
     for (const e of this.bellyEl.querySelectorAll('.more')) e.remove()
     // Подписана только верхняя черта: на сколько обедов хватит всего. Подписи у каждой слипались бы с биркой голода.
-    const last = marks.length; if (last > 1) this.bellyEl.append(h('b', { class: 'more', style: { top: pc(y(marks.at(-1)!)) } }, `${last} ${plural(last, 'обед', 'обеда', 'обедов')}`))
+    const last = marks.length; if (last > 1) this.bellyEl.append(h('b', { class: 'more', style: { top: pc(y(marks.at(-1)!)) } }, `на ${last} ${plural(last, 'обед', 'обеда', 'обедов')}`))
     this.bellyEl.classList.toggle('short', after < hunger); this.bellyEl.classList.toggle('danger', !!o.caught)
-    this.bellyEl.setAttribute('aria-label', `В животе ${now}, голод ${hunger}, после обеда будет ${after}`)
+    this.bellyEl.setAttribute('aria-label', `В животе ${now}, голод ${hunger} на каждый обед, после обеда будет ${after}`)
   }
   bellyPoint() { const r = this.bellyEl.getBoundingClientRect(); return { x: r.x + r.width * 0.64, y: r.y + r.height * 0.66 } }
 
@@ -88,7 +90,7 @@ export class Hud {
   }
   holeEl() { return this.roadEl.querySelector('.turns .hole') }
   order(dish: DishId | null, known: boolean) {
-    this.orderEl.hidden = !dish; if (dish) this.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, dishPic(dish, true)))); this.orderEl.classList.toggle('unknown', !known)
+    this.wish = dish; this.orderEl.hidden = !dish; if (dish) this.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, dishPic(dish, true)))); this.orderEl.classList.toggle('unknown', !known)
   }
 
   /** Подносы. dealt: что лежало в начале хода, чтобы закрытый поднос не спутать с пустым. */

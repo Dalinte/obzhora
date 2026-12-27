@@ -155,7 +155,7 @@ def small():
     save('frame', calm(paper(s['frame']), (.2, .3, .8, .7)), 390)
     save('label', calm(paper(s['label']), (.25, .3, .75, .8)), 390)
     save('tag', calm(s['tag'], (.3, .3, .9, .8)), 390)
-    t = arr(calm(s['tag'], (.3, .3, .9, .8))); red = np.clip((.6 - t[..., 1] / np.maximum(t[..., 0], 1)) / .08, 0, 1)[..., None]; t[..., :3] = t[..., :3] * (1 - red) + np.clip(t[..., :1] / 192, .55, 1.04) * PAPER * red; save('price', img(t), 390)
+    t = arr(calm(s['tag'], (.3, .3, .9, .8))); red = np.clip((.6 - t[..., 1] / np.maximum(t[..., 0], 1)) / .08, 0, 1)[..., None]; t[..., :3] = t[..., :3] * (1 - red) + np.clip(t[..., :1] / 192, .55, 1.04) * PAPER * red; save('price', img(t), 390); gold = t.copy(); near = np.clip((t[..., 2] / np.maximum(t[..., 0], 1) - .42) / .16, 0, 1)[..., None]; gold[..., :3] *= 1 - near + near * np.array([1.01, .89, .36]); save('price-gold', img(gold), 390)
     for k, n in (('ribbonNew', 'ribbon-new'), ('ribbonUp', 'ribbon-up')): save(n, calm(s[k], (.3, .2, .7, .7)), 390)
     save('ribbon-warn', dye(calm(s['ribbonNew'], (.3, .2, .7, .7)), [150, 88, 26]), 390)
     # Табличка: гвоздик и колышек отдельно, иначе при растяжке они станут овалом и доской.

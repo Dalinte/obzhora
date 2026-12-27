@@ -4,9 +4,9 @@
 .road,.cloth,.table::before,.sign,.round-now,.tray .label,.belly .tag,.belly .more,.tray .price,.tray em,.news-ribbon,.note,.crumbs,.screen .paper,.news-card,.toast,.counter,.giftcard,.page,.btn,.news-ok,.hint-ok,.hint,.tip,.menu p{
   --fill:#fce9c6;border:0 solid transparent;border-radius:0;box-shadow:none;background:linear-gradient(var(--fill),var(--fill)) center/calc(100% - 1.4rem) calc(100% - 1rem) no-repeat}
 
-.road{border-image:url(/ui/scroll.webp) 126 236 100 236 fill/4.5rem 8.5rem 3.6rem/2.75rem 0 0}
-.round-now{border-image:url(/ui/frame.webp) 58 fill/1.16rem}
-.table::before{background:none;border-image:url(/ui/table.webp) 0 150 fill/0 10.5rem}
+.road{border-image:url(/ui/scroll.webp) 126 236 100 236 fill/3.8rem 7.1rem 3rem/2.3rem 0 0}
+.round-now{border-image:url(/ui/frame.webp) 58 fill/.95rem}
+.table::before{background:none;border-image:url(/ui/table.webp) 0 150 fill/0 9.7rem}
 .cloth{--fill:#b93932;border-image:url(/ui/cloth.webp) 26 30 fill/.8rem .9rem}
 
 /* Табличка. На зелёную можно поставить здание, которое в руке. */
@@ -17,20 +17,21 @@
 .belly .tag{--fill:#c14939;border-image:url(/ui/tag.webp) 50 50 50 100 fill/.8rem .8rem .8rem 1.6rem}
 
 .tray .price{border-image:url(/ui/price.webp) 50 50 50 100 fill/.95rem .95rem .95rem 1.9rem}
+.tray .price:not(.poor){--fill:#ffd24d;border-image-source:url(/ui/price-gold.webp)}
 
 /* Ленты: красная для нового и тревоги, зелёная для улучшения, коричневая для слов над столом. Ширина краёв идёт за высотой ленты. */
-.tray em,.news-ribbon,.note{--fill:#c4493a;background-size:calc(100% - 6rem) 60%;background-position:50% 35%;border-image:url(/ui/ribbon-new.webp) 0 112 fill/0 2.3rem}
+.tray em,.news-ribbon,.note{--fill:#c4493a;background-size:calc(100% - 6rem) 60%;background-position:50% 35%;border-image:url(/ui/ribbon-new.webp) 0 112 fill/0 1.95rem}
 .tray em.better{--fill:#7a9d24;border-image-source:url(/ui/ribbon-up.webp)}
-.note{border-image-width:0 3rem}.note.warn,.note.plain{--fill:#96581a;border-image-source:url(/ui/ribbon-warn.webp)}
-.news-ribbon{border-image-width:0 3.1rem}
+.note{border-image-width:0 2.5rem}.note.warn,.note.plain{--fill:#96581a;border-image-source:url(/ui/ribbon-warn.webp)}
+.news-ribbon{border-image-width:0 2.4rem}
 
 /* Листы: чем важнее, тем толще золотой край. */
-.screen .paper,.news-card,.toast{border-image:url(/ui/card.webp) 52 fill/1.9rem;filter:drop-shadow(0 1rem 1.6rem #0007)}
-.counter,.hint{border-image:url(/ui/card.webp) 52 fill/1.2rem;filter:drop-shadow(0 .3rem .5rem #0005)}
+.screen .paper,.news-card,.toast{border-image:url(/ui/card.webp) 52 fill/1.45rem;filter:drop-shadow(0 1rem 1.6rem #0007)}
+.counter,.hint{border-image:url(/ui/card.webp) 52 fill/1rem;filter:drop-shadow(0 .3rem .5rem #0005)}
 .tip{border-image:url(/ui/card.webp) 52 fill/.85rem}
 .page,.giftcard{border-image:url(/ui/page.webp) 44 fill/1rem}
 
-.btn,.news-ok,.hint-ok{--fill:#c44a3f;border-image:url(/ui/btn-red.webp) 56 64 62 fill/1.35rem 1.55rem 1.5rem}
+.btn,.news-ok,.hint-ok{--fill:#c44a3f;border-image:url(/ui/btn-red.webp) 56 64 62 fill/1.1rem 1.25rem 1.2rem}
 .menu .btn{border-image-width:2.1rem 2.4rem 2.35rem}
 .btn.plain{--fill:#fce9c6;border-image-source:url(/ui/btn-cream.webp)}
 .btn[aria-pressed=true]{--fill:#5f8a17;border-image-source:url(/ui/btn-green.webp)}

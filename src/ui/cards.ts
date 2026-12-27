@@ -80,10 +80,10 @@ function volume(key: 'music' | 'sfx', name: string, pic: 'music' | 'sound') {
 const KEYS: readonly [string[], string][] = [[['1', '2', '3'], 'взять здание'], [['←', '→', 'Enter'], 'выбрать квартал и поставить'], [['Пробел'], 'позвонить к обеду, закрыть карточку'], [['Backspace'], 'вернуть здание на поднос'], [['Esc'], 'отпустить здание, открыть настройки']]
 export function menuScreen(screens: Screens, o: { restart: () => void; reset: () => void }) {
   const el = paper(h('h2', null, 'Настройки')), box = el.firstElementChild!, sound = h('div', { class: 'volumes' }, volume('music', 'Музыка', 'music'), volume('sfx', 'Звуки', 'sound')), draw = () => {
-    box.replaceChildren(h('h2', null, 'Настройки'), sound, settings.fast ? h('div', { class: 'row-btn' }, ([1, 2] as const).map((v) => h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.speed === v), onclick: () => { set({ speed: v }); draw() } }, `${speedName[v]} скорость`))) : '',
-      h('div', { class: 'row-btn' }, h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.hints), onclick: () => { set({ hints: !settings.hints }); draw() } }, settings.hints ? 'Подсказки включены' : 'Подсказки выключены')),
+    box.replaceChildren(h('h2', null, 'Настройки'), sound,
+      h('div', { class: 'row-btn' }, settings.fast && ([1, 2] as const).map((v) => h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.speed === v), onclick: () => { set({ speed: v }); draw() } }, `${speedName[v]} скорость`)), h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.hints), onclick: () => { set({ hints: !settings.hints }); draw() } }, settings.hints ? 'Подсказки включены' : 'Подсказки выключены')),
       h('div', { class: 'keys' }, KEYS.map(([k, what]) => [h('span', null, k.map((x) => h('kbd', null, x))), h('span', null, what)])),
-      h('div', { class: 'row-btn' }, btn('Начать забег заново', () => { screens.clear(); o.restart() }, true), btn('Начать игру с начала', () => { screens.clear(); o.reset() }, true)), h('div', { class: 'row-btn' }, btn('Продолжить', () => screens.close(el))))
+      h('div', { class: 'row-btn' }, btn('Начать забег заново', () => { screens.clear(); o.restart() }, true), btn('Начать игру с начала', () => { screens.clear(); o.reset() }, true), btn('Продолжить', () => screens.close(el))))
   }
   draw(); screens.show(el)
 }

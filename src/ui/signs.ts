@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import { tempo } from '../app/settings.ts'
 import { buildingOf } from '../core/rules.ts'
 import type { Block, Count, DishId, Forecast, Hint, Uid } from '../core/types.ts'
-import { DISHES } from '../content/index.ts'
+import { DISHES, RUNS } from '../content/index.ts'
 import type { Field } from '../scene/field.ts'
 import type { Stage } from '../scene/stage.ts'
 import { h, plural } from './dom.ts'
@@ -12,7 +12,7 @@ import { dishPic, icon, medal, productPic } from './icons.ts'
 import { hideTip, showTip } from './tip.ts'
 import { around, placeOf, type Place } from './place.ts'
 
-export interface SignsView { blocks: readonly Block[]; forecast: Forecast; known: readonly DishId[]; hints: ReadonlyMap<Uid, Hint> | null; over: Uid | null; quiet: boolean }
+export interface SignsView { blocks: readonly Block[]; forecast: Forecast; known: readonly DishId[]; hints: ReadonlyMap<Uid, Hint> | null; over: Uid | null; quiet: boolean; /** Заказанное блюдо: на табличке, где оно выйдет, стоит подарок. */ order?: DishId | null; /** Номер города: со второго не пишем число у растения, которое ещё не выросло. */ run?: number }
 /** tile лежит поверх самого квартала: его не видно, но подсказки обходят и его. */
 interface Sign { el: HTMLElement; wild: HTMLElement; tile: HTMLElement; houses: Map<Uid, HTMLElement> }
 export const dishName = (id: DishId) => DISHES.find((d) => d.id === id)?.name ?? id
@@ -61,10 +61,10 @@ export class Signs {
       s.el.className = `sign ${hand ? (hint ? (hint.gain > 0 ? 'gain' : 'gain zero') : 'idle') : p?.never && !v.quiet ? 'idle' : ''} ${dish && !(hand && hint && hint.gain <= 0) ? 'tasty' : ''} ${v.over === b.id ? 'over' : ''} ${hint?.upgrade && hand && hint.gain > 0 ? 'better' : ''}`
       // Дом в руке: на табличке прибавка всей ленты. Курсор над участком: у каждого квартала видно, сколько из неё досталось ему.
       const was = v.forecast.plates.find((q) => q.block === b.id)?.satiety ?? 0, delta = over && p && !p.never ? p.satiety - was : 0, wide = hand && hint && spill(v.forecast, hint) !== 0, later = !hand && !delta && p && p.now !== p.satiety && !v.quiet
-      s.el.replaceChildren(...[delta !== 0 && h('em', { class: delta < 0 ? 'less' : v.over === b.id ? '' : 'also' }, delta > 0 ? `+${delta}` : `−${-delta}`), dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), medal(mult)), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, icon('upgrade')), h('span', { class: 'n' }, later && h('small', null, String(p.now)), hand && hint ? (hint.gain < 0 ? `−${-hint.gain}` : `+${hint.gain}`) : String(p?.satiety ?? 0), leg(), wide && h('span', { class: 'cells' }, [0, 1, 2, 3].map(() => h('i', { class: 'on' }))))].filter((x): x is HTMLElement => !!x))
+      s.el.replaceChildren(...[delta !== 0 && h('em', { class: delta < 0 ? 'less' : v.over === b.id ? '' : 'also' }, delta > 0 ? `+${delta}` : `−${-delta}`), dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), medal(mult)), dish && dish === v.order && !p?.never && h('span', { class: 'wish' }, icon('gift')), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, icon('upgrade')), h('span', { class: 'n' }, later && h('small', null, String(p.now)), hand && hint ? (hint.gain < 0 ? `−${-hint.gain}` : `+${hint.gain}`) : String(p?.satiety ?? 0), leg(), wide && h('span', { class: 'cells' }, [0, 1, 2, 3].map(() => h('i', { class: 'on' }))))].filter((x): x is HTMLElement => !!x))
       s.wild.replaceChildren(String(b.wild.satiety), leg(), ...[arrow(step(null))].filter((x) => x !== null))
       // В пустом квартале одно слагаемое, и оно уже стоит на табличке.
-      s.wild.hidden = !step(null) && !b.plots.some((x) => x && buildingOf(x.kind).product) && b.wild.satiety === (p?.satiety ?? b.wild.satiety)
+      s.wild.hidden = !step(null) && ((v.run ?? 1) > 1 && b.wild.satiety <= RUNS[0]!.rules.wild || !b.plots.some((x) => x && buildingOf(x.kind).product) && b.wild.satiety === (p?.satiety ?? b.wild.satiety))
       const live = new Set(b.plots.flatMap((x) => (x ? [x.id] : [])))
       for (const [id, el] of s.houses) if (!live.has(id)) { el.remove(); s.houses.delete(id) }
       for (const [plot, x] of b.plots.entries()) if (x) {
@@ -74,7 +74,7 @@ export class Signs {
         el.replaceChildren(...(buildingOf(x.kind).product ? [String(x.satiety), leg(), arrow(step(x.id))] : [scheme(x.kind, x.level)]).filter((q): q is HTMLElement => q !== null), ...(x.level > 1 ? [h('sup', null, Array.from({ length: x.level - 1 }, () => icon('star')))] : []))
       }
     })
-    this.el.classList.toggle('quiet', v.quiet); this.place()
+    this.el.classList.toggle('quiet', v.quiet); this.el.classList.toggle('aim', !!v.hints); this.place()
   }
   /** Число над домом или диким продуктом выросло прямо на глазах. */
   set(block: Uid, house: Uid | null, now: number) { const s = this.list.get(block), el = house === null ? s?.wild : s?.houses.get(house); if (!el?.firstChild) return; el.firstChild.textContent = String(now); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump') }
