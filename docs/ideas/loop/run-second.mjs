@@ -1,0 +1,5 @@
+import { play, BOTS } from './second-map.mjs'
+const all = (o, n = 250) => Object.fromEntries(Object.keys(BOTS).map((b) => { let w = 0; for (let i = 1; i <= n; i++) w += play(b, i, o).won; return [b, Math.round(w / n * 100)] }))
+const rows = []; for (const h0 of [12, 16]) for (const grow of [1.10, 1.13, 1.16]) rows.push({ 'голод': h0, 'рост': grow, ...all({ h0, grow }) }); console.table(rows)
+const o = { h0: 16, grow: 1.13 }; console.table([{ что: 'всё включено', ...all(o) }, { что: 'без блюд', ...all({ ...o, recipes: false }) }, { что: 'без порядка подачи', ...all({ ...o, menu: 0 }) }])
+for (const b of ['ученик', 'толковый']) { const at = Array(8).fill(0); let m = 0, d = 0, x = 0, k = 0; for (let i = 1; i <= 250; i++) { const g = play(b, i, o); g.at.forEach((v, j) => { if (j < 8) at[j] += v }); if (g.won) { m += g.menus; d += g.dishes; x += g.extra; k++ } } const s = at.reduce((a, c) => a + c); console.log(b, 'ставит от пасти:', at.map((v) => Math.round(v / s * 100)).join(' '), '| за забег блюд', (d / k).toFixed(1), 'из них по порядку', (m / k).toFixed(1), 'лишних укусов', (x / k).toFixed(1)) }
