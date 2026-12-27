@@ -1,6 +1,7 @@
 // Проба зверя отдельно от игры: node tools/shot.ts --page beast.html. Файл ведёт тот, кто делает зверя.
 import * as THREE from 'three'
 import { Beast } from './beast.ts'
+import { clayAll } from './clay.ts'
 import { blockAt, frame, MOUTH, PLOT } from './layout.ts'
 import { Models } from './models.ts'
 import { Stage } from './stage.ts'
@@ -43,7 +44,7 @@ const close = () => { paper.style.display = 'none' }
 const pose = (p: Record<string, number>) => { const b = beast as unknown as { now: Record<string, number>; apply(): void }; Object.assign(b.now, p); b.apply() }
 /** Проматывает позы без рисования: листы собираются быстро. Моргание отложено, чтобы не попало в кадр. */
 const live = (seconds: number, blink = 99) => { const b = beast as unknown as { blink: number; tick(): void }; b.blink = blink; for (let i = 0; i < Math.round(seconds * 12); i++) b.tick() }
-const demo = { live, stage, beast, MOUTH, THREE, tile, tiles, view, around, sheet, put, close, pose }
+const demo = { live, Models, clayAll, stage, beast, MOUTH, THREE, tile, tiles, view, around, sheet, put, close, pose }
 /** Ручки пробы для сценариев снимков: tools/steps/beast.ts. */
 export type Demo = typeof demo
 window.demo = demo

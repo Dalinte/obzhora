@@ -92,3 +92,24 @@ test('у ворот зверь на треть толще, живот лежит
   b.fat(1); c.run(4)
   assert.ok(Math.abs(seg.scale.x / thin - 1.3) < 0.05, String(seg.scale.x / thin))
 })
+
+test('блюдо на миг показывается на языке и само убирается', () => {
+  const c = clock(), b = new Beast(c.stage, models), dish = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.5))
+  c.run(0.3); b.taste(dish, 0.8)
+  assert.equal(dish.visible, false, 'рот ещё закрыт')
+  let seen = 0
+  for (let i = 0; i < 90; i++) { c.step(); if (dish.parent && dish.visible) seen++ }
+  assert.ok(seen > 15 && seen < 50, `видно ${seen} кадров`)
+  assert.equal(dish.parent, null)
+})
+
+test('ползёт волной столько, сколько просили', async () => {
+  const c = clock(), b = new Beast(c.stage, models), seg = find(b, 'seg3')
+  c.run(0.5)
+  const flat = seg.position.y, end = b.crawl(1)
+  let top = 0
+  for (let i = 0; i < 58; i++) { c.step(); top = Math.max(top, seg.position.y - flat) }
+  assert.ok(top > 0.12, `сегмент поднялся на ${top.toFixed(2)}`)
+  c.run(0.1); await end; c.run(1)
+  assert.ok(Math.abs(seg.position.y - flat) < 0.05)
+})

@@ -350,7 +350,7 @@ def horn(side, s, at):
 
 def tongue():
     """Язык: толстая лопата с горбом и мягкой ложбинкой. Формы: lick облизывает верхнюю губу, out высунут вперёд, ball убран внутрь."""
-    sides = 17; t = np.array([0, .08, .20, .34, .47, .55, .60, .66, .76, .86, .93, .975, 1.0]); n = len(t); tip = np.sqrt(np.clip(1 - np.clip((t - .62) / .38, 0, 1) ** 2.4, 0, 1)); root = np.sqrt(np.clip(1 - np.clip((.2 - t) / .2, 0, 1) ** 2, 0, 1)); ends = np.maximum(tip * root, 3e-3)
+    sides = 17; t = np.array([0, .08, .20, .34, .47, .55, .60, .66, .76, .86, .93, .975, 1.0]); n = len(t); tip = np.sqrt(np.clip(1 - np.clip((t - .62) / .38, 0, 1) ** 2.4, 0, 1)); root = np.sqrt(np.clip(1 - np.clip((.2 - t) / .2, 0, 1) ** 2, 0, 1)); ends = tip * root; ends[[0, -1]] = 0
     def body(points, wide, thick, groove=.16, fold=0):
         fine = curve(points, 60); way = np.linspace(0, 1, 60); path = np.stack([np.interp(t, way, fine[:, k]) for k in range(3)], 1); d = np.stack([np.interp(t, way, np.gradient(fine, axis=0)[:, k]) for k in range(3)], 1); d = unit(d); rows = []
         for i, (p, q, k) in enumerate(zip(path, d, ends)):
@@ -365,6 +365,7 @@ def tongue():
         'out': body([(0, -.46, -.40), (0, -.40, .30), (0, -.52, 1.00), (0, -1.00, 1.36)], [.42, .48, .48, .42], [.26, .26, .20, .15]),
         'ball': body([(0, -.30, -.50), (0, -.26, -.3), (0, -.26, -.1), (0, -.28, .10)], [.30, .34, .34, .28], [.10, .12, .12, .10]),
     }
+    Part('at-tongue', (0, -.10, .98), 'tongue')      # сюда на миг ложится съеденное блюдо
     v, f = sheet(rest); col = np.empty((n, sides, 3))
     for i in range(n):
         for j in range(sides): a = math.pi / 2 + 2 * math.pi * j / sides; k = min(1, bell(math.cos(a), .26) * .4 * (math.sin(a) > 0) * (1 - step(.7, .95, t[i])) + .6 * (1 - step(.05, .45, t[i])) + .55 * bell(t[i] - .60, .04) * (math.sin(a) > 0)); col[i, j] = lin('tongue') * (1 - k) + lin('groove') * k

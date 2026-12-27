@@ -34,7 +34,7 @@ function relief(): THREE.DataTexture {
   // Вмятины от ладони, короткие мазки пальцем, редкие следы стеки и отпечатки.
   for (let i = 0; i < 26; i++) { const k = rnd(-0.026, 0.018); stamp(rnd(0.14, 0.3), rnd(0.14, 0.3), (_x, _y, d) => k * (1 - d) ** 2) }
   for (let i = 0; i < 520; i++) { const x = rnd(0, SIZE), y = rnd(0, SIZE), k = rnd(0.0012, 0.0036) * (rnd() < 0.3 ? -1 : 1), bow = rnd(-0.5, 0.5); stamp(rnd(0.05, 0.13), rnd(0.014, 0.03), (u, v, d) => k * (1 - d) * (1 - (v + bow * u * u) ** 2), x, y, flow(x, y) + rnd(-0.4, 0.4)) }
-  for (let i = 0; i < 16; i++) { const k = rnd(0.004, 0.008); stamp(rnd(0.12, 0.26), rnd(0.02, 0.035), (x, _y, d) => -k * (1 - d) * (1 - x * 0.5)) }
+  for (let i = 0; i < 9; i++) { const k = rnd(0.003, 0.006); stamp(rnd(0.12, 0.26), rnd(0.024, 0.04), (x, _y, d) => -k * (1 - d) * (1 - x * 0.5)) }
   for (let i = 0; i < 11; i++) {
     // Видны только дуги: середина завитка почти всегда за краем пальца.
     const rx = rnd(0.11, 0.15), ry = rnd(0.15, 0.21), bend = rnd(0.2, 0.5), lines = rnd(4.4, 5.4), k = rnd(0.0016, 0.0028), far = rnd(0.5, 1.6), broken = rnd(2, 5)
@@ -93,7 +93,9 @@ const FRAGMENT_RELIEF = /* glsl */`
 	vec3 a = texture2D( clayMap, at.zy ).xyz * 2.0 - 1.0, b = texture2D( clayMap, at.xz + 0.37 ).xyz * 2.0 - 1.0, c = texture2D( clayMap, at.xy + 0.71 ).xyz * 2.0 - 1.0;
 	vec3 slope = normalMatrix * ( vec3( 0.0, a.y, a.x ) * w.x + vec3( b.x, 0.0, b.y ) * w.y + vec3( c.xy, 0.0 ) * w.z );
 	normal = normalize( normal - clayRelief * faceDirection * ( slope - normal * dot( normal, slope ) ) );
-	diffuseColor.rgb *= 1.0 + 0.10 * dot( vec3( a.z, b.z, c.z ), w );
+	// На плоскости, повёрнутой к солнцу, наклон почти не виден: бороздки там читаются тоном.
+	float groove = length( a.xy ) * w.x + length( b.xy ) * w.y + length( c.xy ) * w.z;
+	diffuseColor.rgb *= 1.0 + clayRelief * ( 0.16 * dot( vec3( a.z, b.z, c.z ), w ) - 0.34 * max( 0.0, groove - 0.08 ) );
 	#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
 	roughnessFactor = mix( 0.28, roughnessFactor, vColor.a );
 	#endif

@@ -35,8 +35,8 @@ const REST = {
   lid: 0, under: 0, slant: 0, wink: 0, big: 0, pupil: 0, gx: 0, gy: 0, free: 1,
   // Брови: подняты, злые (минус: домиком), распрямлены, правая выше левой.
   brow: 0, frown: 0, flat: 0, cock: 0,
-  // Тело: прыжок, осел, вытянулся, втянул живот, свернулся клубком, дрожь, наклон вперёд.
-  hop: 0, sag: 0, long: 0, thin: 0, curl: 0, shake: 0, lean: 0,
+  // Тело: прыжок, осел, вытянулся, втянул живот, свернулся клубком, дрожь.
+  hop: 0, sag: 0, long: 0, thin: 0, curl: 0, shake: 0,
   // Лапы: ближняя к игроку R и дальняя L. Вверх, вперёд, в сторону, мах, разворот наружу.
   Rup: 0, Rfore: 0, Rout: 0, Rswing: 0, Ryaw: 0, Lup: 0, Lfore: 0, Lout: 0, Lswing: 0, Lyaw: 0,
   // Крылья: взмах и дрожь. Хвост: виляет.
@@ -49,7 +49,7 @@ const KEYS = Object.keys(REST) as (keyof Pose)[]
 const SOFT = [0.42, 0.4] as const, QUICK = [0.72, 0.1] as const, AT_ONCE = [1, 0] as const
 const PACE: Partial<Record<keyof Pose, readonly [number, number]>> = {
   lid: AT_ONCE, wink: AT_ONCE, gx: QUICK, gy: QUICK, free: AT_ONCE, sweep: AT_ONCE, flutter: AT_ONCE, shake: AT_ONCE, hop: AT_ONCE,
-  shut: QUICK, wide: QUICK, oh: QUICK, sad: QUICK, puffL: QUICK, puffR: QUICK, grind: QUICK, lick: QUICK, out: QUICK, ball: QUICK,
+  shut: QUICK, wide: QUICK, oh: QUICK, sad: QUICK, puffL: QUICK, puffR: QUICK, grind: QUICK, lick: QUICK, out: AT_ONCE, ball: QUICK,
   Rup: QUICK, Rswing: QUICK, Lup: QUICK, Lswing: QUICK, brow: QUICK, frown: QUICK, under: QUICK, slant: QUICK, curl: [0.3, 0.3],
 }
 
@@ -75,7 +75,7 @@ const MOODS: Record<Mood, (t: number) => Partial<Pose>> = {
   },
   full: (t) => {
     // Осел, гладит бок, раз за круг отрыгивает крошки.
-    const u = t % 6.4, burp = during(u, 2.5, 3.15, 0.12), up = hump(u, 1.9, 2.6), rub = t * 5.2
+    const u = t % 6.4, burp = during(u, 1.5, 2.15, 0.12), up = hump(u, 0.9, 1.6), rub = t * 5.2
     return {
       shut: 1 - 0.95 * burp - 0.75 * up, oh: 0.95 * burp, puffL: 0.38 * up, puffR: 0.38 * up, sag: 0.85, hy: -0.1 + 0.12 * burp, nod: 8 + 13 * burp, tilt: -5, lid: burp ? 0.1 : 0.46, under: 0.5, brow: 0.2 + 0.6 * burp,
       Rswing: -138 + 17 * Math.cos(rub), Rup: 0.05 * Math.sin(rub), Rfore: 0.1, Rout: 0.08, wing: -16, wag: 6 * Math.sin(t * 2), free: 0.4, gx: 6, gy: -8,
@@ -84,10 +84,10 @@ const MOODS: Record<Mood, (t: number) => Partial<Pose>> = {
   doze: (t) => ({ curl: -0.8 * smoothstep(t, 0, 0.8), shut: 0.9, oh: 0.1, wink: -1, brow: -0.1, flat: 0.3, hy: -0.2, nod: 3, turn: 40, tilt: -4, sag: 0.7, wing: -12, free: 0 }),
   amazed: (t) => {
     // Замер, глаза-блюдца, присел и радостно прыгнул.
-    const stare = during(t, -1, 1.05, 0.12), dip = hump(t, 0.95, 1.3), fly = hump(t, 1.25, 1.85), joy = smoothstep(t, 1.15, 1.35)
+    const stare = during(t, -1, 0.6, 0.1), dip = hump(t, 0.5, 0.8), fly = hump(t, 0.76, 1.28), joy = smoothstep(t, 0.68, 0.84)
     return {
       oh: 0.95 * stare, big: 0.42 * stare, pupil: -0.24 * stare, brow: 1.35 * stare + 0.7 * joy, hz: -0.12 * stare, nod: 15 + 9 * joy, sag: 0.8 * dip - 0.5 * fly, hop: 0.95 * fly, turn: FACE,
-      wink: t > 1.25 && t < 2.6 ? 1 : 0, wing: 34 * joy, flutter: joy * (t < 2.9 ? 1 : 0.4), Rup: 0.34 * fly, Lup: 0.34 * fly, Rswing: -30 * fly, Lswing: -30 * fly, wag: 24 * joy * Math.sin(t * 13), shut: 0.14 * joy, under: 0.25 * joy,
+      wink: t > 0.76 && t < 2.2 ? 1 : 0, wing: 34 * joy, flutter: joy * (t < 2.4 ? 1 : 0.4), Rup: 0.34 * fly, Lup: 0.34 * fly, Rswing: -30 * fly, Lswing: -30 * fly, wag: 24 * joy * Math.sin(t * 13), shut: 0.14 * joy, under: 0.25 * joy,
     }
   },
   squeeze: (t) => {
@@ -126,7 +126,7 @@ const PLUMP = [0.15, 0.3, 0.32, 0.32, 0.28]
 
 export class Beast {
   readonly root = new THREE.Group()
-  /** Готовые точки: сюда крепятся перемены последнего забега, а на tongue ложится съеденное блюдо. Ось Z смотрит наружу. */
+  /** Готовые точки: сюда крепятся перемены последнего забега, ось Z смотрит наружу. mouth это середина рта: туда летят числа. */
   readonly at: Record<'forehead' | 'back' | 'tail' | 'left' | 'right' | 'mouth', THREE.Object3D>
   private readonly stage: Stage
   private readonly parts = new Map<string, THREE.Object3D>()
@@ -152,6 +152,7 @@ export class Beast {
   private readonly goal = new THREE.Vector3()
   private looking = false
   private meal: Meal | null = null
+  private served: { dish: THREE.Object3D; left: number; all: number } | null = null
   /** Где пасть встречает квартал, в осях самого зверя. */
   private readonly plate = new THREE.Vector3()
   private readonly crumbs: Crumb[] = []
@@ -235,6 +236,14 @@ export class Beast {
     })
   }
 
+  /** Показывает на языке съеденное блюдо: приоткрыл рот, высунул язык и тут же жуёт дальше. Предмет кладёт сцена, размером до клетки. */
+  taste(dish: THREE.Object3D, seconds = 0.7) {
+    this.served?.dish.removeFromParent()
+    this.part('at-tongue').add(dish)
+    dish.visible = false
+    this.served = { dish, left: seconds, all: seconds }
+  }
+
   private part(name: string): THREE.Object3D { const o = this.parts.get(name); if (!o) throw new Error(`У зверя нет части «${name}»`); return o }
   private random() { this.seed = (Math.imul(this.seed, 48271) >>> 0) % 2147483647; return this.seed / 2147483647 }
 
@@ -260,9 +269,16 @@ export class Beast {
       this.pop -= FRAME
       Object.assign(to, { oh: 0.9 * fly, shut: to.shut * (1 - fly), wink: 0, big: 0.3 * fly, pupil: -0.15 * fly, brow: 1.2 * fly, frown: 0, hz: 0.5 * fly, hop: 0.35 * fly, long: 0.55 * fly, wing: 40 * fly, flutter: 1, lid: 0, under: 0 })
     }
+    if (this.served) {
+      const show = Math.min(1, hump(this.served.left, -0.05, this.served.all + 0.05) * 1.8)
+      this.served.left -= FRAME
+      this.served.dish.visible = this.now.out > 0.5 && show > 0.8
+      Object.assign(to, { shut: 0.5 * show + to.shut * (1 - show), puffL: to.puffL * (1 - show), puffR: to.puffR * (1 - show), grind: 0, out: this.now.shut < 0.72 && show > 0.8 ? 1 : 0, brow: 0.9, turn: FACE, nod: 18, squash: 0 })
+      if (this.served.left <= 0) { this.served.dish.removeFromParent(); this.served = null }
+    }
     if (!this.meal && !to.wink) this.wink(to)
     for (const k of KEYS) {
-      const [pull, keep] = this.meal ? QUICK : (PACE[k] ?? SOFT)
+      const own = PACE[k] ?? SOFT, [pull, keep] = this.meal && own !== AT_ONCE ? QUICK : own
       this.run[k] = this.run[k] * keep + (to[k] - this.now[k]) * pull
       this.now[k] += this.run[k]
     }
@@ -304,7 +320,7 @@ export class Beast {
       const bites = Math.max(1, Math.round(chew / 0.42)), u = (t / chew) * bites, n = Math.floor(u), side = n % 2 ? 1 : -1, w = Math.sin(Math.PI * (u - n)), was = Math.floor(((t - FRAME) / chew) * bites)
       if (n !== was) { this.spill(m, 5, 1.5); this.jelly = Math.max(this.jelly, 0.5) }
       const L = side > 0 ? 1.05 * w : 0.22, R = side > 0 ? 0.22 : 1.05 * w
-      return { puffL: L, puffR: R, grind: 0.3 * side * w, shut: 1 - L - R - 0.3 * side * w, wink: 1, brow: 0.35 + 0.4 * w, turn: 34, nod: 9 + 5 * w, tilt: 6 * side * w, squash: 0.13 * (1 - w) - 0.05 * w, hy: 0.06 * w, hz: 0.12, reach: 0.25, Rup: 0.05 * w, Rout: 0.08, Lfore: -0.3, Lout: 0.2, wing: 10 + 8 * w, wag: 14 * side, sag: 0.25 * (1 - w) }
+      return { puffL: L, puffR: R, grind: 0.3 * side * w, shut: 1 - L - R - 0.3 * side * w, wink: 1, brow: 0.35 + 0.4 * w, turn: 40, nod: 9 + 5 * w, tilt: 6 * side * w, squash: 0.13 * (1 - w) - 0.05 * w, hy: 0.06 * w, hz: 0.12, reach: 0.25, Rup: 0.05 * w, Rout: 0.08, Lfore: -0.3, Lout: 0.2, wing: 10 + 8 * w, wag: 14 * side, sag: 0.25 * (1 - w) }
     }
     t -= chew
     // Глоток: вытянул шею, бугор покатился к хвосту.
@@ -333,8 +349,11 @@ export class Beast {
     }
   }
 
-  /** Крошки летят и ложатся, капля слюны растёт и падает, пузырь дышит. */
+  /** Крошки летят и ложатся. Заодно миги, которые случаются один раз: отрыжка и приземление. */
   private bits() {
+    if (this.feeling === 'full' && !this.meal && Math.abs((this.since % 6.4) - 1.62) < FRAME / 2) { this.spill(null, 9, 2); this.jelly = 1 }
+    if (this.feeling === 'amazed' && Math.abs(this.since - 1.29) < FRAME / 2) this.jelly = 1.5
+    if (!this.crumbs.length && !this.crumbMesh.count) return
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3()
     let n = 0
     for (const c of [...this.crumbs]) {
@@ -347,8 +366,6 @@ export class Beast {
     this.crumbMesh.count = n
     this.crumbMesh.instanceMatrix.needsUpdate = true
     if (this.crumbMesh.instanceColor) this.crumbMesh.instanceColor.needsUpdate = true
-    if (this.feeling === 'full' && !this.meal && Math.abs((this.since % 6.4) - 2.6) < FRAME / 2) { this.spill(null, 9, 2); this.jelly = 1 }
-    if (this.feeling === 'amazed' && Math.abs(this.since - 1.85) < FRAME / 2) this.jelly = 1.5
   }
 
   /** Раскладывает числа позы по частям. */
@@ -472,7 +489,7 @@ export class Beast {
     const s1 = this.part('seg1'), b1 = this.rest.get('seg1')!, s2 = this.part('seg2')
     for (const [s, k] of SIDES) {
       const paw = this.part('paw' + s), b = this.rest.get('paw' + s)!, up = p[`${s}up`], fore = p[`${s}fore`], out = p[`${s}out`], swing = p[`${s}swing`], yaw = p[`${s}yaw`], walk = this.crawling * Math.sin(this.life * 9 + 0.6)
-      paw.position.set(b.p.x * lerp(1, 1.14, this.plump) + k * out, b.p.y + 0.05 * this.plump + up + p.hop + 0.12 * Math.max(0, walk * k), b.p.z - b1.p.z + fore + 0.16 * walk * k + (k < 0 ? -0.56 : -0.1)).applyAxisAngle(Y, s1.rotation.y)
+      paw.position.set(b.p.x * lerp(1, 1.14, this.plump) + k * out, b.p.y + 0.05 * this.plump + up + p.hop + 0.12 * Math.max(0, walk * k), b.p.z - b1.p.z + fore + 0.16 * walk * k + (k < 0 ? -0.56 : 0.16)).applyAxisAngle(Y, s1.rotation.y)
         .add(tmp.set(s1.position.x, 0, s1.position.z))
       paw.scale.setScalar(0.92)
       paw.rotation.set(rad(swing + 10 * walk * k), s1.rotation.y + rad(k * yaw), rad(k * (6 * this.plump + 5 * p.sag)))
@@ -483,7 +500,7 @@ export class Beast {
     }
   }
 
-  /** Слюна и сонный пузырь. */
+  /** Капля слюны растёт и падает, сонный пузырь дышит. */
   private wet(p: Pose, breath: number) {
     const drop = this.part('drop'), bubble = this.part('bubble'), dream = p.wink < -0.5
     drop.visible = this.feeling === 'drool' && !this.meal

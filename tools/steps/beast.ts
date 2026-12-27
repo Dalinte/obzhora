@@ -5,7 +5,7 @@ import type { Page } from 'playwright-core'
 import type {} from '../../src/scene/beast-demo.ts'
 
 /** Настроение и секунда, на которой его лучше всего видно. */
-const MOODS = [['wait', 1.4], ['follow', 1], ['drool', 0.8], ['worry', 1.1], ['hungry', 1.2], ['full', 1.6], ['amazed', 0.6], ['amazed', 1.55], ['doze', 2], ['squeeze', 1], ['stuck', 1], ['caught', 2.4]] as const
+const MOODS = [['wait', 1.4], ['follow', 1], ['drool', 0.8], ['worry', 1.1], ['hungry', 1.2], ['full', 0.8], ['amazed', 0.4], ['amazed', 1.05], ['doze', 2], ['squeeze', 1], ['stuck', 1], ['caught', 2.4]] as const
 /** Пять точек, за которыми следят глаза: x, y, z сцены. */
 const POINTS = [['ближний квартал', 0, 0.6, 0.4], ['дальний квартал', 12, 0.6, 0.4], ['поднос под рукой', 2, -2, 6], ['высоко над лентой', 3, 6, 0], ['прямо на игрока', -1, 5, 18]] as const
 
