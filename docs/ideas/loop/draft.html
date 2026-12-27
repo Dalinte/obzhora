@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Обжора: набросок главного цикла</title><style>
+body{margin:0;font-family:var(--font-sans,system-ui,sans-serif);color:var(--foreground,#171717);background:var(--background,#fff)}
+.ob{container-type:inline-size;color:#3b2417;border-radius:var(--radius,12px);overflow:hidden;user-select:none;-webkit-user-select:none}
+.in{position:relative;padding:16px;background:linear-gradient(#a9dcea 0,#d5ecdf 26%,#f3cf98 44%,#e2a06a 100%)}
+.ob button{font:inherit;color:inherit;cursor:pointer;border:0}.ob button:disabled{cursor:default}
+#road{display:flex;justify-content:center;gap:10px;margin:0 auto 10px;padding:7px 14px;width:max-content;max-width:100%;box-sizing:border-box;background:#f8e7c4;border:2px solid #b06a3b;border-radius:14px;box-shadow:0 3px 0 #8a5a3566}
+#road div{display:flex;align-items:center;gap:6px;opacity:.55}#road .now{opacity:1}#road .was{opacity:.8}#road b{font-size:14px;margin-right:2px}#road i{width:11px;height:11px;border-radius:50%;background:#e0c08f;box-shadow:inset 0 0 0 2px #b98a57}#road i.done{background:#7cb657;box-shadow:inset 0 0 0 2px #4f8436}#road i.at{background:#f2b632;box-shadow:0 0 0 3px #d94f3d}#road u{text-decoration:none;font-size:17px;margin-left:1px}
+#stage{position:relative;height:clamp(212px,29cqw,300px)}
+.beast{position:absolute;left:-3cqw;bottom:2%;width:25cqw;transform:scale(var(--fat,1));transform-origin:30% 100%;transition:transform .5s;z-index:3;pointer-events:none}
+.beast svg{display:block;width:100%;overflow:visible}.beast .jaw{transform-origin:176px 128px;transform:scaleY(.16);transition:transform .22s}.beast.open .jaw,.beast.drool .jaw{transform:scaleY(1)}.beast.drool .jaw{transform:scaleY(.45)}
+.beast .lid{transition:transform .2s;transform-origin:134px 78px}.beast.angry .brow{opacity:1}.beast .brow{opacity:0;transition:opacity .2s}
+.beast.chew .head{animation:chew .32s 3}.beast.growl .all{animation:growl .2s 4}
+@keyframes chew{50%{transform:scale(1.04,.93)}}.beast .head,.beast .all{transform-origin:120px 190px}
+@keyframes growl{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+#lane{position:absolute;left:21cqw;right:0;top:0;bottom:0}
+.q,#cart{position:absolute;left:calc(var(--x)*10.9cqw);bottom:4%;width:10.3cqw;transition:left .55s cubic-bezier(.4,0,.2,1),transform .55s,opacity .5s}
+.flag{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:58px;margin-bottom:4px;line-height:1.05}.flag b{font-size:21px;height:26px;font-weight:400}.flag em{font-style:normal;font-size:12px;font-weight:700;margin-left:1px}.flag span{padding:3px 7px;font-size:16px;font-weight:700;background:#fff7e3;border-radius:10px;box-shadow:0 2px 0 #8a5a3555}.flag small{font-size:11px;margin-left:1px}
+.q.dish .flag span,.q.tasty .flag span{background:#ffd75e}
+.plate{padding:5px;border-radius:16px;background:#8cc063;box-shadow:inset 0 -5px 0 #6fa348,0 5px 0 #a4643a;display:grid;gap:5px}
+.wild,.lot{position:relative;height:clamp(50px,8.2cqw,74px);border-radius:12px;display:grid;place-items:center;font-size:clamp(24px,4cqw,36px)}.wild{background:#a5d17c}.lot{background:#7aae53;box-shadow:inset 0 0 0 2px #ffffff40}
+.plate small{position:absolute;right:3px;bottom:2px;font-size:12px;font-weight:700;padding:0 4px;border-radius:7px;background:#fff7e3cc}.plate small em{font-style:normal;color:#3f8a2f;margin-left:2px}
+.house{position:relative;width:clamp(34px,5.8cqw,52px);height:clamp(36px,6.2cqw,56px)}.house u{position:absolute;inset:44% 8% 0;border-radius:6px;background:linear-gradient(#fff3d6,#f1d7a4);box-shadow:inset 0 -3px 0 #c99a5b}.house u:after{content:"";position:absolute;left:36%;right:36%;top:35%;bottom:0;border-radius:5px 5px 0 0;background:#8a5a35}.house i{position:absolute;left:0;right:0;top:-4%;text-align:center;font-style:normal;font-size:clamp(22px,3.8cqw,34px);line-height:1.15;z-index:1;filter:drop-shadow(0 2px 0 #0002)}.house s{position:absolute;left:0;right:0;top:-26%;text-align:center;text-decoration:none;color:#d98a00;font-size:12px;text-shadow:0 1px 0 #fff}
+.q.ok{cursor:pointer}.q.ok .lot{box-shadow:inset 0 0 0 3px #fff9}.q.tasty .plate{box-shadow:inset 0 -5px 0 #6fa348,0 5px 0 #a4643a,0 0 0 4px #ffd23f}.q.up .lot{box-shadow:inset 0 0 0 3px #ffd23f}.q.ok:hover{transform:translateY(-4px)}.q.try .lot .house{opacity:.85}
+.teeth{position:absolute;left:0;right:0;bottom:0;height:calc(100% - 62px);border-radius:16px;pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:inset 0 0 0 3px #d94f3d}.teeth:before,.teeth:after{content:"";position:absolute;left:12px;right:12px;height:9px;background:conic-gradient(from 150deg at 50% 0,#0000,#fff 1deg 59deg,#0000 60deg) 0 0/12px 9px;transform:scaleY(-1);top:0}.teeth:after{top:auto;bottom:0;transform:none}.teeth:before{transform:none;background:conic-gradient(from -30deg at 50% 100%,#0000,#fff 1deg 59deg,#0000 60deg) 0 0/12px 9px;transform:scaleY(-1)}
+.q.doomed .teeth{opacity:1}
+.q.eaten{transform:translateX(-14cqw) translateY(-4%) scale(.18) rotate(-24deg);opacity:0;transition:transform .5s ease-in,opacity .5s .15s}
+#cart{bottom:7%}#cart svg{display:block;width:96%;overflow:visible}#cart.scared{animation:growl .25s 6}
+#belly{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin:8px 0 6px;font-size:14px}#belly>b{white-space:nowrap}
+#gauge{position:relative;height:26px;border-radius:14px;background:#fff7e3;box-shadow:inset 0 0 0 2px #b06a3b;margin-top:16px}#fill,#plan{position:absolute;top:3px;bottom:3px;border-radius:11px;transition:width .5s,left .5s}#fill{left:3px;background:#f2b632}#in{position:absolute;left:10px;top:3px;font-weight:700;font-size:14px}#plan{right:0;display:flex;gap:2px}#plan i{border-radius:9px;background:repeating-linear-gradient(-45deg,#f2b632 0 6px,#f8d98a 6px 12px)}#mark{position:absolute;top:-3px;bottom:-3px;width:3px;background:#d94f3d;transition:left .5s}#need{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:700;color:#b93a2a;margin-bottom:1px}
+#verdict{min-width:19ch;font-weight:600;font-size:13px}#verdict.good{color:#2f6d23}#verdict.warn,#verdict.bad{color:#b93a2a}
+#say{min-height:22px;text-align:center;font-size:15px;font-weight:600;margin:4px 0 8px}
+#table{display:flex;justify-content:center;align-items:stretch;gap:10px;padding:10px;border-radius:14px;background:#b8432f;box-shadow:inset 0 0 0 3px #e2a24b}
+#trays{display:flex;gap:10px}.tray{display:grid;justify-items:center;align-content:start;gap:3px;width:clamp(112px,18cqw,150px);padding:10px 6px 8px;border-radius:14px;background:radial-gradient(ellipse at 50% 30%,#fff,#d9dde2);box-shadow:0 4px 0 #8f979f;transition:transform .15s,opacity .2s}.tray b{font-size:14px}.tray span{font-size:13px;font-weight:600}.tray em{font-style:normal;font-weight:500;font-size:12px}.tray:hover{transform:translateY(-3px)}.tray.on{transform:translateY(-8px);box-shadow:0 8px 0 #8f979f,0 0 0 4px #ffd23f}.tray.gone{opacity:.25}.tray.rest{opacity:.55;transform:none}
+.side{display:grid;gap:6px;align-content:center;min-width:112px}#bell{padding:12px 10px;border-radius:14px;background:#f2b632;box-shadow:0 4px 0 #b57a12;font-weight:700;font-size:15px}#bell span{display:block;font-size:28px;line-height:1}#bell:disabled{opacity:.5}#bell.ready{box-shadow:0 4px 0 #b57a12,0 0 0 4px #fff}#back{padding:5px;border-radius:10px;background:#f8e7c4;font-size:13px}
+#book{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:10px;font-size:13px}#book i{font-style:normal;font-size:20px;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:#fff7e3;box-shadow:0 2px 0 #8a5a3555}#book .shut{filter:grayscale(1) blur(2px);opacity:.5}
+.fly{position:absolute;z-index:6;font-weight:800;font-size:20px;color:#fff;-webkit-text-stroke:4px #6b3a1e;paint-order:stroke fill;pointer-events:none}.fly.grow{color:#e6ffb8;-webkit-text-stroke-color:#2f6d23}
+.toast{position:absolute;z-index:7;left:50%;top:38%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2px;padding:12px 24px;border-radius:18px;background:#fff7e3;box-shadow:0 0 0 4px #f2b632,0 10px 24px #0003;animation:pop .25s}.toast i{font-style:normal;font-size:46px;line-height:1.1}.toast b{font-size:18px}.toast small{font-size:13px;color:#8a5a35}@keyframes pop{from{transform:translate(-50%,-50%) scale(.6)}}
+.veil{position:absolute;inset:0;z-index:9;display:grid;justify-items:center;align-content:start;padding-top:13%;background:#2a180fb0}.card{display:grid;justify-items:center;gap:6px;max-width:330px;padding:20px 24px;border-radius:20px;background:#fff7e3;box-shadow:0 0 0 4px #f2b632;text-align:center}.card>em{font-style:normal;font-weight:700;color:#fff;background:#d94f3d;padding:4px 18px;border-radius:9px;margin-top:-34px}.card>em.ok{background:#4f9a3a}.card h3{margin:2px 0;font-size:20px}.card p{margin:0;font-size:15px}.card .pic{font-style:normal;font-size:52px;line-height:1}.card .big{zoom:1.35;margin:6px 0}.row{display:flex;gap:8px;margin-top:8px}.btn{padding:9px 18px;border-radius:12px;background:#f2b632!important;box-shadow:0 3px 0 #b57a12;font-weight:700!important}
+@container (max-width:640px){#belly{grid-template-columns:auto 1fr}#verdict{grid-column:1/-1;text-align:center}.tray{width:104px}}
+</style></head><body>
+<div class="ob"><div class="in">
+<div id="road"></div>
+<div id="stage"><div class="beast" id="beast"><svg viewBox="0 0 230 200" aria-label="Зверь"><g class="all"><circle cx="22" cy="146" r="46" fill="#7cc7a0"/><circle cx="58" cy="140" r="52" fill="#86cfa9"/><circle cx="20" cy="112" r="8" fill="#f2c84b"/><circle cx="56" cy="100" r="8" fill="#f2c84b"/><path d="M64 96 C40 60 34 44 20 30 C52 30 78 44 92 82Z" fill="#cfeedd" stroke="#6bb591" stroke-width="4"/><g class="head"><ellipse cx="124" cy="118" rx="78" ry="74" fill="#92d9b4"/><ellipse cx="112" cy="172" rx="60" ry="18" fill="#f3e6c2"/><path d="M92 52 L84 22 L108 44Z" fill="#f2c84b"/><path d="M142 48 L156 18 L164 52Z" fill="#f2c84b"/><circle cx="118" cy="88" r="13" fill="#fff"/><circle cx="156" cy="88" r="13" fill="#fff"/><circle cx="122" cy="90" r="7" fill="#33231a"/><circle cx="160" cy="90" r="7" fill="#33231a"/><circle cx="124" cy="87" r="2.4" fill="#fff"/><circle cx="162" cy="87" r="2.4" fill="#fff"/><g class="brow" stroke="#33231a" stroke-width="5" stroke-linecap="round"><path d="M104 70 L128 78"/><path d="M170 70 L148 78"/></g><circle cx="98" cy="122" r="12" fill="#f4a7a0"/><g class="jaw"><ellipse cx="168" cy="136" rx="36" ry="40" fill="#8c2f35"/><ellipse cx="166" cy="158" rx="24" ry="16" fill="#e8707a"/><path d="M142 106 l10 14 l10 -16 l10 17 l10 -14 l8 10" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g><path d="M70 178 q-6 16 14 16 M140 184 q-4 12 16 10" stroke="#6bb591" stroke-width="12" stroke-linecap="round" fill="none"/></g></g></svg></div><div id="lane"><div id="cart"><svg viewBox="0 0 100 96" aria-label="Повозка с костром"><path d="M50 4 C64 20 72 28 66 42 C62 52 38 52 34 42 C29 30 42 24 50 4Z" fill="#f28a2e"/><path d="M50 20 C58 30 60 34 57 42 C54 47 46 47 43 42 C40 35 46 30 50 20Z" fill="#ffd75e"/><path d="M8 44 H92 L84 74 H16Z" fill="#9a6238"/><path d="M8 44 H92 L90 52 H10Z" fill="#c98a4f"/><path d="M38 52 h24 v20 l-12 8 l-12 -8Z" fill="#c4412f"/><circle cx="50" cy="63" r="5" fill="#ffd75e"/><g fill="#6b4022"><circle cx="24" cy="80" r="15"/><circle cx="76" cy="80" r="15"/></g><g fill="#e0b071"><circle cx="24" cy="80" r="6"/><circle cx="76" cy="80" r="6"/></g></svg></div></div></div>
+<div id="belly"><b>В животе</b><div id="gauge"><div id="fill"></div><div id="plan"></div><span id="in"></span><div id="mark"><span id="need"></span></div></div><span id="verdict"></span></div>
+<div id="say"></div>
+<div id="table"><div id="trays"></div><div class="side"><button id="bell"><span>🛎️</span>К обеду!</button><button id="back">Вернуть дом</button></div></div>
+<div id="book"></div>
+</div></div>
+<script>
+// Правила наброска. Лента: city[0] у пасти. В квартале дикий продукт и один дом.
+const WILD = { apple: { i: '🍎', name: 'Яблоня' }, mush: { i: '🍄', name: 'Грибная поляна' }, honey: { i: '🍯', name: 'Дикие пчёлы' }, fish: { i: '🐟', name: 'Пруд' } }
+const HOUSE = {
+  bread: { i: '🍞', name: 'Пекарня', p: 4 }, meat: { i: '🥩', name: 'Мясная лавка', p: 6 },
+  cheese: { i: '🧀', name: 'Сыроварня', p: 2, grow: 2 }, milk: { i: '🥛', name: 'Молочная ферма', p: 3, fresh: 6 },
+}
+const DISH = {
+  'bread+apple': { i: '🥧', name: 'Шарлотка', m: 2 }, 'bread+fish': { i: '🥪', name: 'Рыбный бутерброд', m: 2 }, 'cheese+mush': { i: '🍲', name: 'Жюльен', m: 2 }, 'cheese+honey': { i: '🍮', name: 'Сырники с мёдом', m: 2 },
+  'meat+mush': { i: '🍛', name: 'Жаркое с грибами', m: 2 }, 'meat+apple': { i: '🍖', name: 'Утка с яблоками', m: 3 }, 'milk+honey': { i: '🍼', name: 'Молоко с мёдом', m: 2 }, 'milk+apple': { i: '🍨', name: 'Яблочный мусс', m: 3 },
+}
+const WILD_P = 2, ROUNDS = [{ turns: 3, hunger: 8 }, { turns: 4, hunger: 16 }, { turns: 4, hunger: 28 }], START = 6
+const LAST = ROUNDS.reduce((a, r) => a + r.turns, 0)
+const rnd = (s) => { s.r = s.r + 0x6d2b79f5 | 0; let t = Math.imul(s.r ^ s.r >>> 15, 1 | s.r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const roundOf = (t) => { let n = 0; for (const [i, r] of ROUNDS.entries()) { if (t < n + r.turns) return { i, turn: t - n, ...r }; n += r.turns } return { i: ROUNDS.length - 1, turn: ROUNDS.at(-1).turns, ...ROUNDS.at(-1) } }
+const dishOf = (b) => (b.house ? DISH[b.house.k + '+' + b.wild] : null) ?? null
+/** Порция дома через later звонков. */
+const portion = (h, later = 0) => { const d = HOUSE[h.k]; return (d.p + (d.grow ?? 0) * (h.age + later) + (d.fresh && h.age + later <= 2 ? d.fresh : 0)) * h.lvl }
+const worth = (b, later = 0) => (WILD_P + (b.house ? portion(b.house, later) : 0)) * (dishOf(b)?.m ?? 1)
+const canPut = (b, k) => !b.house || (b.house.k === k && b.house.lvl < 3)
+const withHouse = (b, k) => ({ ...b, house: b.house ? { ...b.house, lvl: b.house.lvl + 1 } : { k, age: 0, lvl: 1 } })
+/** Что случится, если позвонить сейчас. */
+function forecast(s) {
+  let belly = s.belly - roundOf(s.t).hunger, n = 0
+  do { if (n >= s.city.length) return { bites: n, belly, caught: true }; belly += worth(s.city[n], 1); n++ } while (belly < 0)
+  return { bites: n, belly, caught: n >= s.city.length }
+}
+const wildAt = (s) => Object.keys(WILD)[rnd(s) * 4 | 0]
+// Первые ходы заданы: игра учит по одной вещи. Дальше случай, но хотя бы одно здание складывается в блюдо.
+const LESSON = [['bread'], ['bread', 'meat'], ['meat', 'bread'], ['cheese', 'bread', 'meat'], null, null, null, ['milk', 'cheese', 'meat']]
+function deal(s) {
+  const set = LESSON[s.t]; if (set) return [...set]
+  const pool = s.t < 7 ? ['bread', 'meat', 'cheese'] : ['bread', 'meat', 'cheese', 'milk']
+  for (let i = 0; ; i++) { const o = [0, 1, 2].map(() => pool[rnd(s) * pool.length | 0]); if (i > 20 || (new Set(o).size > 1 && s.city.some((b) => o.some((k) => canPut(b, k) && dishOf(withHouse(b, k)))))) return o }
+}
+function start(seed) {
+  const s = { t: 0, belly: 0, city: [], r: seed, offer: [], placed: null, over: null }
+  const wild = ['apple', 'fish', 'mush', 'apple', 'honey', 'mush']; for (let i = 0; i < START; i++) s.city.push({ id: i, wild: wild[i], house: null })
+  s.city[1] = { ...s.city[1], house: { k: 'bread', age: 0, lvl: 1 } }; s.next = START
+  s.offer = deal(s); return s
+}
+function put(s, n, at) { const k = s.offer[n]; s.city = s.city.map((b, i) => (i === at ? withHouse(b, k) : b)); s.placed = { n, at } }
+/** Звонок. Возвращает журнал для показа и меняет состояние. */
+function ring(s) {
+  const log = [], r = roundOf(s.t); s.city = s.city.map((b) => (b.house ? { ...b, house: { ...b.house, age: b.house.age + 1 } } : b)); log.push({ e: 'work' })
+  s.belly -= r.hunger; log.push({ e: 'hunger', n: r.hunger, belly: s.belly })
+  do { const b = s.city[0]; if (!b) break; s.city = s.city.slice(1); const v = worth(b); s.belly += v; log.push({ e: 'eat', id: b.id, v, dish: dishOf(b), belly: s.belly }) } while (s.belly < 0)
+  if (!s.city.length) { s.over = 'lost'; log.push({ e: 'lost' }); return log }
+  s.t++; if (s.t >= LAST) { s.over = 'won'; log.push({ e: 'won' }); return log }
+  const b = { id: s.next++, wild: wildAt(s), house: null }; s.city = [...s.city, b]; log.push({ e: 'road', id: b.id }); s.offer = deal(s); s.placed = null
+  if (roundOf(s.t).turn === 0) log.push({ e: 'camp', round: roundOf(s.t).i })
+  return log
+}
+
+const $ = (q) => document.querySelector(q), wait = (ms) => new Promise((r) => setTimeout(r, still ? ms / 4 : ms)), still = matchMedia('(prefers-reduced-motion: reduce)').matches
+const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e }
+const NEWS = { 3: { k: 'cheese', text: 'Сыр зреет: +2 каждый ход.', where: 'Ставь подальше от пасти.' }, 7: { k: 'milk', text: 'Свежее молоко сытнее: +6, если съедят за два хода.', where: 'Ставь к самой пасти.' } }
+let s, hand = null, over = null, busy = false, save = null, empty = false, known = new Set(), fat = 0
+const nodes = new Map(), lane = $('#lane')
+
+const house = (h, cls = '') => `<div class="house ${cls} ${h.k}"><i>${HOUSE[h.k].i}</i><u></u>${h.lvl > 1 ? `<s>${'★'.repeat(h.lvl - 1)}</s>` : ''}</div>`
+const can = (i) => hand !== null && !s.placed && canPut(s.city[i], s.offer[hand]) && (s.t > 0 || i === 0)
+function flag(b, later) { const d = dishOf(b), k = d && b.house.k + '+' + b.wild; return `${d ? `<b>${known.has(k) ? d.i : '❔'}<em>×${d.m}</em></b>` : '<b></b>'}<span>${worth(b, later)}<small>🍗</small></span>` }
+function draw() {
+  const aim = hand !== null && over !== null ? i_of(over) : -1, tried = aim >= 0 && can(aim) ? { ...s, city: s.city.map((b, i) => (i === aim ? withHouse(b, s.offer[hand]) : b)) } : s, f = forecast(tried), round = roundOf(s.t), seen = new Set()
+  s.city.forEach((b, i) => {
+    let n = nodes.get(b.id); seen.add(b.id)
+    if (!n) { n = el('q'); n.append(el('flag'), el('plate'), el('teeth')); nodes.set(b.id, n); lane.append(n); n.style.setProperty('--x', i + 1); n.onclick = () => place(i_of(b.id)); n.onmouseenter = () => { over = b.id; draw() }; n.onmouseleave = () => { if (over === b.id) { over = null; draw() } }; void n.offsetWidth }
+    n.style.setProperty('--x', i)
+    const ok = can(i), show = ok && over === b.id ? withHouse(b, s.offer[hand]) : b, tryB = ok ? withHouse(b, s.offer[hand]) : null
+    n.className = 'q' + (ok ? ' ok' : '') + (ok && dishOf(tryB) ? ' tasty' : '') + (ok && b.house ? ' up' : '') + (ok && over === b.id ? ' try' : '') + (!busy && i < f.bites ? ' doomed' : '') + (dishOf(show) ? ' dish' : '')
+    n.children[0].innerHTML = flag(ok ? tryB : b, i + 1)
+    const h = show.house
+    n.children[1].innerHTML = `<div class="wild">${WILD[b.wild].i}<small>${WILD_P}</small></div><div class="lot">${h ? house(h) + `<small>${portion(h, i === 0 && !busy ? 1 : 0)}${HOUSE[h.k].grow ? '<em>+2</em>' : ''}</small>` : ''}</div>`
+    n.title = h ? `${WILD[b.wild].name} и ${HOUSE[h.k].name}` : `${WILD[b.wild].name}, участок свободен`
+  })
+  for (const [id, n] of nodes) if (!seen.has(id) && !n.classList.contains('eaten')) { n.remove(); nodes.delete(id) }
+  $('#cart').style.setProperty('--x', s.city.length)
+  $('#cart').classList.toggle('scared', !busy && f.caught)
+  // Живот: золотое уже внутри, полосатое добавит этот обед, черта показывает голод.
+  const parts = busy ? [] : tried.city.slice(0, f.bites).map((b) => worth(b, 1)), sum = s.belly + parts.reduce((a, b) => a + b, 0), top = Math.max(round.hunger * 1.7, sum, 12), pc = (v) => Math.max(0, v) / top * 100 + '%'
+  $('#fill').style.width = pc(s.belly); $('#plan').innerHTML = parts.map((v) => `<i style="width:${v / top * 100}%"></i>`).join(''); $('#plan').style.left = pc(s.belly)
+  $('#mark').style.left = pc(round.hunger); $('#need').textContent = 'Голод ' + round.hunger; $('#in').textContent = s.belly > 0 ? s.belly : ''
+  $('#verdict').innerHTML = busy ? '' : f.caught ? 'Он догонит повозку!' : f.bites > 1 ? `Не наестся одним: съест ${f.bites} квартала` : 'Наестся одним кварталом'; $('#verdict').className = busy ? '' : f.caught ? 'bad' : f.bites > 1 ? 'warn' : 'good'
+  // Подносы
+  $('#trays').replaceChildren(...s.offer.map((k, n) => { const d = HOUSE[k], t = el('tray' + (hand === n ? ' on' : '') + (s.placed ? s.placed.n === n ? ' gone' : ' rest' : ''), `${house({ k, lvl: 1 })}<b>${d.name}</b><span>${d.p + (d.fresh ?? 0)}🍗${d.grow ? ' <em>+2 каждый ход</em>' : d.fresh ? ' <em>пока свежее</em>' : ''}</span>`, 'button'); t.onclick = () => { if (busy || s.placed) return; hand = hand === n ? null : n; empty = false; draw() }; return t }))
+  $('#back').hidden = !s.placed || busy; $('#bell').disabled = busy || (s.t === 0 && !s.placed); $('#bell').classList.toggle('ready', !busy && !!s.placed)
+  $('#road').innerHTML = ROUNDS.map((r, i) => `<div class="${i === round.i ? 'now' : i < round.i ? 'was' : ''}">${i === round.i ? `<b>Раунд ${i + 1}</b>` : ''}${Array.from({ length: r.turns }, (_, j) => `<i class="${i < round.i || (i === round.i && j < round.turn) ? 'done' : i === round.i && j === round.turn ? 'at' : ''}"></i>`).join('')}<u>${i < ROUNDS.length - 1 ? '⛺' : '🏰'}</u></div>`).join('')
+  $('#book').innerHTML = '<b>Поваренная книга</b>' + Object.entries(DISH).map(([k, d]) => known.has(k) ? `<i title="${d.name}">${d.i}</i>` : '<i class="shut">🍽️</i>').join('')
+  $('#say').textContent = say(f); $('#beast').className = 'beast' + (busy ? '' : hand !== null && over !== null && s.city.some((b, i) => b.id === over && can(i) && dishOf(withHouse(b, s.offer[hand]))) ? ' drool' : f.bites > 1 ? ' angry' : '')
+}
+const i_of = (id) => s.city.findIndex((b) => b.id === id)
+function say(f) {
+  if (busy) return ''
+  if (empty) return 'Ход без постройки. Позвони ещё раз, если так и задумано.'
+  if (s.t === 0) return s.placed ? 'Хлеб и яблоко сложились в блюдо: сытости вдвое больше. Звони к обеду!' : hand === null ? 'Возьми пекарню с подноса.' : 'Поставь её к яблоне: этот квартал зверь съест сейчас.'
+  if (s.t === 1 && !s.placed) return 'Этот обед уже готов. Готовь следующие: светятся кварталы, где выйдет блюдо.'
+  if (s.t === 2 && !s.placed) return 'Число над кварталом: столько сытости он даст, когда до него дойдёт очередь.'
+  if (s.t === 3 && !s.placed) return `Голод вырос до ${ROUNDS[1].hunger}. Не наестся одним кварталом, съест ещё, и повозка станет ближе.`
+  if (s.t === 5 && !s.placed) return 'Такой же дом поверх старого улучшает его: порция вдвое больше.'
+  if (s.t === 7 && !s.placed) return `Последний раунд, голод ${ROUNDS[2].hunger}. Дальше ворота.`
+  if (s.placed) return f.bites > 1 ? 'Следы зубов показывают, что он съест.' : 'Звони к обеду.'
+  return hand === null ? 'Возьми здание с подноса.' : 'Поставь его в квартал.'
+}
+function place(i) { if (busy || i < 0 || !can(i)) return; back = { city: s.city, placed: null }; put(s, hand, i); hand = null; over = null; draw() }
+let back = null
+$('#back').onclick = () => { if (busy || !back) return; s.city = back.city; s.placed = null; back = null; draw() }
+const fly = (text, from, to, cls = '') => { const box = $('#stage').getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), n = el('fly ' + cls, text); $('#stage').append(n); n.animate([{ left: a.left + a.width / 2 - box.left + 'px', top: a.top - box.top + 'px', transform: 'translate(-50%,0) scale(1.3)', opacity: 1 }, { left: b.left + b.width / 2 - box.left + 'px', top: b.top - box.top + 'px', transform: 'translate(-50%,0) scale(1)', opacity: .9 }], { duration: still ? 200 : 750, easing: 'cubic-bezier(.4,-.2,.6,1)' }).onfinish = () => n.remove() }
+const toast = async (html, ms) => { const n = el('toast', html); $('#stage').append(n); await wait(ms); n.remove() }
+$('#bell').onclick = async () => {
+  if (busy) return
+  if (!s.placed && !empty) { empty = true; draw(); return }
+  empty = false; hand = null; busy = true; const was = s.city; draw(); const log = ring(s), beast = $('#beast'), after = s.city, belly = s.belly
+  for (const x of log) {
+    if (x.e === 'work') { let any = false; for (const b of was) if (b.house && HOUSE[b.house.k].grow) { any = true; fly('+2', nodes.get(b.id), nodes.get(b.id), 'grow') } if (any) await wait(700) }
+    if (x.e === 'hunger') { beast.classList.add('growl'); $('#fill').style.width = '0%'; $('#in').textContent = ''; $('#verdict').textContent = x.belly >= 0 ? `Переварил ${x.n}, в животе ещё ${x.belly}` : `Переварил ${x.n}, нужно ещё ${-x.belly}`; await wait(900); beast.classList.remove('growl') }
+    if (x.e === 'eat') {
+      const n = nodes.get(x.id); beast.classList.add('open'); await wait(350); n.classList.remove('doomed'); n.classList.add('eaten'); await wait(550); beast.classList.remove('open'); beast.classList.add('chew'); fat++; beast.style.setProperty('--fat', Math.min(1.28, 1 + fat * .02))
+      fly('+' + x.v + '🍗', beast, $('#gauge')); if (x.dish) { const key = Object.keys(DISH).find((k) => DISH[k] === x.dish); if (!known.has(key)) { known.add(key); await toast(`<small>Новое блюдо</small><i>${x.dish.i}</i><b>${x.dish.name}</b>`, 1500) } else await toast(`<i>${x.dish.i}</i><b>${x.dish.name}</b>`, 700) }
+      $('#verdict').textContent = x.belly >= 0 ? 'Наелся' : `Всё ещё голоден, нужно ${-x.belly}`; await wait(650); beast.classList.remove('chew'); n.remove(); nodes.delete(x.id)
+      const left = was.filter((b) => nodes.has(b.id)); left.forEach((b, i) => nodes.get(b.id).style.setProperty('--x', i)); $('#cart').style.setProperty('--x', left.length); await wait(500)
+    }
+    if (x.e === 'road') await wait(200)
+    if (x.e === 'lost') { busy = false; end(false, -belly); return }
+    if (x.e === 'won') { busy = false; end(true); return }
+    if (x.e === 'camp') { save = structuredClone(s); draw(); await toast(`<i>⛺</i><b>Раунд ${x.round + 1}</b><small>Зверь проголодался: ${ROUNDS[x.round].hunger}🍗 за ход</small>`, 1700) }
+  }
+  s.city = after; busy = false; draw(); if (NEWS[s.t]) news(NEWS[s.t])
+}
+function card(html, buttons) { const n = el('veil', `<div class="card">${html}<div class="row"></div></div>`); for (const [t, f] of buttons) { const b = el('btn', t, 'button'); b.onclick = () => { n.remove(); f() }; n.querySelector('.row').append(b) } $('.in').append(n) }
+const news = (x) => card(`<em>Новое</em>${house({ k: x.k, lvl: 1 }, 'big')}<h3>${HOUSE[x.k].name}</h3><p>${x.text}</p><p><b>${x.where}</b></p>`, [['Понятно', () => {}]])
+const end = (won, short) => card(won ? `<em class="ok">Победа</em><i class="pic">🏰</i><h3>Зверь растолстел и застрял в воротах</h3><p>Город спасён. Блюд открыто: ${known.size} из ${Object.keys(DISH).length}.</p>` : `<em>Догнал</em><i class="pic">🔥</i><h3>Зверь добрался до повозки</h3><p>${short > 0 ? `Не хватило ${short}🍗.` : 'Между ним и повозкой не осталось ни одного квартала.'}</p>`, won ? [['Сыграть ещё', () => go()]] : [['Переиграть раунд', () => { s = structuredClone(save); reset(); }], ['Начать сначала', () => go()]])
+function reset() { for (const n of nodes.values()) n.remove(); nodes.clear(); hand = over = back = null; empty = busy = false; draw() }
+function go() { s = start(Number(new URLSearchParams(location.search).get('seed')) || (Math.random() * 1e9 | 0)); save = structuredClone(s); fat = 0; $('#beast').style.setProperty('--fat', 1); reset() }
+go()
+</script></body></html>
