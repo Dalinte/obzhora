@@ -68,6 +68,13 @@ def cottage(m, w=.92, h=.46, d=.6, door_x=.09, windows=(-.29, .35), z=-.08, base
 def circle(r, n=16): return [(r * math.cos(a), r * math.sin(a)) for a in 2 * math.pi * np.arange(n) / n]
 
 
+# Куда сцена ставит звезду второго уровня и флажок третьего.
+BADGES = {
+    'bakery': ((-.40, .535, .285), (.40, .86, -.10)), 'butcher': ((-.43, .535, .285), (.44, .56, -.28)), 'cheesery': ((-.47, .70, .235), (.36, .79, -.20)), 'fishery': ((.10, .60, .285), (.13, .80, -.02)), 'oven': ((-.345, .46, .245), (-.12, .62, -.12)),
+    'cellar': ((.0, .575, .345), (.26, .50, -.10)), 'smokehouse': ((.0, .92, .215), (-.24, .93, .12)), 'dairy': ((-.10, .735, .20), (-.10, 1.02, -.06)), 'onions': ((.0, .50, .262), (-.53, .22, .33)), 'mill': ((.0, .455, .215), (.0, 1.03, -.10)),
+}
+
+
 # --- забег 1 -----------------------------------------------------------------
 def bakery():
     m = Part('bakery', rough=.007); front = cottage(m); awning(m, -.04, .53, .515, front - .02, n=6)
@@ -235,4 +242,5 @@ def mill():
 if __name__ == '__main__':
     noise.seed_set(11)
     for make in (bakery, butcher, cheesery, fishery, oven, cellar, smokehouse, dairy, onions, mill): make()
+    for name, (star, flag) in BADGES.items(): Part(name + '-star', star, name); Part(name + '-flag', flag, name)
     finish('public/models/buildings.glb', view=(0, .545, .839))

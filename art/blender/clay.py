@@ -219,6 +219,11 @@ def leaf(points, wide, up=(0, 1, 0), rows=5, thick=.035, crease=.35):
     return sheet(np.array(P), around=False)
 
 
+def blade(length, wide, bend=.3):
+    """Травинка из двух треугольников."""
+    return np.array([(-wide, 0, 0), (0, 0, wide * .8), (wide, 0, 0), (0, length, bend * length)], float), [(0, 1, 3), (1, 2, 3)]
+
+
 def petal(length, wide, bend=.25, puff=.03):
     """Маленький пухлый листок: лежит вдоль +Y, смотрит на +Z, кончик отогнут вперёд. Четырнадцать треугольников."""
     rows = [(0, .42), (.30, .98), (.66, .94), (.90, .52), (1, 0)]; P = []
@@ -382,6 +387,8 @@ def finish(path, reach=.45, power=.62, ground=0.0, view=None):
     for p in PARTS:
         if not p.parent: shade(family(p), reach=reach, power=power, ground=ground)
     for p in PARTS:
-        if view is None or not p.v or p.extras.get('all'): continue
-        a, b, c = (p.V[p.F[:, i]] for i in range(3)); keep = unit(np.cross(b - a, c - a)) @ unit(np.array(view, float)) > -.30; p.F, p.M = p.F[keep], p.M[keep]
+        eye = view; q = p
+        while q: eye = getattr(q, 'view', eye); q = next((r for r in PARTS if r.name == q.parent), None)      # у модели может быть свой взгляд, None: видна отовсюду
+        if eye is None or not p.v: continue
+        a, b, c = (p.V[p.F[:, i]] for i in range(3)); keep = unit(np.cross(b - a, c - a)) @ unit(np.array(eye, float)) > -.30; p.F, p.M = p.F[keep], p.M[keep]
     write(path)

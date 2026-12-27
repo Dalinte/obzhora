@@ -2,7 +2,7 @@
 // Поза меняется двенадцать раз в секунду и между сменами держится, как в пластилиновом мультфильме.
 import * as THREE from 'three'
 import { clayAll } from './clay.ts'
-import { blockAt, MOUTH } from './layout.ts'
+import { blockAt, GROUND, MOUTH } from './layout.ts'
 import type { Models } from './models.ts'
 import type { Stage } from './stage.ts'
 
@@ -14,8 +14,6 @@ const FRAME = 1 / 12
 const FACE = 46, LEAN = 16
 /** Расстояние от середины глаза до зрачка, как в модели. */
 const EYE = 0.294
-/** Верх дороги: на нём стоят кварталы и лежит зверь. */
-const GROUND = -0.5
 const { clamp, lerp, smoothstep, degToRad: rad } = THREE.MathUtils
 const bell = (x: number, w: number) => Math.exp(-((x / w) ** 2))
 /** Волна от нуля до единицы и обратно за время от a до b. */

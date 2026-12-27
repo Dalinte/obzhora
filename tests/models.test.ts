@@ -25,6 +25,10 @@ function fits(name: string, limit: number, [w, d, h]: [number, number, number]) 
 
 test('у каждого здания есть модель, и она помещается на участок', () => { for (const b of BUILDINGS) { assert.ok(models.has(b.id), b.id); fits(b.id, 1500, [1.15, 0.95, 1.35]) } })
 test('у каждого дикого продукта есть модель, и она помещается за зданием', () => { for (const p of PRODUCTS.filter((x) => x.wild)) { assert.ok(models.has(p.id), p.id); fits(p.id, 900, [1.5, 0.8, 1.2]) } })
+test('повозка, ворота и плитка в бюджете, подвижное лежит отдельными узлами', () => {
+  for (const [name, limit] of [['wagon', 3000], ['gate', 3000], ['cauldron', 1500], ['slab', 1300], ['teeth', 1500]] as const) assert.ok(measure(name).triangles <= limit, `${name}: ${measure(name).triangles}`)
+  for (const [name, ...parts] of [['wagon', 'wheel0', 'wheel3', 'flame', 'flame0', 'flame2'], ['mill', 'sails'], ['gate', 'light']]) for (const part of parts) assert.ok(models.make(name!).getObjectByName(part), `${name}: ${part}`)
+})
 test('все модели вместе весят не больше 1,6 МБ, материалы только свои', () => {
   const size = [...raw.values()].reduce((n, b) => n + b.length, 0)
   assert.ok(size <= 1.6 * 1024 * 1024, `${Math.round(size / 1024)} КБ`)
