@@ -64,8 +64,10 @@ export class Signs {
       s.wild.hidden = !step(null) && !b.plots.some((x) => x && buildingOf(x.kind).product) && b.wild.satiety === (p?.satiety ?? b.wild.satiety)
       const live = new Set(b.plots.flatMap((x) => (x ? [x.id] : [])))
       for (const [id, el] of s.houses) if (!live.has(id)) { el.remove(); s.houses.delete(id) }
-      for (const x of b.plots) if (x) {
+      for (const [plot, x] of b.plots.entries()) if (x) {
         let el = s.houses.get(x.id); if (!el) { s.houses.set(x.id, el = h('div', { class: 'pill', 'data-keep': '1' })); this.el.append(el) }
+        // Два здания в квартале стоят тесно: число правого висит строкой ниже, иначе они слипаются.
+        el.classList.toggle('low', plot > 0)
         el.replaceChildren(...(buildingOf(x.kind).product ? [String(x.satiety), leg(), arrow(step(x.id))] : [scheme(x.kind, x.level)]).filter((q): q is HTMLElement => q !== null), ...(x.level > 1 ? [h('sup', null, Array.from({ length: x.level - 1 }, () => icon('star')))] : []))
       }
     })

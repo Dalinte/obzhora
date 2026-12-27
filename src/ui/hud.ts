@@ -8,7 +8,7 @@ import { dishPic, icon, type IconName, productPic, toolPic } from './icons.ts'
 import { GUT, prop } from './pictures.ts'
 import { tip } from './tip.ts'
 
-export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void; refresh(): void }
+export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void; /** Крошки больше не обновляют подносы: уйдёт вместе с вызовом в play.ts. */ refresh?(): void }
 export const leg = () => icon('leg')
 
 /** Стрелка рядом с числом: на сколько оно изменится за ход. */
@@ -31,9 +31,8 @@ export class Hud {
   private readonly traysEl: HTMLElement
   private readonly undoEl: HTMLButtonElement
   private readonly speedEl: HTMLButtonElement
-  private readonly crumbsEl: HTMLButtonElement
+  private readonly crumbsEl: HTMLElement
   private readonly noteEl: HTMLElement
-  private readonly nightEl = h('div', { class: 'night' })
   private readonly pics: Map<string, string>
   private readonly act: Actions
   private noteTimer = 0
@@ -48,15 +47,13 @@ export class Hud {
     this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, prop('bell-base'), h('i', { class: 'dome' }, prop('bell-dome')), h('span', null, 'К обеду'))
     const side = (name: IconName, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))
     this.undoEl = side('back', 'Вернуть здание на поднос', act.undo); this.speedEl = side('fast', 'Скорость показа', act.speed)
-    this.crumbsEl = h('button', { class: 'crumbs', type: 'button', hidden: true, onclick: () => act.refresh() })
+    this.crumbsEl = h('div', { class: 'crumbs', hidden: true })
     this.noteEl = h('div', { class: 'note', role: 'status' })
-    this.el = h('div', { class: 'hud' }, this.nightEl, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
+    this.el = h('div', { class: 'hud' }, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
     root.prepend(this.el)
     tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько зверю нужно на обед.\nПолосы показывают, что добавит этот обед.' }))
     tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: без новых построек он съест в этот ход столько кварталов. Повозка вместо числа означает, что он её догонит.' : ''}` }))
   }
-  /** Вечер на привале: сцена темнеет, стол остаётся на месте. */
-  night(on: boolean) { this.nightEl.classList.toggle('on', on) }
 
   /** Живот: сколько лежит, что обещает этот обед, черты голода. seconds: за сколько уровень доедет. */
   belly(now: number, after: number, hunger: number, o: { caught?: boolean; seconds?: number } = {}) {
@@ -93,17 +90,22 @@ export class Hud {
   }
 
   /** Подносы. dealt: что лежало в начале хода, чтобы закрытый поднос не спутать с пустым. */
-  trays(s: State, dealt: readonly (BuildingId | null)[], hand: number | null, marks: { fresh: ReadonlySet<BuildingId>; better: ReadonlySet<BuildingId> }) {
+  trays(s: State, dealt: readonly (BuildingId | null)[], hand: number | null, marks: { fresh: ReadonlySet<BuildingId>; better: ReadonlySet<BuildingId>; price?: { cost: number; enough: boolean } | null }) {
+    // Обычные постройки кончились, но здание можно купить за крошки: на подносе висит ценник.
+    const price = marks.price ?? null, rest = !s.builds && !price?.enough
     this.traysEl.replaceChildren(...dealt.map((was, i) => {
       const kind = s.phase === 'build' ? s.trays[i] ?? null : null, b = kind ? buildingOf(kind) : null, grow = b?.effects.find((e) => e.when === 'turn' && e.who === 'self'), n = grow && 'satiety' in grow.give ? grow.give.satiety : 0
       if (!b) return h('div', { class: `tray ${was && s.phase === 'build' ? 'taken' : 'shut'}` }, prop(was && s.phase === 'build' ? 'tray-open' : 'tray-shut'))
-      return h('button', { class: `tray ${hand === i ? 'held' : ''} ${s.builds ? '' : 'rest'}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': s.builds ? null : 'true', onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
-        prop('tray-open'), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение'),
+      return h('button', { class: `tray ${hand === i ? 'held' : ''} ${rest ? 'rest' : ''}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': rest ? 'true' : null, onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
+        prop('tray-open'), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение'), price && h('span', { class: `price ${price.enough ? '' : 'poor'}` }, icon('crumb'), String(price.cost)),
         h('span', { class: 'label' }, h('b', null, b.name), h('span', null, b.product ? [String(b.satiety), leg(), arrow(n)] : scheme(kind!))))
     }))
   }
   trayEl(i: number) { return this.traysEl.children[i] as HTMLElement | undefined }
-  crumbs(open: boolean, n: number, price: number) { this.crumbsEl.hidden = !open; this.crumbsEl.disabled = n < price; this.crumbsEl.replaceChildren(icon('crumb'), String(n), h('small', null, `Новые подносы: ${price}`)) }
+/** Счётчик крошек слева от подносов. */
+  crumbs(open: boolean, n: number, _price?: number) { this.crumbsEl.hidden = !open; this.crumbsEl.setAttribute('aria-label', `Крошки: ${n}`); this.crumbsEl.replaceChildren(icon('crumb'), String(n)) }
+  /** Куда падают крошки и откуда улетают. null: счётчика ещё нет. */
+  crumbsPoint(): { x: number; y: number } | null { const r = this.crumbsEl.querySelector('.ico')?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }
   tools(list: readonly string[]) { let el = this.el.querySelector('.hooks'); if (!el) this.el.append(el = h('div', { class: 'hooks' })); el.replaceChildren(...list.map((t) => { const s = h('span', { 'data-tool': t }, toolPic(t)); tip(s, () => ({ title: toolOf(t).name, text: toolOf(t).does })); return s })) }
   bell(o: { on: boolean; ready: boolean; danger: boolean }) { this.bellEl.disabled = !o.on; this.bellEl.classList.toggle('ready', o.ready && o.on); this.bellEl.classList.toggle('danger', o.danger && o.on) }
   undo(on: boolean) { this.undoEl.disabled = !on }

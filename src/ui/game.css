@@ -28,8 +28,7 @@ kbd{font-weight:800}
 .round-now{display:grid;justify-items:center;gap:.2rem;padding:.95rem 1.4rem .85rem}.round-now b{font-size:1.9rem;line-height:1;font-weight:900}
 .turns{display:flex;gap:.5rem}.turns .ico{width:4.3rem;height:4.3rem}.turns span{position:relative}.turns .hole b{position:absolute;right:-.3rem;bottom:.1rem;display:grid;place-items:center;min-width:1.7rem;height:1.7rem;border-radius:1rem;font-size:1.25rem;font-weight:1000;line-height:1;color:#fff;background:#7d1610;animation:pop .3s}.turns .hole b .ico{width:1.5rem;height:1.5rem}.turns .now{filter:drop-shadow(0 0 .6rem #ffb400)}
 
-.night{position:absolute;inset:0;pointer-events:none!important;background:linear-gradient(#101c4a,#3a1f4a);opacity:0;transition:opacity .5s}.night.on{opacity:.55}
-.hud.away>:not(.night){opacity:0;transition:opacity .4s}.signs.away{opacity:0;transition:opacity .3s}
+.hud.away>*{opacity:0;transition:opacity .4s}.signs.away{opacity:0;transition:opacity .3s}
 
 /* Стол: три подноса и звонок. */
 .table{position:absolute;left:0;right:0;bottom:0;height:22rem}
@@ -51,7 +50,9 @@ button.tray:hover:not(.rest){translate:0 -.5rem}button.tray:hover:not(.rest) img
 .bell>span:last-child{position:absolute;left:0;right:0;bottom:1.15rem;text-align:center;font-size:2.1rem;line-height:1.2;font-weight:1000;color:#ffe9b8}
 .bell:hover:not(:disabled){filter:brightness(1.08)}.bell:active:not(:disabled) .dome{translate:0 .3rem}.bell:disabled{filter:saturate(.45) brightness(.86)}
 .bell.ready .dome{animation:ring .5s ease-in-out 3;--c:#ffe27a}.bell.danger>.prop{filter:saturate(2.1) brightness(1.18) hue-rotate(-14deg)}.bell.danger>span:last-child{color:#fff}
-.crumbs{position:absolute;left:50%;bottom:22.4rem;translate:-42.6rem 0;display:flex;align-items:center;gap:.4rem;padding:.55rem 1.8rem .7rem;font-size:1.7rem;font-weight:900}.crumbs:hover:not(:disabled){filter:brightness(1.06)}.crumbs:active:not(:disabled){margin-bottom:-.2rem}.crumbs[hidden]{display:none}.crumbs small{font-size:1.1rem}.crumbs:disabled{opacity:.6}
+.crumbs{position:absolute;left:50%;bottom:7.5rem;translate:-54.4rem 0;display:flex;align-items:center;justify-content:center;gap:.4rem;min-width:8.8rem;padding:.6rem 1.4rem .75rem;font-size:2.3rem;line-height:1.2;font-weight:1000}.crumbs .ico{width:3.2rem;height:3.2rem}.crumbs[hidden]{display:none}
+/* Ценник висит на краю крышки: за столько крошек здание можно взять сверх обычных построек. */
+.tray .price{position:absolute;right:-1.1rem;top:6.6rem;z-index:2;display:flex;align-items:center;gap:.15rem;height:3.6rem;padding:0 .8rem .15rem 1.6rem;font-size:2.3rem;line-height:1;font-weight:1000;rotate:5deg}.tray .price .ico{width:2.5rem;height:2.5rem}.tray .price.poor{color:#8a6a4a}
 .side{position:absolute;right:1rem;top:35.6rem;display:grid;gap:.9rem}
 .round{display:grid;place-items:center;width:6.6rem;height:6.75rem;background:url(/ui/button.webp) 0 0/100% 100%}.round .ico{width:3.7rem;height:3.7rem}.round:hover:not(:disabled){filter:brightness(1.18)}.round:active:not(:disabled){translate:0 .2rem}.round:disabled{filter:saturate(.45) brightness(.8)}.round:disabled .ico{opacity:.5}.round[hidden]{display:none}
 .hooks{position:absolute;right:1.2rem;top:1.2rem;display:flex;flex-direction:row-reverse;gap:.6rem;pointer-events:none!important}.hooks>span{display:grid;place-items:center;width:5.4rem;height:5.4rem;font-size:3.6rem;line-height:1;background:url(/ui/page.webp) 0 0/100% 100%;cursor:help;pointer-events:auto}.hooks .ico{width:3.4rem;height:3.4rem}
@@ -67,7 +68,7 @@ button.tray:hover:not(.rest){translate:0 -.5rem}button.tray:hover:not(.rest) img
 .plate{position:relative;display:grid;place-items:center;width:5.8rem;height:4.1rem;margin-top:-.5rem}.plate i{display:grid;font-style:normal;font-size:4.9rem;line-height:1}
 .plate>b{position:absolute;right:-1.1rem;top:-.5rem;padding:0 .4em .1em;border-radius:.6em;font-size:1.25rem;font-weight:1000;color:#fff;background:#a5402a}.plate.x4>b{background:#2f6fb5}.plate.x8>b{color:#3b1d12;background:#f2b632}
 .sign.gain{cursor:pointer}.sign.gain>.n{color:var(--green)}.sign.gain.tasty{--c:#ffd23f}.sign.gain.better{--c:#8fdc3a}.sign.idle{filter:saturate(.45) brightness(.86)}.sign.over{scale:1.06}
-.pill{display:flex;align-items:center;gap:.25rem;padding:.1rem .65rem .2rem;border-radius:1rem;font-size:1.5rem;font-weight:1000;line-height:1.2;background:var(--paper);box-shadow:0 .2rem 0 var(--edge),inset 0 .12rem 0 #fff;pointer-events:none}.pill[hidden]{display:none}.pill.wild{font-size:1.35rem;background:#e9f5c8;box-shadow:0 .2rem 0 #8fae3a,inset 0 .12rem 0 #fff}.pill sup{display:flex;font-size:.8em;line-height:1}
+.pill{display:flex;align-items:center;gap:.25rem;padding:.1rem .65rem .2rem;border-radius:1rem;font-size:1.5rem;font-weight:1000;line-height:1.2;background:var(--paper);box-shadow:0 .2rem 0 var(--edge),inset 0 .12rem 0 #fff;pointer-events:none}.pill.low{margin-top:2.25rem}.pill[hidden]{display:none}.pill.wild{font-size:1.35rem;background:#e9f5c8;box-shadow:0 .2rem 0 #8fae3a,inset 0 .12rem 0 #fff}.pill sup{display:flex;font-size:.8em;line-height:1}
 .pill .scheme{font-size:1.25rem}
 .tile{pointer-events:none}.tile[hidden]{display:none}.plate.up .ico{width:3.4rem;height:3.4rem}
 .bump{animation:bump .4s}
@@ -84,7 +85,7 @@ button.tray:hover:not(.rest){translate:0 -.5rem}button.tray:hover:not(.rest) img
 .shade h2{font-size:3rem;font-weight:1000;line-height:1.1}.shade p{font-size:1.8rem;line-height:1.3}
 .row-btn{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem;margin-top:.6rem}.btn{padding:.8rem 2.4rem 1.05rem;font-size:1.9rem;line-height:1.35;font-weight:900;color:#fff}.btn.plain{color:var(--ink)}.btn:hover{filter:brightness(1.1)}.btn:active{translate:0 .2rem}.btn[aria-pressed=true]{color:#fff}
 .keys{display:grid;grid-template-columns:auto auto;gap:.5rem 1.4rem;align-items:center;justify-content:center;font-size:1.5rem;text-align:left}.keys>span:nth-child(odd){text-align:right}.keys kbd{margin:0 .15em;font-size:1.3rem;color:var(--ink);background:#fff7e3;opacity:1}
-.gifts{display:flex;gap:2rem}.giftcard{display:grid;justify-items:center;gap:.6rem;width:22rem;padding:2rem 1.8rem 2.2rem}.giftcard:hover{--c:#ffd23f}.giftcard:active{translate:0 .2rem}.giftcard i{font-style:normal;font-size:6rem;line-height:1.1}.giftcard b{font-size:2rem;font-weight:1000}.giftcard>span{font-size:1.5rem;line-height:1.25}
+.gifts{display:flex;gap:2rem}.giftcard{display:grid;justify-items:center;gap:.6rem;width:22rem;padding:2rem 1.8rem 2.2rem}.giftcard:hover{--c:#ffd23f}.giftcard:active{translate:0 .2rem}.giftcard i{font-style:normal;font-size:10.4rem;line-height:1}.giftcard b{font-size:2rem;font-weight:1000}.giftcard>span{font-size:1.5rem;line-height:1.25}
 .bookgrid{display:grid;grid-template-columns:repeat(7,9.2rem);gap:1rem}.page{display:grid;justify-items:center;align-content:start;gap:.3rem;min-height:11rem;padding:.8rem .6rem;font-size:1.2rem;line-height:1.1}.page i{font-style:normal;font-size:3.6rem;line-height:1.1}.page small{font-size:1.5rem}.page b{min-height:2.6rem}.page.shut{filter:brightness(.93)}.page.shut .food-pic:not(.ico){filter:brightness(0) blur(.028em);opacity:.34}.page.shut b .ico{width:2.4rem;height:2.4rem}
 /* Мини-лента: ошибка урока и сценки карточек. */
 .mini{display:flex;gap:.7rem;align-items:flex-end}.mini .cell{position:relative;display:grid;justify-items:center;gap:.2rem;width:8.4rem;padding:.6rem .3rem 1rem;border-radius:1.2rem;font-size:2.8rem;line-height:1.1}.mini .cell img{width:6rem;height:6rem;object-fit:contain}.mini .cell .gap{display:grid;place-items:center;width:6rem;height:6rem;border:.22rem dashed #fdf0d2;border-radius:.8rem}
