@@ -32,7 +32,7 @@ const HELP: Record<string, string> = { oven: 'принесла бы печь', c
 /** Совет одной фразой: что случилось и что сделать. */
 export function mistakeText(m: Mistake): string {
   const nth = ['первом', 'втором', 'третьем', 'четвёртом', 'пятом'], land = (at: number) => m.before.blocks[at]!.wild.product, food = (kind: string) => buildingOf(kind).product, { right, wrong } = m, house = HOUSE[right.kind] ?? buildingOf(right.kind).name, [, to] = WILD[land(right.at)] ?? ['', '']
-  if (!wrong) return `На ${nth[m.turn]} ходу ты ничего не построил. Поставь сюда ${house}.`
+  if (!wrong) return m.built ? `За этот ход можно было взять ещё одно здание. Поставь ${house} к ${to}.` : `На ${nth[m.turn]} ходу ты ничего не построил. Поставь сюда ${house}.`
   if (right.upgrade) return `Сытнее было улучшить ${house}: поставь такое же здание поверх.`
   const farther = right.at > wrong.at, helps = !food(right.kind)
   if (wrong.kind === right.kind && right.kind === 'cheesery') return !farther ? 'До этого сыра зверь не дошёл. Поставь его поближе.' : m.before.run === 1 && m.eaten !== null ? `Сыр съели на ${nth[m.eaten]} ходу, он не успел созреть. Поставь его подальше.` : 'Сыр съели недозрелым. Поставь его подальше.'
@@ -45,15 +45,21 @@ export function mistakeText(m: Mistake): string {
 }
 /** round: с какого раунда начнётся повтор, с нуля. */
 export function lostScreen(screens: Screens, s: State, need: number, m: Mistake | null, pics: Pics, round: number, again: () => void, fresh: () => void) {
-  const strip = m && h('div', { class: 'mini' }, h('span', { class: 'face' }, beastPic()), m.before.blocks.map((b, i) => { const house = b.plots.find(Boolean), bad = m.wrong?.at === i && !(m.right.at === i && m.right.kind === m.wrong.kind), good = m.right.at === i; return h('span', { class: `cell ${bad ? 'bad' : good ? 'good' : ''}` }, bad || good ? h('em', null, bad && !good ? '✕' : '✓') : null, h('span', null, productPic(b.wild.product)), good ? pic(pics, m.right.kind) : bad ? pic(pics, m.wrong!.kind) : house ? pic(pics, house.kind) : h('span', { class: 'gap' })) }))
+  // Числа под крестом и галочкой те же, что стояли на табличках: по ним видно, чего стоил ход.
+  const strip = m && h('div', { class: 'mini' }, h('span', { class: 'face' }, beastPic()), m.before.blocks.map((b, i) => {
+    const good = m.right.at === i, bad = !good && m.wrong?.at === i, put = good ? m.right.kind : bad ? m.wrong!.kind : null, n = m.gains && (good ? m.gains.right : bad ? m.gains.made : null)
+    const kinds = b.plots.map((x) => x?.kind ?? null), free = put && !(good && m.right.upgrade) ? kinds.indexOf(null) : -1; if (put && free >= 0) kinds[free] = put
+    return h('span', { class: `cell ${good ? 'good' : bad ? 'bad' : ''}` }, put && h('em', null, good ? '✓' : '✕'), h('span', null, productPic(b.wild.product)), h('span', { class: `homes ${kinds.length > 1 ? 'two' : ''}` }, kinds.map((k) => (k ? pic(pics, k) : h('span', { class: 'gap' })))), n !== null && h('b', null, `+${n}`))
+  }))
   const close = (go: () => void) => () => { screens.clear(); go() }, when = m && (m.before.round === s.round ? `Раунд решился на ${m.turn + 1}-м ходу.` : `Не хватило ${need}, но решилось всё раньше: раунд ${m.before.round + 1}, ход ${m.turn + 1}.`)
   screens.show(paper(h('h2', null, 'Обжора догнал повозку'), m ? [h('p', null, when), strip, h('p', null, mistakeText(m))] : [h('p', null, `Не хватило ${need}, и запаса уже не было.`), h('p', null, 'Копи впрок: сыр ставь вдали от пасти, печь рядом с блюдами.')],
     h('div', { class: 'row-btn' }, btn(s.run === 1 ? 'Переиграть раунд' : `Переиграть с раунда ${round + 1}`, close(again)), btn('Новый забег', close(fresh), true))), { closable: false, enter: close(again) })
 }
-/** more: следующий город уже построен. */
-export function wonScreen(screens: Screens, more: boolean, pages: readonly DishId[], next: () => void, again: () => void) {
+const CITY = ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый', 'Шестой']
+/** run: какой город пройден. more: следующий уже построен. */
+export function wonScreen(screens: Screens, run: number, more: boolean, pages: readonly DishId[], next: () => void, again: () => void) {
   const go = () => { screens.clear(); (more ? next : again)() }
-  const el = paper(h('h2', null, 'Победа! Обжора застрял в воротах'), pages.length > 0 ? [h('p', null, `Новых блюд в книге: ${pages.length}`), h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), dishName(d))))] : h('p', null, 'Город спасён.'), !more && h('p', null, 'Третий город ещё строится. Второй каждый раз новый.'), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : 'Сыграть второй ещё раз', go)))
+  const el = paper(h('h2', null, 'Победа! Обжора застрял в воротах'), pages.length > 0 ? [h('p', null, `Новых блюд в книге: ${pages.length}`), h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), dishName(d))))] : h('p', null, 'Город спасён.'), !more && h('p', null, `${CITY[run]} город ещё строится. ${CITY[run - 1]} каждый раз новый.`), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : `Сыграть ${CITY[run - 1]!.toLowerCase()} ещё раз`, go)))
   // Зверь спит в воротах прямо за экраном, поэтому листок стоит справа, а морду видно целиком.
   el.classList.add('side-card'); screens.show(el, { closable: false, enter: go })
 }

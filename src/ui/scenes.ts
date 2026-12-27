@@ -41,6 +41,9 @@ const beside = (kind: string, left: Omit<Tile, 'n'>, right: Omit<Tile, 'n'>, a: 
 const cap = (name: 'clocheBad' | 'cloche', n?: number) => () => h('span', { class: 'cap-pic' }, icon(name), n && h('i', null, String(n)))
 const photo = (pic: Node, good: boolean, title: string, text: string) => h('div', { class: `half photo ${good ? 'good' : 'bad'}` }, h('em', null, good ? '✓' : '✕'), pic, h('b', { class: 'cap' }, title), h('span', null, text))
 
+/** Две половины без креста и галочки: откуда берётся и на что тратится. n: сколько крошек прибыло или ушло. */
+const step = (title: string, from: Node, to: Node, n: string) => h('div', { class: 'half good step' }, h('span', { class: 'top' }, h('span', { class: 'thing' }, from, n[0] === '−' && h('b', null, n)), '▸', h('span', { class: 'thing' }, to, n[0] === '+' && h('b', null, n))), h('b', { class: 'cap' }, title))
+
 /** dish: блюдо, о котором говорит карточка: на «Заказе» нарисовано именно то, что просит зверь. */
 export const SCENES: Record<NewsId, (pics: Pics, dish: DishId | null) => Node> = {
   goal: () => h('div', { class: 'pair' }, photo(caughtPic(), false, 'Проигрыш', 'Обжора догнал повозку'), photo(stuckPic(), true, 'Победа', 'Обжора застрял в воротах')),
@@ -55,7 +58,7 @@ export const SCENES: Record<NewsId, (pics: Pics, dish: DishId | null) => Node> =
   smokehouse: (p) => pair(p, { title: 'Рядом с хлебом и сыром', frames: beside('smokehouse', { house: 'bakery' }, { house: 'cheesery' }, [5, 5], [1, 1]) }, { title: 'Рядом с мясом и рыбой', frames: beside('smokehouse', { house: 'butcher' }, { house: 'fishery' }, [7, 22], [12, 27]) }),
   // забег 3
   plots: (p) => pair(p, { title: 'Одно здание', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher' }], sum: '×2 = 18' }] }, { title: 'Два здания', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }], sum: '×4 = 40' }] }),
-  crumbs: (p) => h('div', { class: 'show buy' }, h('span', { class: 'big' }, icon('crumb')), h('b', null, '2'), '▸', h('span', { class: 'tl' }, h('img', { class: 'b', src: p.get('oven') ?? '', alt: '' }))),
+  crumbs: (p) => h('div', { class: 'pair' }, step('Съел блюдо', dishPic('charlotte', true), icon('crumb'), '+1'), step('Взял ещё здание', icon('crumb'), h('img', { src: p.get('bakery') ?? '', alt: '' }), '−2')),
   milk: (p) => pair(p, { title: 'Дальше пусто', frames: [{ tiles: [{ house: 'dairy' }, { wild: 'apple', n: 2 }] }, { tiles: [{ house: 'dairy', bitten: true }, { wild: 'apple', n: 7 }] }] }, { title: 'Дальше блюдо', frames: [{ tiles: [{ house: 'dairy' }, { wild: 'apple', house: 'bakery', n: 14 }] }, { tiles: [{ house: 'dairy', bitten: true }, { wild: 'apple', house: 'bakery', n: 24 }] }] }),
   onion: (p) => pair(p, { title: 'В пустой квартал', frames: [{ tiles: [{ wild: 'potato', n: 2 }] }, { tiles: [{ wild: 'potato', house: 'onions', n: 5 }] }] }, { title: 'В готовое блюдо', frames: [{ tiles: [{ wild: 'potato', house: 'fishery', n: 28 }] }, { tiles: [{ wild: 'potato', house: 'fishery', more: 'onions', n: 68 }] }] }),
   mill: (p) => pair(p, { title: 'Пекарня одна', frames: [5, 8, 11].map((n) => ({ tiles: [{ house: 'bakery', n }, { house: 'mill' }] })) }, { title: 'Пекарен много', frames: [5, 8, 11].map((n) => ({ tiles: [{ house: 'bakery', n }, { house: 'mill' }, { house: 'bakery', n }] })) }),

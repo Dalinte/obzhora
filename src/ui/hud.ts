@@ -8,7 +8,7 @@ import { dishPic, icon, type IconName, productPic, toolPic } from './icons.ts'
 import { GUT, prop } from './pictures.ts'
 import { tip } from './tip.ts'
 
-export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void; /** Крошки больше не обновляют подносы: уйдёт вместе с вызовом в play.ts. */ refresh?(): void }
+export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void }
 export const leg = () => icon('leg')
 
 /** Стрелка рядом с числом: на сколько оно изменится за ход. */
@@ -47,11 +47,12 @@ export class Hud {
     this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, prop('bell-base'), h('i', { class: 'dome' }, prop('bell-dome')), h('span', null, 'К обеду'))
     const side = (name: IconName, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))
     this.undoEl = side('back', 'Вернуть здание на поднос', act.undo); this.speedEl = side('fast', 'Скорость показа', act.speed)
-    this.crumbsEl = h('div', { class: 'crumbs', hidden: true })
+    this.crumbsEl = h('div', { class: 'crumbs', 'data-keep': '1', hidden: true })
     this.noteEl = h('div', { class: 'note', role: 'status' })
     this.el = h('div', { class: 'hud' }, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
     root.prepend(this.el)
     tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько зверю нужно на обед.\nПолосы показывают, что добавит этот обед.' }))
+    tip(this.crumbsEl, () => ({ title: 'Крошки', text: `Каждое съеденное блюдо роняет крошку.\nЗа ${RUNS[0]!.rules.extra} крошки можно взять ещё одно здание в тот же ход.` }))
     tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: без новых построек он съест в этот ход столько кварталов. Повозка вместо числа означает, что он её догонит.' : ''}` }))
   }
 
@@ -102,12 +103,13 @@ export class Hud {
     }))
   }
   trayEl(i: number) { return this.traysEl.children[i] as HTMLElement | undefined }
-/** Счётчик крошек слева от подносов. */
-  crumbs(open: boolean, n: number, _price?: number) { this.crumbsEl.hidden = !open; this.crumbsEl.setAttribute('aria-label', `Крошки: ${n}`); this.crumbsEl.replaceChildren(icon('crumb'), String(n)) }
+  /** Счётчик крошек слева от подносов. */
+  crumbs(open: boolean, n: number) { this.crumbsEl.hidden = !open; this.crumbsEl.setAttribute('aria-label', `Крошки: ${n}`); this.crumbsEl.replaceChildren(icon('crumb'), String(n)) }
   /** Куда падают крошки и откуда улетают. null: счётчика ещё нет. */
   crumbsPoint(): { x: number; y: number } | null { const r = this.crumbsEl.querySelector('.ico')?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }
   tools(list: readonly string[]) { let el = this.el.querySelector('.hooks'); if (!el) this.el.append(el = h('div', { class: 'hooks' })); el.replaceChildren(...list.map((t) => { const s = h('span', { 'data-tool': t }, toolPic(t)); tip(s, () => ({ title: toolOf(t).name, text: toolOf(t).does })); return s })) }
-  bell(o: { on: boolean; ready: boolean; danger: boolean }) { this.bellEl.disabled = !o.on; this.bellEl.classList.toggle('ready', o.ready && o.on); this.bellEl.classList.toggle('danger', o.danger && o.on) }
+  // Пока идёт показ, звонок спит, и подсказка о скорости может встать на него.
+  bell(o: { on: boolean; ready: boolean; danger: boolean }) { this.bellEl.disabled = !o.on; this.bellEl.toggleAttribute('data-keep', o.on); if (o.on) this.bellEl.dataset.keep = '3'; this.bellEl.classList.toggle('ready', o.ready && o.on); this.bellEl.classList.toggle('danger', o.danger && o.on) }
   undo(on: boolean) { this.undoEl.disabled = !on }
   speed(open: boolean, fast: boolean) { this.speedEl.hidden = !open; this.speedEl.replaceChildren(icon(fast ? 'fast' : 'slow')); this.speedEl.classList.toggle('on', fast) }
   /** Короткая строка над столом: чем грозит обед или почему нельзя. */

@@ -65,6 +65,13 @@ export interface Mistake {
   wrong: { kind: BuildingId; at: number; dish: boolean } | null  // null: игрок ничего не построил; dish: блюдо там всё же вышло
   right: Move
   eaten: number | null                                 // на каком ходу раунда съели неудачный дом
+  built: number                                        // сколько зданий игрок всё же поставил в этот ход
+  gains: { made: number; right: number } | null        // прибавки сделанного и верного хода, какими их видел игрок; null: сделанный обещал не меньше, и числа ошибку не объяснят
+}
+/** Прибавки двух построек из одного и того же начала хода. */
+export function gainsOf(before: State, wrong: { kind: BuildingId; at: number } | null, right: { kind: BuildingId; at: number }): Mistake['gains'] {
+  const of = (x: { kind: BuildingId; at: number }) => { const tray = before.trays.indexOf(x.kind); return tray < 0 ? undefined : hints(before, tray).find((h) => h.block === before.blocks[x.at]!.id)?.gain }
+  const made = wrong ? of(wrong) : 0, best = of(right); return made !== undefined && best !== undefined && best > made ? { made, right: best } : null
 }
 /** После какого хода раунд стало нельзя пройти и что надо было сделать. Только для раундов, заданных целиком. */
 export function mistake(played: readonly Played[]): Mistake | null {
@@ -76,7 +83,8 @@ export function mistake(played: readonly Played[]): Mistake | null {
     if (!right) return null
     const at = ready.blocks.findIndex((b, i) => JSON.stringify(b.plots) !== JSON.stringify(before.blocks[i]!.plots)), kind = at < 0 ? null : ready.trays.length ? before.trays.find((k, i) => k && ready.trays[i] === null) ?? null : null
     const id = at < 0 ? -1 : ready.blocks[at]!.id, gone = played.findIndex((p, i) => i > n && !p.before.blocks.some((b) => b.id === id))
-    return { turn: before.turn, before, wrong: kind ? { kind, at, dish: serve(ready.blocks[at]!, before.order) !== null } : null, right, eaten: at < 0 ? null : gone < 0 ? played.at(-1)!.before.turn : played[gone]!.before.turn - 1 }
+    const wrong = kind ? { kind, at, dish: serve(ready.blocks[at]!, before.order) !== null } : null
+    return { turn: before.turn, before, wrong, right, eaten: at < 0 ? null : gone < 0 ? played.at(-1)!.before.turn : played[gone]!.before.turn - 1, built: wrong ? 1 : 0, gains: gainsOf(before, wrong, right) }
   }
   return null
 }
