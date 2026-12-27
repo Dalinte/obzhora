@@ -34,6 +34,8 @@ export class Field {
   private readonly bodies = new Map<Uid, Body>()
   private order: Uid[] = []
   private shade: THREE.Object3D | null = null
+  /** Здание, на месте которого сейчас виден призрак улучшения. */
+  private under: THREE.Object3D | null = null
   private readonly picker: Picker
   private readonly stage: Stage
   private readonly models: Models
@@ -47,6 +49,8 @@ export class Field {
     const cart = models.make('wagon'); cart.rotation.y = WAGON.turn; cart.traverse((o) => { if (o.name.startsWith('wheel')) this.wheels.push(o); else if (/^flame\d/.test(o.name)) this.flames.push(o) })
     this.wagon.add(cart); this.wagon.scale.setScalar(WAGON.size); this.place.fire.position.set(-0.2, 3, 1.5); this.wagon.add(this.place.fire)
     this.root.add(this.place.root, this.wagon); stage.scene.add(this.root)
+    // Краски призрака готовим заранее, иначе первое здание под курсором дёрнет картинку.
+    for (const tone of ['fresh', 'better'] as const) { const o = ghost(models.make('bakery'), tone); this.root.add(o); stage.renderer.compile(stage.scene, stage.camera); o.removeFromParent() }
     // Пламя и крылья мельниц двигаются как зверь: двенадцать раз в секунду.
     let time = 0, beat = 0
     stage.breathe((dt) => { time += dt; beat += dt; if (beat < 1 / 12) return; beat %= 1 / 12; this.live(time) })
@@ -95,11 +99,13 @@ export class Field {
   private settle(body: Body, h: House, plot: number) {
     let o = body.houses.get(h.id)
     if (!o) { o = this.model(h.kind); body.houses.set(h.id, o); body.group.add(o) }
-    o.position.copy(plotAt(plot, body.plots)); o.scale.setScalar(sizeOf(h.level, body.plots)); this.mark(o, h); return o
+    o.position.copy(plotAt(plot, body.plots)); o.scale.setScalar(sizeOf(h.level, body.plots)); o.userData.level = h.level; this.mark(o, h); return o
   }
-  /** Что стало со зданием: у второго уровня звезда, у третьего ещё флажок, сыр со временем толстеет, рыба бледнеет. */
+  /** Уровень видно на самом здании: у второго звезда, у третьего ещё флажок. */
+  private badges(o: THREE.Object3D, kind: BuildingId, level: number) { for (const [name, from] of [['star', 2], ['flag', 3]] as const) { const at = o.getObjectByName(`${kind}-${name}`); if (at && level >= from && !at.children.length) at.add(this.model(name)) } }
+  /** Что стало со зданием: уровень, сыр со временем толстеет, рыба бледнеет. */
   private mark(o: THREE.Object3D, h: House) {
-    for (const [name, from] of [['star', 2], ['flag', 3]] as const) { const at = o.getObjectByName(`${h.kind}-${name}`); if (at && h.level >= from && !at.children.length) at.add(this.model(name)) }
+    this.badges(o, h.kind, h.level)
     if (h.kind === 'cheesery') { const k = Math.min(1, h.satiety / 14); o.scale.x *= 1 + 0.08 * k; o.scale.y *= 1 + 0.05 * k; o.scale.z *= 1 + 0.05 * k }
     if (h.kind === 'fishery') { const k = Math.round(Math.max(0, Math.min(1, 1 - (h.satiety - 3) / 9)) * 3) / 3; o.traverse((m) => { if (m instanceof THREE.Mesh && (m.material as THREE.Material).name === 'matte') m.material = pale(m.material as THREE.MeshStandardMaterial, k) }) }
   }
@@ -167,11 +173,15 @@ export class Field {
   // ── подсветка и рука ──
   marks(bites: readonly Uid[]) { for (const b of this.bodies.values()) b.ring.visible = bites.includes(b.id); this.stage.invalidate() }
   shine(list: ReadonlyMap<Uid, Shine>) { for (const b of this.bodies.values()) { const s = list.get(b.id); b.shine.visible = !!s; if (s) { b.shine.material.color.set(SHINE[s]); b.shine.scale.set(s === 'free' ? 0.96 : 1, 1, s === 'free' ? 0.96 : 1) } } this.stage.invalidate() }
-  /** Призрак дома на участке. */
+  /** Призрак здания под курсором. Улучшение показывает само здание следующего уровня, прежнее на это время спрятано. */
   shadow(at: { block: Uid; plot: number; kind: BuildingId; upgrade: boolean } | null) {
-    this.shade?.removeFromParent(); this.shade = null
+    this.shade?.removeFromParent(); this.shade = null; if (this.under) { this.under.visible = true; this.under = null }
     const body = at && this.bodies.get(at.block)
-    if (at && body) { const o = ghost(this.model(at.kind), at.upgrade ? '#b6f06a' : '#fff4c2', 0.7); o.position.copy(plotAt(at.plot, body.plots)); o.scale.setScalar(sizeOf(at.upgrade ? 2.2 : 1, body.plots)); body.group.add(o); this.shade = o }
+    if (at && body) {
+      const place = plotAt(at.plot, body.plots), old = at.upgrade ? [...body.houses.values()].find((x) => x.position.distanceTo(place) < 0.01) : undefined, level = at.upgrade ? ((old?.userData.level as number | undefined) ?? 1) + 1 : 1
+      const o = this.model(at.kind); this.badges(o, at.kind, level); ghost(o, at.upgrade ? 'better' : 'fresh'); o.position.copy(place); o.scale.setScalar(sizeOf(level, body.plots)); body.group.add(o); this.shade = o
+      if (old) { old.visible = false; this.under = old }
+    }
     this.stage.invalidate()
   }
   /** Прямоугольник квартала на экране: от верхушки дикого продукта до переднего края плитки. */
@@ -189,7 +199,7 @@ export class Field {
   point(block: Uid, what: 'sign' | 'wild' | Uid): THREE.Vector3 | null {
     const body = this.bodies.get(block); if (!body) return null
     const o = typeof what === 'number' ? body.houses.get(what) : null, p = body.group.position, at = (x: number, y: number, z: number) => new THREE.Vector3(p.x + x, p.y + y, p.z + z)
-    if (typeof what === 'number') return o ? at(o.position.x, -0.3, FRONT + 0.03) : null
+    if (typeof what === 'number') return o ? at(o.position.x, -0.275, FRONT + 0.03) : null
     return what === 'sign' ? at(SIGN.x, SIGN.y, SIGN.z) : at(body.wild.position.x, WILD.y + 1.22, WILD.z)
   }
 }

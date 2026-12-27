@@ -72,5 +72,5 @@ test('город стоит на экране там же, где на обра�
   const top = screen(0, wildAt(1).y + 1.2, wildAt(1).z).y / 1080, low = screen(0, -0.5, FRONT).y / 1080
   assert.ok(top > 0.33 && top < 0.4 && low > 0.61 && low < 0.66, `растение от ${top.toFixed(2)}, низ плитки ${low.toFixed(2)}`)
   // Число высотой 34 точки висит серединой на земляном боку плитки, зубы стоят на её верхе.
-  assert.ok(screen(0, -0.3, FRONT + 0.03).y - 17 > screen(0, 0.03, FRONT + 0.03).y, 'число закрывает зубы')
+  assert.ok(screen(0, -0.275, FRONT + 0.03).y - 17 > screen(0, 0.03, FRONT + 0.03).y, 'число закрывает зубы')
 })

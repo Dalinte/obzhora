@@ -67,8 +67,9 @@ vClayNormal = normal;
 #ifdef USE_INSTANCING
 vClay += instanceMatrix[ 3 ].xyz * 0.77;
 #endif`
-const FRAGMENT_HEAD = /* glsl */`
-#include <lights_physical_pars_fragment>
+/** Начало шейдера для двух моделей света. lambert без бликов и отражений: ей хватает для пейзажа, а считается она заметно быстрее. */
+const fragmentHead = (model: 'physical' | 'lambert') => /* glsl */`
+#include <lights_${model}_pars_fragment>
 uniform sampler2D clayMap;
 uniform float clayRelief;
 uniform vec3 clayBounce, claySky, clayRim;
@@ -76,10 +77,10 @@ uniform mat3 normalMatrix;
 varying vec3 vClay;
 varying vec3 vClayNormal;
 // Свет чуть заходит за край тени: пластилин рассеивает его внутри.
-void RE_Direct_Clay( const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r ) {
-	RE_Direct_Physical( light, p, n, v, cn, m, r );
+void RE_Direct_Clay( const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in ${model === 'physical' ? 'PhysicalMaterial' : 'LambertMaterial'} m, inout ReflectedLight r ) {
+	RE_Direct_${model === 'physical' ? 'Physical' : 'Lambert'}( light, p, n, v, cn, m, r );
 	float k = dot( n, light.direction ), soft = saturate( ( k + 0.5 ) / 1.5 );
-	vec3 deep = m.diffuseContribution * m.diffuseContribution / max( max( m.diffuseContribution.r, max( m.diffuseContribution.g, m.diffuseContribution.b ) ), 1e-3 );
+	vec3 own = m.${model === 'physical' ? 'diffuseContribution' : 'diffuseColor'}, deep = own * own / max( max( own.r, max( own.g, own.b ) ), 1e-3 );
 	r.directDiffuse += max( 0.0, soft * soft - saturate( k ) ) * light.color * deep * RECIPROCAL_PI;
 }
 #undef RE_Direct
@@ -96,7 +97,7 @@ const FRAGMENT_RELIEF = /* glsl */`
 	// На плоскости, повёрнутой к солнцу, наклон почти не виден: бороздки там читаются тоном.
 	float groove = length( a.xy ) * w.x + length( b.xy ) * w.y + length( c.xy ) * w.z;
 	diffuseColor.rgb *= 1.0 + clayRelief * ( 0.16 * dot( vec3( a.z, b.z, c.z ), w ) - 0.34 * max( 0.0, groove - 0.08 ) );
-	#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+	#if defined( STANDARD ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
 	roughnessFactor = mix( 0.28, roughnessFactor, vColor.a );
 	#endif
 }`
@@ -113,7 +114,8 @@ const FRAGMENT_LIGHT = /* glsl */`
 const done = new WeakSet<THREE.Material>()
 /** Превращает материал модели (matte из любого .glb) в пластилин. Второй вызов ничего не меняет. */
 export function clay<M extends THREE.Material>(material: M): M {
-  if (done.has(material) || !(material instanceof THREE.MeshStandardMaterial)) return material
+  const plain = material instanceof THREE.MeshLambertMaterial
+  if (done.has(material) || !(plain || material instanceof THREE.MeshStandardMaterial)) return material
   done.add(material)
   material.onBeforeCompile = (s) => {
     s.uniforms.clayMap = { value: relief() }
@@ -123,11 +125,11 @@ export function clay<M extends THREE.Material>(material: M): M {
     s.uniforms.clayRim = clayLook.rim
     s.vertexShader = s.vertexShader.replace('void main() {', VERTEX_HEAD).replace('#include <begin_vertex>', VERTEX)
     s.fragmentShader = s.fragmentShader
-      .replace('#include <lights_physical_pars_fragment>', FRAGMENT_HEAD)
+      .replace(plain ? '#include <lights_lambert_pars_fragment>' : '#include <lights_physical_pars_fragment>', fragmentHead(plain ? 'lambert' : 'physical'))
       .replace('#include <normal_fragment_maps>', FRAGMENT_RELIEF)
       .replace('#include <lights_fragment_end>', FRAGMENT_LIGHT)
   }
-  material.customProgramCacheKey = () => 'clay'
+  material.customProgramCacheKey = () => (plain ? 'clay-plain' : 'clay')
   // Тень бросает лицевая сторона: у моделей нет граней, которые отвёрнуты от камеры.
   material.shadowSide = THREE.FrontSide
   material.needsUpdate = true

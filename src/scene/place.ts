@@ -35,8 +35,10 @@ export class Place {
   private readonly fog = new THREE.Fog('#ffffff', 31.5, 80)
   /** Вода течёт и вечером остаётся синей. */
   private readonly stream = water()
+  /** Пейзаж без бликов: на экране его больше всего, а смотрят не на него. */
+  private readonly plain = clay(new THREE.MeshLambertMaterial({ name: 'matte', vertexColors: true }))
   /** Облака без дымки, поэтому вечером темнеют сами. */
-  private readonly clear = clay(new THREE.MeshStandardMaterial({ name: 'matte', vertexColors: true, roughness: 1, fog: false }))
+  private readonly clear = clay(new THREE.MeshLambertMaterial({ name: 'matte', vertexColors: true, fog: false }))
   private dark = 0
   private glow = 1
 
@@ -79,7 +81,7 @@ export class Place {
   /** Много одинаковых предметов одним вызовом. Дальние не бросают теней и не ловят их. */
   private many(name: string, spots: readonly Spot[], shadow = false) {
     const group = this.models.many(name, spots.map((s) => new THREE.Matrix4().compose(new THREE.Vector3(...s.at), new THREE.Quaternion().setFromEuler(new THREE.Euler(-(s.lean ?? 0), s.turn ?? 0, s.rise ?? 0, 'YXZ')), new THREE.Vector3(...s.size))))
-    group.traverse((o) => { if (!(o instanceof THREE.InstancedMesh)) return; o.castShadow = o.receiveShadow = shadow; if (spots[0]?.tint) spots.forEach((s, i) => o.setColorAt(i, s.tint!)) })
+    group.traverse((o) => { if (!(o instanceof THREE.InstancedMesh)) return; if ((o.material as THREE.Material).name === 'matte') o.material = this.plain; o.castShadow = o.receiveShadow = shadow; if (spots[0]?.tint) spots.forEach((s, i) => o.setColorAt(i, s.tint!)) })
     this.root.add(group); return group
   }
   /** Полотно вдоль линии: слева и справа от неё по полширины. */
@@ -91,7 +93,7 @@ export class Place {
       if (i) { const a = i * 2; index.push(a - 2, a, a - 1, a, a + 1, a - 1) }
     })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index)
-    const m = new THREE.Mesh(g, clay(new THREE.MeshStandardMaterial({ name: 'matte', vertexColors: true, roughness: 0.9 }))); m.receiveShadow = true; this.root.add(m); return m
+    const m = new THREE.Mesh(g, this.plain); m.receiveShadow = true; m.renderOrder = 2; this.root.add(m); return m      // после голышей: под ними полотна не видно
   }
   /** Мостовая: голыши рядами вразбежку, каждый чуть другой. */
   private pave(from: number, to: number, size: number, seed: number) {
@@ -118,8 +120,8 @@ export class Place {
   /** Передний край: пласты скал под дорогой, кусты на них, справа водопад. Ниже начинается стол. */
   private near() {
     const rnd = dice(21), rocks: Spot[][] = [[], [], []], bush: Spot[] = [], at = 12.8
-    // Каждый ряд: отступ от края дороги, верх, разброс высоты и где он расступается перед водой.
-    for (const [off, top, loose, gap] of [[0.5, -0.54, 0.09, 1.45], [1.35, -1.06, 0.24, 1.7], [2.25, -1.74, 0.26, 2.3], [3.2, -2.45, 0.2, 3.4]] as const) for (let x = -9 + rnd(0, 1); x < 19; x += rnd(1.02, 1.5)) {
+    // Каждый ряд: отступ от края дороги, верх, разброс высоты и где он расступается перед водой. Ближний ряд первым: что он закрыл, видеокарта уже не считает.
+    for (const [off, top, loose, gap] of [[3.2, -2.45, 0.2, 3.4], [2.25, -1.74, 0.26, 2.3], [1.35, -1.06, 0.24, 1.7], [0.5, -0.54, 0.09, 1.72]] as const) for (let x = -9 + rnd(0, 1); x < 19; x += rnd(1.02, 1.5)) {
       if (Math.abs(x - at) < gap) continue
       const s = rnd(0.74, 1), high = s * rnd(0.95, 1.1), y = top + groundAt(x) - GROUND + rnd(-loose, loose), tone = rnd(0.86, 1.1), z = nearEdge(x) + off + rnd(-0.12, 0.12)
       rocks[Math.floor(rnd(0, 2.999))]!.push({ at: [x, y - 2.5 * high, z], size: [s, high, s], turn: rnd(-0.13, 0.13), tint: new THREE.Color(tone * 0.66, tone * rnd(0.56, 0.62), tone * rnd(0.72, 0.82)) })
@@ -130,7 +132,7 @@ export class Place {
     // Тень под краем дороги: стена идёт вдоль её подъёма, поэтому небо в щель не заглядывает.
     const wall = new THREE.PlaneGeometry(90, 9, 90, 1), spot = wall.attributes.position!, paint = color('#5c2f2a'), tint: number[] = []
     for (let i = 0; i < spot.count; i++) { const x = spot.getX(i); spot.setY(i, spot.getY(i) > 0 ? groundAt(x) - 0.04 : -9); spot.setZ(i, nearEdge(x) - 0.03); tint.push(paint.r, paint.g, paint.b) }
-    wall.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); this.root.add(new THREE.Mesh(wall, this.clear))
+    wall.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); const deep = new THREE.Mesh(wall, this.clear); deep.renderOrder = 2; this.root.add(deep)
     // Забор вдоль переднего края у повозки, как на образце.
     const fence: Spot[] = []
     for (let x = 11.6; x < 20; x += 1.42) fence.push({ at: [x, groundAt(x) - 0.06, nearEdge(x) - 0.2], size: [0.95, 0.95, 0.95], turn: rnd(-0.03, 0.03) })
@@ -157,7 +159,7 @@ export class Place {
   /** Холм с воротами справа вдали: туда едет повозка. */
   private hill() {
     const gate = this.models.make('gate'); gate.name = 'far-gate'
-    gate.position.set(18.05, levelAt(-13, 0.224), -13); gate.scale.setScalar(0.50); gate.rotation.y = -0.10; gate.traverse((o) => { o.castShadow = o.receiveShadow = false }); this.root.add(gate)
+    gate.position.set(18.05, levelAt(-13, 0.224), -13); gate.scale.setScalar(0.50); gate.rotation.y = -0.10; gate.traverse((o) => { o.castShadow = o.receiveShadow = false; if (o instanceof THREE.Mesh && o.name !== 'light') o.material = this.plain }); this.root.add(gate)
     // Свет в воротах виден сквозь дымку: туда мы и едем.
     const light = gate.getObjectByName('light') as THREE.Mesh; light.material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })
     const path = new THREE.CatmullRomCurve3([[14.6, -0.2, -1.0], [15.9, -0.8, -3.2], [17.2, -1.97, -6.0], [18.05, -3.12, -9.6], [18.02, -3.74, -12.8]].map(([x, y, z]) => new THREE.Vector3(x, y, z))).getSpacedPoints(32)

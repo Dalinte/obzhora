@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clay } from './clay.ts'
 
 /** Окна, фонари и огни: горят своим цветом без освещения. Яркость на всю игру меняется через glow.color. */
 export const glow = new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true })
@@ -76,9 +77,21 @@ export class Models {
   }
 }
 
-/** Призрак постройки: одна полупрозрачная окраска поверх формы модели. */
-export function ghost(object: THREE.Object3D, color: THREE.ColorRepresentation, opacity = 0.55): THREE.Object3D {
-  const material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity, emissive: color, emissiveIntensity: 0.35, depthWrite: false })
-  object.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = material; o.castShadow = false } })
+/** Краски призрака: новое здание чуть теплее, улучшение чуть зеленее. */
+const TONE = { fresh: { color: [1.06, 1.02, 0.94], light: '#ffb84d', power: 0.045 }, better: { color: [0.96, 1.07, 0.86], light: '#7fd42a', power: 0.075 } } as const
+const ghosts = new Map<string, THREE.Material>(), veil = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true })
+/** Призрак постройки: само здание в своих цветах, чуть прозрачное. Сначала пишется его глубина, поэтому задние стенки сквозь передние не просвечивают. */
+export function ghost(object: THREE.Object3D, tone: keyof typeof TONE, opacity = 0.9): THREE.Object3D {
+  const parts: THREE.Mesh[] = []; object.traverse((o) => { if (o instanceof THREE.Mesh) parts.push(o) })
+  for (const m of parts) {
+    const from = m.material as THREE.MeshStandardMaterial, key = `${from.name} ${tone}`, { color, light, power } = TONE[tone]
+    let paint = ghosts.get(key)
+    if (!paint) {
+      const own = from.isMeshStandardMaterial ? clay(new THREE.MeshStandardMaterial().copy(from)) : new THREE.MeshBasicMaterial().copy(from); own.color.setRGB(color[0], color[1], color[2])
+      if (own instanceof THREE.MeshStandardMaterial) { own.emissive.set(light); own.emissiveIntensity = power }
+      own.transparent = true; own.opacity = opacity; ghosts.set(key, paint = own)
+    }
+    const depth = new THREE.Mesh(m.geometry, veil); depth.renderOrder = 1; m.renderOrder = 2; m.castShadow = false; m.material = paint; m.add(depth)
+  }
   return object
 }
