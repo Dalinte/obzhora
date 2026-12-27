@@ -53,7 +53,7 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
 /** more: следующий город уже построен. */
 export function wonScreen(screens: Screens, more: boolean, pages: readonly DishId[], next: () => void, again: () => void) {
   const go = () => { screens.clear(); (more ? next : again)() }
-  const el = paper(h('h2', null, 'Победа! Обжора застрял в воротах'), pages.length > 0 ? [h('p', null, `Новые страницы поваренной книги: ${pages.length}`), h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), dishName(d))))] : h('p', null, 'Город спасён.'), !more && h('p', null, 'Третий город ещё строится. Второй каждый раз складывается по-новому.'), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : 'Сыграть второй ещё раз', go)))
+  const el = paper(h('h2', null, 'Победа! Обжора застрял в воротах'), pages.length > 0 ? [h('p', null, `Новых блюд в книге: ${pages.length}`), h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), dishName(d))))] : h('p', null, 'Город спасён.'), !more && h('p', null, 'Третий город ещё строится. Второй каждый раз новый.'), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : 'Сыграть второй ещё раз', go)))
   // Зверь спит в воротах прямо за экраном, поэтому листок стоит справа, а морду видно целиком.
   el.classList.add('side-card'); screens.show(el, { closable: false, enter: go })
 }
