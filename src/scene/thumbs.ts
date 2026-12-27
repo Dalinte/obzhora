@@ -14,3 +14,10 @@ export function portraits(models: Models, kinds: readonly string[], products: re
   }
   gl.dispose(); gl.forceContextLoss(); return out
 }
+const plates = new Map<string, THREE.SpriteMaterial>()
+/** Блюдо на языке: картинка, которая всегда смотрит на игрока. Модели блюд придут на шаге 3. */
+export function dishOnTongue(picture: string): THREE.Object3D {
+  let m = plates.get(picture)
+  if (!m) { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 128; g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(picture, 64, 70); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; plates.set(picture, m = new THREE.SpriteMaterial({ map })) }
+  const s = new THREE.Sprite(m); s.scale.setScalar(0.9); return s
+}

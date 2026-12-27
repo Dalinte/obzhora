@@ -18,6 +18,13 @@ export function placeOf(what: Element | string | null | undefined, side?: Side):
   return r.width && r.height ? { x: r.x, y: r.y, w: r.width, h: r.height, side } : null
 }
 
+/** Прямоугольник вокруг нескольких мест. */
+export function around(list: readonly (Place | null)[], side?: Side): Place | null {
+  const p = list.filter((x) => x !== null); if (!p.length) return null
+  const x = Math.min(...p.map((q) => q.x)), y = Math.min(...p.map((q) => q.y))
+  return { x, y, w: Math.max(...p.map((q) => q.x + (q.w ?? 0))) - x, h: Math.max(...p.map((q) => q.y + (q.h ?? 0))) - y, side }
+}
+
 /** Что подсказки обходят: элементы с атрибутом data-keep, важные с data-keep="3". Сам предмет, его части и то, на чём он лежит, не в счёт. */
 export function blocks(at: Place): Block[] {
   const own = boxOf(at), inside = (a: Box, b: Box) => a.x >= b.x - 2 && a.y >= b.y - 2 && a.x + a.w <= b.x + b.w + 2 && a.y + a.h <= b.y + b.h + 2

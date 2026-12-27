@@ -120,7 +120,7 @@ export function dinner(blocks: Block[], belly: number, hunger: number, s: Scales
 }
 /** Числа над кварталами: этот обед по правилам, потом по одному кварталу за ход, без новых построек. */
 export function plan(start: readonly Block[], belly: number, hunger: number, s: Scales) {
-  const blocks = copy(start), ids = blocks.map((b) => b.id), d = dinner(blocks, belly, hunger, s), plates: Plate[] = d.eaten.map((c, i) => ({ ...c, block: ids[i]!, dinners: 0 }))
+  const blocks = copy(start), ids = blocks.map((b) => b.id), d = dinner(blocks, belly, hunger, s), plates: Omit<Plate, 'now' | 'never'>[] = d.eaten.map((c, i) => ({ ...c, block: ids[i]!, dinners: 0 }))
   for (let n = 1; blocks.length; n++) { work(blocks, s); plates.push({ ...bite(blocks, s).count, block: ids[plates.length]!, dinners: n }) }
   return { bites: ids.slice(0, d.eaten.length), belly: d.belly, caught: d.caught, plates, total: plates.reduce((n, p) => n + p.satiety, 0) }
 }

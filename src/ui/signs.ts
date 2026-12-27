@@ -6,14 +6,15 @@ import type { Block, Count, DishId, Forecast, Hint, Uid } from '../core/types.ts
 import { DISHES } from '../content/index.ts'
 import type { Field } from '../scene/field.ts'
 import type { Stage } from '../scene/stage.ts'
-import { h } from './dom.ts'
+import { h, plural } from './dom.ts'
 import { arrow, leg, scheme } from './hud.ts'
-import { dishPic, productPic } from './icons.ts'
+import { dishPic, icon, productPic } from './icons.ts'
 import { hideTip, showTip } from './tip.ts'
-import { placeOf } from './place.ts'
+import { around, placeOf, type Place } from './place.ts'
 
 export interface SignsView { blocks: readonly Block[]; forecast: Forecast; known: readonly DishId[]; hints: ReadonlyMap<Uid, Hint> | null; over: Uid | null; quiet: boolean }
-interface Sign { el: HTMLElement; wild: HTMLElement; houses: Map<Uid, HTMLElement> }
+/** tile лежит поверх самого квартала: его не видно, но подсказки обходят и его. */
+interface Sign { el: HTMLElement; wild: HTMLElement; tile: HTMLElement; houses: Map<Uid, HTMLElement> }
 export const dishName = (id: DishId) => DISHES.find((d) => d.id === id)?.name ?? id
 
 /** Счёт квартала по слагаемым: яблоки 10 + хлеб 5 = 15, ×2 = 30. */
@@ -21,11 +22,16 @@ export function sumLine(c: Count) {
   return h('div', { class: 'sum' }, c.parts.flatMap((p, i) => [i ? h('span', null, '+') : null, h('b', null, h('i', null, productPic(p.product)), String(p.satiety))]), c.mult > 1 && [h('span', null, '='), h('b', null, String(c.sum)), h('b', { class: 'times' }, `×${c.mult}`)], c.flat > 0 && h('b', { class: 'plus' }, `+${c.flat}`), h('span', null, '='), h('b', { class: 'total' }, String(c.satiety), leg()))
 }
 
+/** Сколько из прибавки достанется другим кварталам: печь греет соседей, а накормленный зверь не тронет сыр. */
+export const spill = (now: Forecast, hint: Hint) => { const of = (f: Forecast) => f.plates.find((p) => p.block === hint.block)?.satiety ?? 0; return hint.gain - (of(hint.after) - of(now)) }
+
 export class Signs {
   readonly el = h('div', { class: 'signs' })
   /** Игрок щёлкнул по табличке: она говорит о своём квартале. */
   onPick: (id: Uid) => void = () => {}
   onOver: (id: Uid | null) => void = () => {}
+  /** Игрок раскрыл счёт, в котором есть что складывать. */
+  onTold: () => void = () => {}
   private readonly list = new Map<Uid, Sign>()
   private view: SignsView | null = null
   /** Чей счёт сейчас раскрыт. */
@@ -43,14 +49,16 @@ export class Signs {
     v.blocks.forEach((b) => {
       let s = this.list.get(b.id)
       if (!s) {
-        s = { el: h('div', { class: 'sign', 'data-keep': '2', 'data-block': b.id }), wild: h('div', { class: 'pill wild', 'data-keep': '1' }), houses: new Map() }
+        s = { el: h('div', { class: 'sign', 'data-keep': '2', 'data-block': b.id }), wild: h('div', { class: 'pill wild', 'data-keep': '1' }), tile: h('div', { class: 'tile', 'data-keep': '2' }), houses: new Map() }
         s.el.addEventListener('pointerenter', () => this.onOver(b.id)); s.el.addEventListener('pointermove', () => { if (!this.view?.hints && !this.view?.quiet && this.told !== b.id) { this.told = b.id; this.explain(b.id) } }); s.el.addEventListener('pointerleave', () => { this.told = null; this.onOver(null); hideTip(s!.el) }); s.el.addEventListener('click', () => this.onPick(b.id))
-        this.list.set(b.id, s); this.el.append(s.el, s.wild)
+        this.list.set(b.id, s); this.el.append(s.tile, s.el, s.wild)
       }
       const p = plates.find((q) => q.block === b.id), hint = v.hints?.get(b.id), hand = !!v.hints && !over, step = (house: Uid | null) => stepsNow.find((x) => x.block === b.id && x.house === house)?.satiety ?? 0
       const dish = hand && hint ? hint.dish : p?.dish ?? null, mult = hand && hint ? hint.after.plates.find((q) => q.block === b.id)?.mult ?? 1 : p?.mult ?? 1
-      s.el.className = `sign ${hand ? (hint ? 'gain' : 'idle') : ''} ${dish ? 'tasty' : ''} ${v.over === b.id ? 'over' : ''} ${hint?.upgrade && hand ? 'better' : ''}`
-      s.el.replaceChildren(...[dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), h('b', null, `×${mult}`)), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, h('i', null, '⬆️')), h('span', { class: 'n' }, hand && hint ? `+${hint.gain}` : String(p?.satiety ?? 0), leg())].filter((x): x is HTMLElement => !!x))
+      s.el.className = `sign ${hand ? (hint ? 'gain' : 'idle') : p?.never && !v.quiet ? 'idle' : ''} ${dish ? 'tasty' : ''} ${v.over === b.id ? 'over' : ''} ${hint?.upgrade && hand ? 'better' : ''}`
+      // Дом в руке: на табличке прибавка всей ленты. Курсор над участком: у каждого квартала видно, сколько из неё досталось ему.
+      const was = v.forecast.plates.find((q) => q.block === b.id)?.satiety ?? 0, delta = over && p && !p.never ? p.satiety - was : 0, wide = hand && hint && spill(v.forecast, hint) !== 0, later = !hand && p && p.now !== p.satiety && !v.quiet
+      s.el.replaceChildren(...[delta !== 0 && h('em', { class: delta < 0 ? 'less' : '' }, delta > 0 ? `+${delta}` : `−${-delta}`), wide && h('em', { class: 'city' }, h('span', { class: 'cells' }, [0, 1, 2, 3].map(() => h('i', { class: 'on' })))), dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), h('b', null, `×${mult}`)), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, icon('upgrade')), h('span', { class: 'n' }, later && h('small', null, String(p.now)), hand && hint ? `+${hint.gain}` : String(p?.satiety ?? 0), leg())].filter((x): x is HTMLElement => !!x))
       s.wild.replaceChildren(String(b.wild.satiety), leg(), ...[arrow(step(null))].filter((x) => x !== null))
       // В пустом квартале одно слагаемое, и оно уже стоит на табличке.
       s.wild.hidden = !step(null) && !b.plots.some((x) => x && buildingOf(x.kind).product) && b.wild.satiety === (p?.satiety ?? b.wild.satiety)
@@ -68,12 +76,14 @@ export class Signs {
   signEl(id: Uid) { return this.list.get(id)?.el ?? null }
   pillEl(block: Uid, house: Uid | null) { const s = this.list.get(block); return (house === null ? s?.wild : s?.houses.get(house)) ?? null }
   remove(id: Uid) { const s = this.list.get(id); if (s) this.kill(id, s) }
-  private kill(id: Uid, s: Sign) { s.el.remove(); s.wild.remove(); for (const e of s.houses.values()) e.remove(); this.list.delete(id) }
-  private explain(id: Uid) { const p = this.view?.forecast.plates.find((q) => q.block === id), el = this.signEl(id), at = placeOf(el, 'bottom'); if (!p || !el || !at) return; const name = p.dish && this.view!.known.includes(p.dish) ? dishName(p.dish) : p.dish ? 'Незнакомое блюдо' : undefined; showTip({ title: name, body: () => sumLine(p), foot: p.dinners ? `Через ${p.dinners} ${p.dinners === 1 ? 'обед' : p.dinners < 5 ? 'обеда' : 'обедов'}` : 'В этот обед' }, at, el) }
+  private kill(id: Uid, s: Sign) { s.el.remove(); s.wild.remove(); s.tile.remove(); for (const e of s.houses.values()) e.remove(); this.list.delete(id) }
+  private explain(id: Uid) { const p = this.view?.forecast.plates.find((q) => q.block === id), el = this.signEl(id), at = placeOf(el, 'bottom'); if (!p || !el || !at) return; if (p.parts.length > 1) this.onTold(); const name = p.dish && this.view!.known.includes(p.dish) ? dishName(p.dish) : p.dish ? 'Незнакомое блюдо' : undefined; showTip({ title: name, body: () => sumLine(p), foot: p.now !== p.satiety ? `Сейчас ${p.now}. Столько будет через ${p.dinners} ${plural(p.dinners, 'ход', 'хода', 'ходов')}.` : undefined }, at, el) }
   private put(el: HTMLElement, p: Vector3 | null) { if (!p) { el.style.visibility = 'hidden'; return } const at = this.stage.project(p); el.style.visibility = ''
     // Именно translate, а не transform: рост при наведении (scale) тогда не умножает сдвиг, и табличка не убегает из-под мыши.
     el.style.translate = `calc(${at.x.toFixed(1)}px - 50%) calc(${at.y.toFixed(1)}px - ${el.classList.contains('sign') ? 100 : 50}%)` }
-  private place() { for (const [id, s] of this.list) { this.put(s.el, this.field.point(id, 'sign')); this.put(s.wild, this.field.point(id, 'wild')); for (const [house, el] of s.houses) this.put(el, this.field.point(id, house)) } }
+  /** Квартал вместе с табличкой: сюда показывают подсказки. */
+  column(id: Uid): Place | null { const s = this.list.get(id); return s ? around([placeOf(s.el), placeOf(s.tile)], 'bottom') : null }
+  private place() { for (const [id, s] of this.list) { const box = this.field.box(id); s.tile.hidden = !box; if (box) Object.assign(s.tile.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }); this.put(s.el, this.field.point(id, 'sign')); this.put(s.wild, this.field.point(id, 'wild')); for (const [house, el] of s.houses) this.put(el, this.field.point(id, house)) } }
 
   // ── показ ──
   private box: HTMLElement | null = null

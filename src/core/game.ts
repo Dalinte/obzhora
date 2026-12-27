@@ -2,8 +2,8 @@
 import { DISHES, RUNS } from '../content/index.ts'
 import { PACE } from './pace.ts'
 import { int, makeRng, pick, shuffle } from './rng.ts'
-import { bite, build, buildingOf, copy, plan, serve, spot, steps, toolOf, work, type Gain, type Scales } from './rules.ts'
-import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Land, Refusal, Result, RoundDef, Run, State, TurnDef } from './types.ts'
+import { count, bite, build, buildingOf, copy, plan, serve, spot, steps, toolOf, work, type Gain, type Scales } from './rules.ts'
+import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Land, Plate, Refusal, Result, RoundDef, Run, State, TurnDef } from './types.ts'
 
 export const VERSION = 1
 export const runOf = (id: number): Run => { const r = RUNS.find((x) => x.id === id); if (!r) throw new Error(`Нет забега ${id}`); return r }
@@ -76,29 +76,31 @@ function deal(s: State, log: Log) {
   s.trays = trays
   log.say({ e: 'turn', round: s.round, turn: s.turn, trays: [...trays], ...(turn.news ? { news: turn.news } : {}) })
 }
+/** Второй и третий укус того же обеда идут короче: ничего нового игрок в них не увидит. */
+const AGAIN = [1, 0.75, 0.6]
 function eat(s: State, log: Log): 'fed' | 'served' | 'caught' {
   let served = false
   const beast = s.beast
   log.say({ e: 'bell' }); log.wait(PACE.bell)
-  for (;;) {
-    const b = s.blocks[0]
+  for (let n = 0; ; n++) {
+    const b = s.blocks[0], pace = AGAIN[Math.min(n, AGAIN.length - 1)]!
     if (!b) { log.say({ e: 'caught', need: beast.hunger - beast.belly }); s.phase = 'lost'; return 'caught' }
-    log.say({ e: 'open', block: b.id }); log.wait(PACE.open)
+    log.say({ e: 'open', block: b.id, pace }); log.wait(PACE.open * pace)
     const { count: c, gains } = bite(s.blocks, scales(s)), dish = c.dish, known = dish === null || s.known.includes(dish)
-    const chew = PACE.snap + c.parts.length * PACE.part + (dish ? PACE.times : 0) + (c.flat ? PACE.flat : 0) + PACE.gulp
-    log.say({ e: 'bite', block: b.id, count: c, chew }); log.wait(PACE.snap)
+    const chew = (PACE.snap + PACE.gulp) * pace + c.parts.length * PACE.part + (dish ? PACE.times : 0) + (c.flat ? PACE.flat : 0)
+    log.say({ e: 'bite', block: b.id, count: c, chew }); log.wait(PACE.snap * pace)
     let sum = 0
     for (const part of c.parts) { sum += part.satiety; log.say({ e: 'part', block: b.id, part, sum }); log.wait(PACE.part) }
     if (dish) { sum *= c.mult; log.say({ e: 'times', block: b.id, dish, mult: c.mult, sum }); log.wait(PACE.times) }
     if (c.flat) { sum += c.flat; log.say({ e: 'flat', block: b.id, add: c.flat, sum }); log.wait(PACE.flat) }
-    log.wait(PACE.gulp)
+    log.wait(PACE.gulp * pace)
     beast.belly += c.satiety
-    log.say({ e: 'fed', block: b.id, satiety: c.satiety, belly: beast.belly }); log.gains(gains); log.wait(PACE.fly)
+    log.say({ e: 'fed', block: b.id, satiety: c.satiety, belly: beast.belly }); log.gains(gains); log.wait(PACE.fly * pace)
     if (dish && !known) { s.known.push(dish); log.say({ e: 'page', dish }); log.wait(PACE.page) }
     if (dish && s.open.includes('crumbs')) { s.crumbs += s.rules.crumbs; log.say({ e: 'crumbs', add: s.rules.crumbs, crumbs: s.crumbs }) }
     if (dish && dish === s.order) { s.order = null; served = true; log.say({ e: 'served', dish }) }
     if (beast.belly >= beast.hunger) break
-    log.say({ e: 'hungry', need: beast.hunger - beast.belly }); log.wait(PACE.hungry)
+    log.say({ e: 'hungry', need: beast.hunger - beast.belly }); log.wait(PACE.hungry * pace)
   }
   log.say({ e: 'full', belly: beast.belly }); log.wait(PACE.full)
   beast.belly -= beast.hunger
@@ -120,12 +122,12 @@ function camp(s: State, log: Log) {
   s.round++; s.turn = 0; s.builds = 0; s.trays = Array(s.rules.trays).fill(null); s.order = s.promised = null
   const r = roundOf(s), beast = s.beast
   beast.hunger = r.hunger; s.phase = 'camp'
-  if (r.start) { beast.belly = r.hunger; s.blocks = r.start.map((l) => block(s, l)); log.say({ e: 'gates', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(s.blocks) }); return }
+  if (r.start) { beast.belly = r.hunger; s.blocks = r.start.map((l) => block(s, l)); log.say({ e: 'camp', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(s.blocks), anew: true }); return }
   const fresh: Block[] = []
   beast.belly = Math.max(beast.belly, r.hunger)
   while (s.blocks.length + fresh.length < s.rules.length) fresh.push(block(s, ground(s)))
   s.blocks.push(...fresh)
-  log.say({ e: 'camp', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(fresh) })
+  log.say({ e: 'camp', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(fresh), anew: false })
 }
 
 // ───────── Команды ─────────
@@ -210,7 +212,12 @@ export function apply(state: State, command: Command): Result {
 
 // ───────── Прогноз ─────────
 
-const look = (s: State, blocks: readonly Block[]): Forecast => { const p = plan(blocks, s.beast.belly, s.beast.hunger, scales(s)); return { bites: p.bites, belly: p.belly, caught: p.caught, plates: p.plates, steps: steps(blocks, scales(s)) } }
+/** После этого обеда ленты не станет: последний ход урока или всего забега. Всё, что зверь не съест сейчас, пропадёт. */
+export const ends = (s: State) => lastTurn(s) && (lastRound(s) || !!runOf(s.run).rounds[s.round + 1]!.start)
+const look = (s: State, blocks: readonly Block[]): Forecast => { const sc = scales(s), p = plan(blocks, s.beast.belly, s.beast.hunger, sc), last = ends(s)
+  const plates = p.plates.map((x, i): Plate => { const c = count(blocks[i]!, sc), never = last && !p.bites.includes(x.block); return never ? { ...c, block: x.block, dinners: x.dinners, now: c.satiety, never } : { ...x, now: c.satiety, never } })
+  return { bites: p.bites, belly: p.belly, caught: p.caught, plates, steps: steps(blocks, sc) }
+}
 export const forecast = (s: State): Forecast => look(s, s.blocks)
 const total = (f: Forecast) => f.plates.reduce((n, p) => n + p.satiety, 0)
 
@@ -218,13 +225,16 @@ const total = (f: Forecast) => f.plates.reduce((n, p) => n + p.satiety, 0)
 export function hints(s: State, tray: number): Hint[] {
   const kind = s.trays[tray]
   if (!kind || !s.builds || s.phase !== 'build') return []
-  const now = total(forecast(s)), only = turnOf(s).only
+  // В последний ход считается только то, что зверь съест сейчас: остальное пропадёт вместе с лентой, туда дом и не предлагаем.
+  const f = forecast(s), last = ends(s), only = turnOf(s).only
+  const now = total(f), was0 = new Map(f.plates.map((p) => [p.block, p.now]))
   return s.blocks.flatMap((b, i) => {
     const at = spot(b, kind, s.rules.levels)
     if (!at || (only !== undefined && only !== i) || (at.upgrade && !s.open.includes('upgrade'))) return []
     const blocks = copy(s.blocks), was = serve(b, s.order)?.id ?? null
     build(blocks, i, at.plot, kind, s.nextId)
     const after = look(s, blocks), dish = serve(blocks[i]!, s.order)?.id ?? null
-    return [{ tray, block: b.id, plot: at.plot, gain: total(after) - now, dish: dish === was ? null : dish, upgrade: at.upgrade, after }]
+    const gain = last ? after.plates.reduce((n, p) => n + (p.never ? 0 : p.satiety - was0.get(p.block)!), 0) : total(after) - now
+    return last && gain <= 0 ? [] : [{ tray, block: b.id, plot: at.plot, gain, dish: dish === was ? null : dish, upgrade: at.upgrade, after }]
   })
 }

@@ -1,24 +1,25 @@
 // Ведёт забег на экране: принимает щелчки, шлёт команды ядру, проигрывает журнал и сохраняет игру.
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
-import { apply, forecast, hints, lastRound, startRun } from '../core/game.ts'
+import { apply, ends, forecast, hints, lastRound, startRun } from '../core/game.ts'
 import { lessonStart, mistake, skipTo, type Played } from '../core/lessons.ts'
 import { PACE } from '../core/pace.ts'
-import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Profile, State, Uid } from '../core/types.ts'
+import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Plate, Profile, State, Uid } from '../core/types.ts'
 import type { Beast } from '../scene/beast.ts'
 import { Field, type Shine } from '../scene/field.ts'
+import { dishOnTongue } from '../scene/thumbs.ts'
 import { blockAt, MOUTH } from '../scene/layout.ts'
-import type { Timeline } from '../scene/motion.ts'
+import { wait, type Timeline } from '../scene/motion.ts'
 import type { Stage } from '../scene/stage.ts'
 import { bookScreen, giftScreen, lostScreen, menuScreen, newsCard, wonScreen } from '../ui/cards.ts'
-import { h } from '../ui/dom.ts'
+import { h, plural } from '../ui/dom.ts'
 import type { Guide } from '../ui/guide.ts'
 import { Hud } from '../ui/hud.ts'
 import { dishPic, icon } from '../ui/icons.ts'
 import type { News } from '../ui/news.ts'
-import { placeOf } from '../ui/place.ts'
+import { around, placeOf } from '../ui/place.ts'
 import type { Screens } from '../ui/screens.ts'
-import { dishName, Signs } from '../ui/signs.ts'
+import { dishName, Signs, spill } from '../ui/signs.ts'
 import { hideTip } from '../ui/tip.ts'
 import { hintsFor, type Spots } from './lessons.ts'
 import { slot } from './save.ts'
@@ -30,6 +31,8 @@ const saves = slot<Save>('run', 1), profiles = slot<Profile>('profile', 1)
 export const readSave = () => saves.load()
 export const readProfile = (): Profile => profiles.load() ?? { v: 1, run: 1, pages: [], news: [], met: [] }
 
+/** Табличка только что открывшегося квартала. */
+const bare = (b: Block): Plate => ({ block: b.id, dinners: 0, parts: [], sum: 0, dish: null, mult: 1, flat: 0, satiety: b.wild.satiety, now: b.wild.satiety, never: false })
 export interface Parts { stage: Stage; field: Field; beast: Beast; screens: Screens; line: Timeline<Event>; guide: Guide; news: News; root: HTMLElement; pics: Map<string, string> }
 export class Play {
   readonly hud: Hud
@@ -41,6 +44,8 @@ export class Play {
   private busy = false
   private hintMap: Map<Uid, Hint> | null = null
   private now!: Forecast
+  /** Хотя бы одно здание с подносов есть куда поставить. В последний ход, когда еды хватает, строить незачем. */
+  private useful = false
   private warned = 0
   private pressed = false
   /** Лента, какой её сейчас видит игрок: во время показа она меняется вместе с событиями. */
@@ -48,9 +53,9 @@ export class Play {
   private readonly p: Parts
   constructor(parts: Parts) {
     this.p = parts; const { root, stage, field, screens } = parts
-    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), ring: () => this.ring(), undo: () => this.undo(), book: () => bookScreen(screens, this.profile.pages), menu: () => this.menu(), speed: () => { set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) }, refresh: () => this.refresh() }, parts.pics)
+    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), peek: (i) => this.peek(i), ring: () => this.ring(), undo: () => this.undo(), book: () => bookScreen(screens, this.profile.pages), menu: () => this.menu(), speed: () => { parts.guide.did('speed'); set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) }, refresh: () => this.refresh() }, parts.pics)
     this.signs = new Signs(root, stage, field)
-    this.signs.onPick = (id) => this.drop(id); this.signs.onOver = (id) => this.hover(id)
+    this.signs.onPick = (id) => this.drop(id); this.signs.onOver = (id) => this.hover(id); this.signs.onTold = () => parts.guide.did('sum')
     const c = stage.canvas
     c.addEventListener('pointermove', (e) => { const id = this.hand === null ? null : field.pick(e); this.hover(id); c.style.cursor = id !== null && this.hintMap?.has(id) ? 'pointer' : 'default'; if (this.hand !== null && this.over === null) parts.beast.look(stage.unproject(e.clientX, e.clientY, 0.8)) })
     c.addEventListener('click', (e) => { const id = field.pick(e); if (id !== null) this.drop(id) })
@@ -69,27 +74,38 @@ export class Play {
   }
   get state() { return this.save.now }
   get playing() { return this.busy }
+  /** Зверь спит в воротах: сцена живёт и за экраном победы. */
+  get won() { return this.save?.now.phase === 'won' }
 
   // ── начало и сохранение ──
   begin(run = this.profile.run) {
     const q = new URLSearchParams(import.meta.env.MODE === 'work' ? location.search : ''), id = Math.min(Number(q.get('run')) || run, RUNS.length), seed = q.get('seed') ?? Math.random().toString(36).slice(2)
     // Для проверок: ?run=2 начинает со второго забега, ?round=3 с его третьего раунда.
-    const { state } = startRun(id, seed, this.profile.pages), round = Number(q.get('round')) - 1; this.fresh(round < 1 ? state : id === 1 ? lessonStart(round) : skipTo(state, round))
+    const { state } = startRun(id, seed, this.profile.pages), round = Number(q.get('round')) - 1; this.fresh(round < 1 ? state : id === 1 ? lessonStart(round) : skipTo(state, round), round < 1)
   }
   resume(): boolean { const s = saves.load(); if (!s) return false; this.save = s; this.open(); return true }
-  private fresh(state: State) { this.save = { v: 1, now: state, undo: [], start: structuredClone(state), played: [], dealt: [...state.trays], pages: [] }; this.open() }
-  private open() { const s = this.state; this.busy = false; this.hand = null; this.p.field.set(s.blocks); void this.p.field.room(s.rules.length, 0); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') this.newTurn(); else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else this.ending() }
+  /** hello: забег только начался. Кроме первого, его открывает короткая надпись. */
+  private fresh(state: State, hello = false) {
+    this.save = { v: 1, now: state, undo: [], start: structuredClone(state), played: [], dealt: [...state.trays], pages: [] }; const city = hello && state.run > 1; this.open(city); if (!city) return
+    const n = RUNS.find((r) => r.id === state.run)!.rounds.length
+    this.busy = true; void this.toast(h('b', null, 'Новый город'), h('small', null, `До ворот ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`), 1.6).then(() => { this.busy = false; this.sync(); this.newTurn() })
+  }
+  private open(quiet = false) { const s = this.state; this.busy = false; this.hand = null; this.signs.el.classList.remove('away'); this.hud.el.classList.remove('away'); this.hud.night(false); this.p.field.set(s.blocks); void this.p.field.room(s.rules.length, 0); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') { if (!quiet) this.newTurn() } else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else this.ending() }
   private keep() { saves.save(this.save); profiles.save(this.profile) }
   private fatness() { const s = this.state, r = RUNS.find((x) => x.id === s.run)!.rounds.length; return Math.min(1, s.round / Math.max(1, r - 1)) }
 
   // ── картинка ──
   /** Ставит на экран всё как есть в состоянии. */
   private sync() {
-    const s = this.state; this.now = forecast(s); this.shown = structuredClone(s.blocks)
+    const s = this.state; this.now = forecast(s); this.shown = structuredClone(s.blocks); this.useful = s.trays.some((k, i) => k && hints(s, i).length)
     this.hud.road(s, this.busy); this.hud.order(s.order, !s.order || s.known.includes(s.order)); this.hud.tools(s.tools); this.hud.crumbs(s.open.includes('crumbs'), s.crumbs, s.rules.refresh); this.hud.speed(settings.fast, settings.speed === 2); this.hud.undo(!this.busy && this.save.undo.length > 0)
     this.trays(); this.paint()
   }
-  private trays() { const s = this.state, fresh = s.trays.find((k) => k && !this.profile.met.includes(k)) ?? null; this.hud.trays(s, this.save.dealt, this.hand, fresh) }
+  private trays() { const s = this.state, fresh = s.trays.find((k) => k && !this.profile.met.includes(k)) ?? null; this.hud.trays(this.idle ? { ...s, trays: s.trays.map(() => null) } : s, this.idle ? s.trays.map(() => null) : this.save.dealt, this.hand, fresh) }
+  /** Последний ход, еды хватает: подносы закрыты, остаётся позвонить. */
+  private get idle() { const s = this.state; return s.phase === 'build' && s.builds > 0 && !this.useful }
+  /** Последний ход, и зверь наестся: можно звонить, ничего не строя. */
+  private get enough() { return ends(this.state) && !this.now.caught }
   /** Прогноз под рукой: таблички, зубы, живот, звонок. */
   private paint() {
     const s = this.state, build = s.phase === 'build' && !this.busy, hint = this.over !== null ? this.hintMap?.get(this.over) ?? null : null, f = hint?.after ?? this.now
@@ -98,21 +114,33 @@ export class Play {
     this.p.field.shadow(hint && this.hand !== null ? { block: hint.block, plot: hint.plot, kind: s.trays[this.hand]!, upgrade: hint.upgrade } : null)
     if (this.busy) { this.hud.bell({ on: false, ready: false, danger: false }); return }
     this.hud.belly(s.beast.belly, f.belly, s.beast.hunger, { caught: build && f.caught })
-    this.hud.bell({ on: build, ready: build && this.hand === null && (!s.builds || !s.trays.some(Boolean)), danger: build && f.caught })
+    this.hud.bell({ on: build, ready: build && this.hand === null && (!s.builds || !this.useful || this.enough), danger: build && f.caught })
     if (build && f.caught && (this.hand === null || hint)) this.hud.note(`Зверь догонит повозку: не хватает ${s.beast.hunger - f.belly}`, 'bad'); else if (performance.now() - this.warned > 2500) this.hud.note(null)
     const beast = this.p.beast; if (!build) return
     beast.mood(hint?.dish ? 'drool' : this.hand !== null ? 'follow' : f.bites.length > 1 ? 'worry' : 'wait'); beast.look(hint ? blockAt(this.shown.findIndex((b) => b.id === hint.block)).add(new THREE.Vector3(0, 0.6, 0.4)) : null)
   }
-  private spots(): Spots { const ok = () => !this.p.screens.open && !this.busy; return { tray: (i) => (ok() ? placeOf(this.hud.trayEl(i), 'top') : null), sign: (i) => (ok() ? placeOf(this.signs.signEl(this.shown[i]?.id ?? -1), 'top') : null), bell: () => (ok() && !this.state.builds ? placeOf(this.hud.bellEl, 'top') : null), belly: () => (this.p.screens.open ? null : placeOf(this.hud.bellyEl, 'right')), order: () => (ok() ? placeOf(this.hud.orderEl, 'bottom') : null), hand: () => this.hand !== null, free: () => this.hand === null } }
+  private spots(): Spots {
+    const ok = <T>(f: () => T | null) => () => (this.p.screens.open || this.busy ? null : f()), empty = <T>(f: () => T | null) => ok(() => (this.hand === null ? f() : null)), held = <T>(f: () => T | null) => ok(() => (this.hand === null ? null : f())), all = () => this.shown.map((b) => b.id)
+    return {
+      tray: (i) => empty(() => placeOf(this.hud.trayEl(i), 'top')), trays: empty(() => around([...this.hud.el.querySelectorAll('button.tray')].map((e) => placeOf(e)), 'top')), bell: ok(() => (this.state.builds ? null : placeOf(this.hud.bellEl, 'top'))), enough: empty(() => (this.state.builds && this.enough ? placeOf(this.hud.bellEl, 'top') : null)), city: empty(() => around(all().map((id) => this.signs.column(id)), 'bottom')),
+      block: (i) => held(() => this.signs.column(all()[i] ?? -1)), row: held(() => around(all().map((id) => this.signs.column(id)), 'bottom')), good: held(() => { const x = [...this.hintMap!.values()].find((q) => q.dish || q.upgrade); return x ? this.signs.column(x.block) : null }),
+      wide: held(() => { const x = [...this.hintMap!.values()].find((q) => spill(this.now, q) !== 0); return x ? this.signs.column(x.block) : null }),
+      sum: empty(() => { const p = this.now.plates.find((q) => q.parts.length > 1); return p ? placeOf(this.signs.signEl(p.block), 'top') : null }), belly: empty(() => placeOf(this.hud.bellyEl, 'right')), order: empty(() => placeOf(this.hud.orderEl, 'bottom')),
+    }
+  }
 
   // ── рука ──
   private grab(i: number, press = false) {
-    const s = this.state; if (this.busy || s.phase !== 'build' || !s.builds || !s.trays[i]) return
+    const s = this.state; if (this.busy || s.phase !== 'build' || !s.trays[i]) return
+    if (this.idle) return
+    if (!s.builds) { this.say(s.rules.builds > 1 ? 'За ход можно поставить два здания' : 'За ход можно поставить одно здание'); return }
     if (this.hand === i) { this.release(); return }
     hideTip(); this.pressed = press; this.hand = i; this.over = null; this.hintMap = new Map(hints(s, i).map((x) => [x.block, x])); this.p.guide.did('grab'); this.trays(); this.paint()
   }
+  /** Мышь над подносом: таблички показывают прибавки, щёлкать не надо. */
+  private peek(i: number | null) { if (this.busy || this.hand !== null) return; const s = this.state, list = i !== null && s.phase === 'build' && s.builds && s.trays[i] ? hints(s, i) : []; this.hintMap = list.length ? new Map(list.map((x) => [x.block, x])) : null; this.paint() }
   private release() { this.hand = null; this.over = null; this.hintMap = null; this.trays(); this.paint() }
-  private hover(id: Uid | null) { if (this.busy || this.over === id) return; this.over = this.hintMap?.has(id ?? -1) ? id : null; if (this.hintMap) this.paint() }
+  private hover(id: Uid | null) { if (this.busy || this.hand === null || this.over === id) return; this.over = this.hintMap?.has(id ?? -1) ? id : null; if (this.hintMap) this.paint() }
   private drop(id: Uid) {
     if (this.busy || this.hand === null) return
     const hint = this.hintMap?.get(id), only = RUNS.find((r) => r.id === this.state.run)!.rounds[this.state.round]!.turns[this.state.turn]!.only
@@ -127,7 +155,7 @@ export class Play {
     const s = this.state; if (this.busy || s.phase !== 'build' || this.p.screens.open) return
     if (this.hand !== null) this.release()
     // Первый удар без постройки только напоминает. Второй считается не раньше чем через секунду: двойной щелчок не сожжёт ход.
-    if (s.builds && s.trays.some(Boolean) && s.trays.some((k, i) => k && hints(s, i).length)) { const now = performance.now(), gone = now - this.ringAt; if (!(gone > 1000 && gone < 8000)) { if (gone >= 8000) { this.ringAt = now; this.hud.trayEl(0)?.parentElement?.classList.add('nudge'); setTimeout(() => this.hud.trayEl(0)?.parentElement?.classList.remove('nudge'), 900) } this.say('Сначала поставь дом. Или позвони ещё раз'); return } }
+    if (s.builds && this.useful && !this.enough) { const now = performance.now(), gone = now - this.ringAt; if (!(gone > 1000 && gone < 8000)) { if (gone >= 8000) { this.ringAt = now; this.hud.trayEl(0)?.parentElement?.classList.add('nudge'); setTimeout(() => this.hud.trayEl(0)?.parentElement?.classList.remove('nudge'), 900) } this.say('Сначала поставь дом. Или позвони ещё раз'); return } }
     this.ringAt = -1e9; this.p.guide.did('ring')
     const turn = s.turn; for (const k of this.save.dealt) if (k && !this.profile.met.includes(k)) this.profile.met.push(k)
     if (s.run === 1) { const before = this.save.undo[0] ?? s; this.save.played = [...this.save.played.filter((x) => x.before.turn < turn), { before, ready: s }] }
@@ -142,13 +170,15 @@ export class Play {
     this.save.now = r.state; const deal = r.events.find((e) => e.e === 'turn'); if (deal?.e === 'turn') this.save.dealt = [...deal.trays]
     for (const e of r.events) if (e.e === 'page') { if (!this.profile.pages.includes(e.dish)) this.profile.pages.push(e.dish); this.save.pages.push(e.dish) }
     if (r.state.phase === 'build' && r.state.turn === 0 && r.state.builds && (before.phase === 'camp')) { this.save.start = structuredClone(r.state); this.save.played = [] }
-    this.keep(); await this.play(before, r.events); this.busy = false; this.p.field.set(this.state.blocks); this.sync()
+    this.keep(); await this.play(before, r.events); this.busy = false
+    // После победы на поле остаются ворота и спящий зверь.
+    if (!this.won) { this.p.field.set(this.state.blocks); this.sync() }
     const s = this.state
     if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else if (s.phase === 'lost' || s.phase === 'won') this.ending(); else if (command.do !== 'place') this.newTurn()
   }
   private async play(before: State, events: readonly Event[]) {
-    const { field, beast, line } = this.p, waits: Promise<unknown>[] = [], chew = new Map(events.flatMap((e) => (e.e === 'bite' ? [[e.block, e.chew] as const] : []))), hunger = before.beast.hunger, mouth = () => { const p = this.p.stage.project(new THREE.Vector3(-0.1, 1.95, -0.6)); return { x: p.x, y: p.y } }
-    this.shown = structuredClone(before.blocks); const plates = [...this.now.plates]; let belly = before.beast.belly
+    const { field, beast, line } = this.p, waits: Promise<unknown>[] = [], later: (() => Promise<unknown>)[] = [], chew = new Map(events.flatMap((e) => (e.e === 'bite' ? [[e.block, e.chew] as const] : []))), hunger = before.beast.hunger, mouth = () => { const p = this.p.stage.project(new THREE.Vector3(-0.1, 1.95, -0.6)); return { x: p.x, y: p.y } }
+    const last = events.at(-1); this.shown = structuredClone(before.blocks); const plates = [...this.now.plates]; let belly = before.beast.belly
     const redraw = () => this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true })
     if (events.some((e) => e.e === 'bell')) { this.hud.road(before, true); this.hud.bell({ on: false, ready: false, danger: false }); this.hud.undo(false); this.hud.note(null); field.marks([]); field.shine(new Map()) }
     const from = (id: Uid) => { const b = this.shown.find((x) => x.plots.some((q) => q?.id === id)); return b ? { block: b.id, el: this.signs.pillEl(b.id, id) } : null }
@@ -163,33 +193,43 @@ export class Play {
         if (b) waits.push(this.signs.fly(self || !a ? { x: b.x, y: b.y + 4 } : a, self || !a ? { x: b.x, y: b.y - 46 } : b, [e.satiety > 0 ? `+${e.satiety}` : `−${-e.satiety}`], e.satiety > 0 ? 'plus' : 'minus', 0.6).then(() => this.signs.set(e.block, e.house, e.now)))
         break }
       case 'bell': this.hud.bellEl.querySelector('.dome')?.animate([{ rotate: '0deg' }, { rotate: '-7deg' }, { rotate: '7deg' }, { rotate: '0deg' }], { duration: 420 / tempo() }); beast.mood('follow'); break
-      case 'open': { field.tremble(e.block); this.signs.signEl(e.block)?.classList.add('over'); const food = field.food(e.block), c = chew.get(e.block) ?? 1.6; if (food) waits.push(beast.bite(food, { open: PACE.open, snap: PACE.snap, chew: Math.max(0.2, c - PACE.snap - PACE.gulp), gulp: PACE.gulp })); break }
+      case 'open': { field.tremble(e.block); this.signs.signEl(e.block)?.classList.add('over'); const food = field.food(e.block), c = chew.get(e.block) ?? 1.6, k = e.pace; if (food) waits.push(beast.bite(food, { open: PACE.open * k, snap: PACE.snap * k, chew: Math.max(0.2, c - (PACE.snap + PACE.gulp) * k), gulp: PACE.gulp * k })); break }
       case 'bite': this.signs.counter(mouth()); this.shown = this.shown.filter((b) => b.id !== e.block); this.signs.remove(e.block); break
       case 'part': this.signs.part(e.part.product, e.part.satiety, e.sum); break
-      case 'times': this.signs.times(e.dish, before.known.includes(e.dish), e.mult, e.sum); break
+      case 'times': this.signs.times(e.dish, before.known.includes(e.dish), e.mult, e.sum); beast.taste(dishOnTongue(dishPic(e.dish, true)), 0.7); break
       case 'flat': this.signs.flat(e.add, e.sum); break
-      case 'fed': waits.push(this.signs.toBelly(this.hud.bellyPoint(), e.satiety, PACE.fly * 0.9).then(() => { belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.3 }) })); waits.push(field.slide()); break
-      case 'page': waits.push(this.toast(h('small', null, 'Новая страница книги'), h('i', null, dishPic(e.dish, true)), h('b', null, dishName(e.dish)), PACE.page - 0.1)); beast.mood('amazed'); break
+      case 'fed': waits.push(this.signs.toBelly(this.hud.bellyPoint(), e.satiety, PACE.fly * 0.9).then(() => { belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.3 }) })); waits.push(field.slide()); void beast.crawl(0.5); break
+      case 'page': void this.toast(h('small', null, 'Новая страница книги'), h('i', null, dishPic(e.dish, true)), h('b', null, dishName(e.dish)), PACE.page - 0.1); beast.mood('amazed'); break
       case 'served': this.hud.orderEl.classList.add('done'); this.hud.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, icon('gift')))); break
       case 'crumbs': this.hud.crumbs(true, e.crumbs, this.state.rules.refresh); break
       case 'hungry': beast.mood('hungry'); this.hud.note(`Не наелся: нужно ещё ${e.need}`, 'warn', 1500 / tempo()); break
       case 'full': beast.mood('full'); this.p.guide.did('full'); break
-      case 'digested': belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: PACE.digest * 0.8 }); break
+      case 'digested': { const at = this.hud.bellyPoint(); waits.push(this.signs.fly({ x: at.x, y: at.y - 20 }, { x: at.x, y: at.y + 70 }, [`−${e.hunger}`], 'less', 0.9)) } belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: PACE.digest * 0.8 }); break
       case 'gift': this.hud.tools(this.state.tools); waits.push(field.room(this.state.rules.length, 0.7)); break
-      case 'road': this.shown.push(structuredClone(e.block)); waits.push(field.add(e.block)); plates.push({ block: e.block.id, dinners: 0, parts: [], sum: 0, dish: null, mult: 1, flat: 0, satiety: e.block.wild.satiety }); redraw(); break
-      case 'camp': waits.push(this.feast(e, hunger, belly, plates)); break
-      case 'gates': beast.mood('squeeze'); waits.push(field.gates(e.blocks).then(() => { this.shown = structuredClone(e.blocks); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); beast.mood('full') })); for (const b of this.shown) this.signs.remove(b.id); this.shown = []; break
+      case 'road': this.shown.push(structuredClone(e.block)); waits.push(field.add(e.block)); plates.push(bare(e.block)); redraw(); if (before.run === 1 && before.round === 0 && last?.e !== 'camp') this.hud.note('Повозка отъехала: вырос новый квартал', 'plain', 1700 / tempo()); break
+      case 'camp': later.push(() => this.feast(e, before, plates)); break
       case 'caught': beast.mood('caught'); waits.push(field.shake()); break
-      case 'won': beast.mood('stuck'); break
+      case 'won': later.push(() => this.finale()); break
     } }
-    const last = events.at(-1); await line.play(events, (last?.t ?? 0) + (events.length > 2 ? 0.45 : 0.2), at); await Promise.all(waits)
+    await line.play(events, (last?.t ?? 0) + (events.length > 2 ? 0.45 : 0.2), at); await Promise.all(waits)
+    // Привал и финал играются после журнала, но с той же скоростью.
+    this.p.stage.speed = tempo(); for (const f of later) await f(); this.p.stage.speed = 1
   }
-  /** Привал: жители кормят зверя из котла, черта голода поднимается, лента дорастает до полной. */
-  private async feast(e: Extract<Event, { e: 'camp' }>, _hunger: number, _belly: number, plates: Forecast['plates']) {
-    this.p.beast.mood('drool'); await this.p.field.feast(MOUTH); this.p.beast.mood('full'); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.9 })
-    for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push({ block: b.id, dinners: 0, parts: [], sum: 0, dish: null, mult: 1, flat: 0, satiety: b.wild.satiety }); await this.p.field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true }) }
+  /** Привал: наступает вечер, жители кормят зверя из котла, черта голода поднимается, лента дорастает до полной. */
+  private async feast(e: Extract<Event, { e: 'camp' }>, before: State, plates: Forecast['plates']) {
+    const { field, beast } = this.p; this.hud.night(true); void this.toast(icon('fire'), h('b', null, `Раунд ${before.round + 1} пройден`), 1.5); await this.pause(0.7)
+    this.hud.note('Жители кормят зверя из котла'); beast.mood('drool'); await field.feast(MOUTH); beast.mood('full'); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); beast.mood('doze')
+    if (e.anew) { this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
+    else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true }) }
+    this.hud.note(null); this.hud.night(false); beast.mood('wait')
   }
-  private async toast(...args: [...Node[], number]) { const seconds = args.pop() as number, el = h('div', { class: 'toast' }, ...(args as Node[])); this.hud.el.append(el); await new Promise((ok) => setTimeout(ok, (seconds * 1000) / tempo())); el.remove() }
+  /** Победа: повозка проехала ворота, зверь пополз следом, застрял и уснул. */
+  private async finale() {
+    const { field, beast } = this.p; this.hud.note(null); this.signs.el.classList.add('away'); this.hud.el.classList.add('away'); beast.mood('full')
+    void this.pause(1.6).then(() => { beast.mood('follow'); void beast.crawl(1.6) }); await field.gates(); beast.mood('squeeze'); void field.room(6, 1.4, true); await this.pause(1.3); beast.mood('stuck'); await this.pause(1.5); beast.mood('doze'); await this.pause(1.4)
+  }
+  private pause(seconds: number) { return wait(this.p.stage, seconds) }
+  private async toast(...args: [...(Node | false)[], number]) { const seconds = args.pop() as number, el = h('div', { class: 'toast' }, ...(args as (Node | false)[])); this.hud.el.querySelector('.toast')?.remove(); this.hud.el.append(el); await new Promise((ok) => setTimeout(ok, Math.max(Math.min(seconds, 1.3) * 1000, (seconds * 1000) / tempo()))); el.remove() }
 
   // ── между ходами ──
   private newTurn() {
@@ -197,11 +237,12 @@ export class Play {
     const def = RUNS.find((r) => r.id === s.run)!.rounds[s.round]!.turns[s.turn]!
     if (def.news) news.add(newsCard(def.news, pics))
     guide.add(...hintsFor(s, this.spots()))
-    if (s.run > 1 && s.round > 0 && !settings.fast) { set({ fast: true }); this.hud.speed(true, settings.speed === 2); guide.add({ id: 'speed', text: 'Показ можно ускорить этой кнопкой.', at: () => (this.p.screens.open || this.busy ? null : placeOf('.side .round:last-child', 'left')) }) }
+    // Семь обедов игрок смотрит в обычном темпе, потом показ можно ускорить.
+    if ((s.run > 1 || s.round > 1) && !settings.fast) { set({ fast: true }); this.hud.speed(true, settings.speed === 2); guide.add({ id: 'speed', text: 'Показ можно ускорить этой кнопкой.', until: 'speed', at: () => (this.p.screens.open || this.busy ? null : placeOf('.side .round:last-child', 'left')) }) }
     this.p.beast.fat(this.fatness())
   }
   private async camp() {
-    const s = this.state; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), 1.6); await this.act({ do: 'go' })
+    const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), built && h('small', null, 'Жители уже поставили тут дом'), 1.8); await this.act({ do: 'go' })
   }
   private gift() { giftScreen(this.p.screens, this.state.gifts, (pick) => void this.act({ do: 'gift', pick })) }
   private ending() {

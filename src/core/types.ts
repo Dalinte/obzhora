@@ -257,7 +257,7 @@ export type Event = { t: number } & (
   | { e: 'gave'; by: Source; block: Uid; house: Uid | null; satiety: number; now: number }
   // обед: каждое слагаемое видно отдельно
   | { e: 'bell' }
-  | { e: 'open'; block: Uid }                                // раскрыл пасть, квартал дрожит
+  | { e: 'open'; block: Uid; pace: number }                  // раскрыл пасть, квартал дрожит; pace: доля обычного времени, второй укус того же обеда короче
   | { e: 'bite'; block: Uid; count: Count; chew: number }    // квартал во рту; chew: сколько секунд жевать до глотка
   | { e: 'part'; block: Uid; part: Part; sum: number }       // очередное слагаемое, сумма стала sum
   | { e: 'times'; block: Uid; dish: DishId; mult: number; sum: number }  // блюдо умножило сумму
@@ -273,8 +273,8 @@ export type Event = { t: number } & (
   | { e: 'gift'; tool: ToolId }
   // дорога и привал
   | { e: 'road'; block: Block }
-  | { e: 'camp'; hunger: number; belly: number; blocks: Block[] }   // привал: новый голод, полный живот, земля, которой дополнилась лента
-  | { e: 'gates'; hunger: number; belly: number; blocks: Block[] }  // ворота внутри забега: дальше новая дорога, blocks это вся лента
+  // привал: новый голод, полный живот; anew: улица новая и blocks это вся лента, иначе blocks её дополняют
+  | { e: 'camp'; hunger: number; belly: number; blocks: Block[]; anew: boolean }
   | { e: 'turn'; round: number; turn: number; trays: (BuildingId | null)[]; news?: NewsId }
   | { e: 'order'; dish: DishId }
   | { e: 'caught'; need: number }                            // проигрыш: столько сытости не хватило
@@ -293,6 +293,8 @@ export type Event = { t: number } & (
 export interface Plate extends Count {
   block: Uid
   dinners: number         // через сколько обедов: 0 означает этот
+  now: number             // сколько квартал дал бы прямо сейчас: на табличке стоит «6 ▸ 30»
+  never: boolean          // последний ход, и до этого квартала зверь уже не дойдёт
 }
 /** Как изменится число за ближайшую работу: стрелка рядом с ним. */
 export interface Step { block: Uid; house: Uid | null; satiety: number }

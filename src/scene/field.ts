@@ -1,7 +1,7 @@
 // Поле: лента кварталов, дома, повозка. Состояние забега не хранит, показывает то, что велят.
 import * as THREE from 'three'
 import type { Block, BuildingId, House, Uid } from '../core/types.ts'
-import { blockAt, frame, STEP } from './layout.ts'
+import { blockAt, frame } from './layout.ts'
 import type { Models } from './models.ts'
 import { ghost } from './models.ts'
 import { ease, tween } from './motion.ts'
@@ -9,6 +9,8 @@ import * as shapes from './shapes.ts'
 import { Picker, type Stage } from './stage.ts'
 
 interface Body { id: Uid; group: THREE.Group; wild: THREE.Object3D; houses: Map<Uid, THREE.Object3D>; plots: number; ring: THREE.Object3D; shine: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
+/** Где стоят ворота, в которых застрял зверь: вокруг его шеи, проёмом к игроку. */
+const GATE = { x: -2.7, z: 0.75, turn: -0.85 }
 export type Shine = 'dish' | 'upgrade' | 'free'
 const SHINE: Record<Shine, string> = { dish: '#ffd23f', upgrade: '#8fdc3a', free: '#fff4de' }
 const scaleOf = (level: number) => 1 + (level - 1) * 0.13
@@ -24,8 +26,9 @@ export class Field {
   private readonly models: Models
   /** На сколько кварталов лента длиннее шести: Скатерть. */
   private more = 0
+  private near = 0
   constructor(stage: Stage, models: Models) {
-    this.stage = stage; this.models = models; this.picker = new Picker(stage); stage.onResize(() => frame(stage.camera, this.more))
+    this.stage = stage; this.models = models; this.picker = new Picker(stage); stage.onResize(() => frame(stage.camera, this.more, this.near))
     const road = shapes.box([60, 0.3, 4.6], '#e6bd9c', [12, -0.8, 0.5], 0.1), rock = shapes.box([80, 3, 9], '#c66a4d', [12, -3.75, 0.6], 0.4)
     this.wagon.scale.setScalar(1.08)
     this.root.add(road, rock, this.wagon); stage.scene.add(this.root)
@@ -35,6 +38,7 @@ export class Field {
 
   /** Ставит ленту сразу. */
   set(blocks: readonly Block[]) {
+    this.root.getObjectByName('gate')?.removeFromParent(); this.wagon.visible = true
     for (const id of [...this.bodies.keys()]) if (!blocks.some((b) => b.id === id)) this.drop(id)
     this.order = blocks.map((b) => b.id)
     blocks.forEach((b, i) => {
@@ -48,7 +52,10 @@ export class Field {
     this.wagon.position.copy(this.wagonAt(blocks.length)); this.stage.invalidate()
   }
   /** Камера вмещает ленту такой длины вместе с повозкой. */
-  async room(length: number, seconds: number) { const from = this.more, to = Math.max(0, length - 6); if (from !== to) await tween(this.stage, seconds, (k) => { this.more = from + (to - from) * k; frame(this.stage.camera, this.more) }, ease.inOut) }
+  async room(length: number, seconds: number, close = false) {
+    const from = this.more, to = Math.max(0, length - 6), near = this.near, goal = close ? 1 : 0; if (from === to && near === goal) return
+    await tween(this.stage, seconds, (k) => { this.more = from + (to - from) * k; this.near = near + (goal - near) * k; frame(this.stage.camera, this.more, this.near) }, ease.inOut)
+  }
   private create(b: Block): Body {
     const group = new THREE.Group(), plots = b.plots.length, slab = shapes.slab(plots), wild = this.model(b.wild.product, () => shapes.wild(b.wild.product)), ring = shapes.teeth()
     const shine = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 2.2), new THREE.MeshBasicMaterial({ color: '#ffd23f' })); shine.position.y = -0.3; shine.visible = ring.visible = false
@@ -99,16 +106,19 @@ export class Field {
   }
   /** Повозку трясут. Качается только наклон: место повозки в это время может смениться. */
   shake() { return tween(this.stage, 0.9, (k) => { this.wagon.rotation.z = Math.sin(k * 40) * 0.06 * (1 - k) }, ease.linear) }
-  /** Новая дорога за воротами: старая лента уезжает влево вместе с воротами, новая приезжает справа. */
-  async gates(blocks: readonly Block[]) {
-    const old = [...this.bodies.values()], arch = shapes.gate(), far = 13 * STEP
-    arch.position.set(9 * STEP, -0.3, 0); this.root.add(arch)
-    const from = old.map((b) => b.group.position.x), w = this.wagon.position.x
-    await tween(this.stage, 1.5, (k) => { old.forEach((b, i) => { b.group.position.x = from[i]! - k * far }); arch.position.x = 9 * STEP - k * far; this.wagon.position.x = w + Math.sin(k * Math.PI) * 1.2 }, ease.inOut)
-    for (const b of old) this.drop(b.id)
-    arch.removeFromParent(); this.set(blocks)
-    const now = blocks.map((b) => this.bodies.get(b.id)!.group), end = this.wagon.position.x
-    await tween(this.stage, 0.9, (k) => { now.forEach((g, i) => { g.position.x = blockAt(i).x + (1 - k) * far * 0.6 }); this.wagon.position.x = end + (1 - k) * far * 0.6 }, ease.out)
+  private async sink(ids: readonly Uid[], seconds: number) { const list = ids.map((id) => this.bodies.get(id)!.group); await tween(this.stage, seconds, (k) => { for (const g of list) { g.scale.setScalar(Math.max(0.01, 1 - k)); g.position.y -= k * 0.05 } }, ease.in); for (const id of ids) this.drop(id) }
+  /** За ночь выросла новая улица: старая уходит в землю, новая поднимается от пасти к повозке. */
+  async street(blocks: readonly Block[]) {
+    await this.sink([...this.order], 0.35); this.set(blocks)
+    const list = blocks.map((b) => this.bodies.get(b.id)!.group), last = (list.length - 1) * 0.1; for (const g of list) g.scale.setScalar(0.01)
+    await tween(this.stage, last + 0.4, (k) => { const t = k * (last + 0.4); list.forEach((g, i) => { const q = Math.max(0, Math.min(1, (t - i * 0.1) / 0.4)); g.scale.setScalar(Math.max(0.01, ease.back(q))) }) }, ease.linear)
+  }
+  /** Конец забега: повозка проезжает ворота, ворота подъезжают к зверю, и он в них застревает. */
+  async gates() {
+    const arch = shapes.gate(), w = this.wagon.position.clone(), far = w.x + 6; arch.name = 'gate'; this.root.add(arch)
+    await Promise.all([this.sink([...this.order], 0.5), tween(this.stage, 1, (k) => { arch.position.set(far + 6 * (1 - k), -0.5, 0.4); this.wagon.position.x = w.x + k * 1.5 }, ease.out)]); this.order = []
+    await tween(this.stage, 0.9, (k) => { this.wagon.position.x = w.x + 1.5 + k * 12; this.wagon.position.y = w.y + Math.abs(Math.sin(k * 20)) * 0.05 }, ease.in); this.wagon.visible = false
+    await tween(this.stage, 1.5, (k) => { arch.position.x = far + (GATE.x - far) * k; arch.position.z = 0.4 + (GATE.z - 0.4) * k; arch.rotation.y = GATE.turn * k }, ease.inOut)
   }
   /** Жители кормят зверя из котла: отсюда на привале полный живот. */
   async feast(mouth: THREE.Vector3) {
@@ -127,6 +137,12 @@ export class Field {
     const body = at && this.bodies.get(at.block)
     if (at && body) { const o = ghost(this.model(at.kind, () => shapes.house(at.kind)), at.upgrade ? '#b6f06a' : '#fff4c2', 0.7); o.position.set(shapes.plotX(at.plot, body.plots), 0, 0.42); o.scale.setScalar(at.upgrade ? 1.16 : body.plots > 1 ? 0.86 : 1); body.group.add(o); this.shade = o }
     this.stage.invalidate()
+  }
+  /** Прямоугольник квартала на экране: от верхушки дома до переднего края плитки. */
+  box(id: Uid): { x: number; y: number; w: number; h: number } | null {
+    const p = this.bodies.get(id)?.group.position; if (!p) return null
+    const a = this.stage.project(new THREE.Vector3(p.x - 1, p.y - 0.5, p.z + 1)), b = this.stage.project(new THREE.Vector3(p.x + 1, p.y - 0.5, p.z + 1)), top = this.stage.project(new THREE.Vector3(p.x, p.y + 1.15, p.z - 0.5))
+    return { x: a.x, y: top.y, w: b.x - a.x, h: a.y - top.y }
   }
   pick(e: { clientX: number; clientY: number }): Uid | null {
     const hit = this.picker.at(e, [...this.bodies.values()].map((b) => b.group)); let o: THREE.Object3D | null = hit?.object ?? null

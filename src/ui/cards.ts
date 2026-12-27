@@ -26,8 +26,8 @@ const helper = (pics: Pics, kind: string, sides: readonly [string, readonly numb
   return h('div', { class: 'show' }, side(sides[0]!), cell(pic(pics, kind)), side(sides[1]!))
 }
 const SCENES: Record<NewsId, (pics: Pics) => Node> = {
-  goal: () => h('div', { class: 'two' }, h('div', { class: 'side-card' }, stuckPic(), h('b', null, 'Победа: застрял в воротах')), h('div', { class: 'side-card lose' }, caughtPic(), h('b', null, 'Проигрыш: догнал повозку'))),
-  dish: (p) => h('div', { class: 'show' }, cell(h('span', null, '🍎'), h('small', null, '2')), '+', cell(pic(p, 'bakery'), h('small', null, '5')), '=', loop(h('span', { class: 'big' }, '🥧'), [{ scale: 0.4, opacity: 0 }, { scale: 1.2, opacity: 1, offset: 0.4 }, { scale: 1 }]), h('b', null, '×2')),
+  goal: () => h('div', { class: 'two' }, h('div', { class: 'side-card' }, stuckPic(), h('b', null, 'Победа: Обжора застрял в воротах')), h('div', { class: 'side-card lose' }, caughtPic(), h('b', null, 'Проигрыш: Обжора догнал повозку'))),
+  dish: (p) => h('div', { class: 'show' }, cell(h('span', null, '🍎'), h('small', null, '2')), '+', cell(pic(p, 'bakery'), h('small', null, '5')), '=', loop(h('span', { class: 'big dishplate' }, h('i', null, '❔'), h('b', null, '×2')), [{ scale: 0.4, opacity: 0 }, { scale: 1.2, opacity: 1, offset: 0.4 }, { scale: 1 }])),
   cheese: (p) => travel(p, 'cheesery', [1, 4, 7, 10]),
   upgrade: (p) => h('div', { class: 'show' }, cell(pic(p, 'butcher'), h('small', null, '7')), '+', cell(pic(p, 'butcher'), h('small', null, '7')), '=', loop(cell(pic(p, 'butcher'), h('small', null, '14')), [{ scale: 0.8 }, { scale: 1.25, offset: 0.4 }, { scale: 1.15 }]), h('b', null, '★')),
   fish: (p) => travel(p, 'fishery', [12, 9, 6, 3]),
@@ -71,7 +71,9 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
 }
 export function wonScreen(screens: Screens, run: number, pages: readonly DishId[], next: () => void, again: () => void) {
   const more = RUNS.some((r) => r.id === run + 1), go = () => { screens.clear(); (more ? next : again)() }
-  screens.show(paper(h('div', { class: 'face wide' }, stuckPic()), h('h2', null, 'Обжора застрял в воротах и уснул'), h('p', null, pages.length ? `Новые страницы поваренной книги: ${pages.length}` : 'Город спасён.'), pages.length > 0 && h('div', { class: 'row-btn', style: { 'font-size': '1.6rem' } }, pages.map((d) => h('span', { style: { display: 'grid', 'justify-items': 'center' } }, h('span', { style: { 'font-size': '4rem', 'line-height': '1.1' } }, dishPic(d, true)), dishName(d)))), !more && h('p', null, 'Дальше дорога ещё строится.'), h('div', { class: 'row-btn' }, btn(more ? 'В путь' : 'Сыграть ещё раз', go, false, 'Пробел'))), { closable: false, enter: go })
+  const el = paper(h('h2', null, 'Победа! Обжора застрял в воротах'), h('p', null, pages.length ? `Новые страницы поваренной книги: ${pages.length}` : 'Город спасён.'), pages.length > 0 && h('div', { class: 'row-btn', style: { 'font-size': '1.6rem' } }, pages.map((d) => h('span', { style: { display: 'grid', 'justify-items': 'center' } }, h('span', { style: { 'font-size': '4rem', 'line-height': '1.1' } }, dishPic(d, true)), dishName(d)))), !more && h('p', null, 'Дальше дорога ещё строится.'), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : 'Сыграть ещё раз', go, false, 'Пробел')))
+  // Зверь спит в воротах прямо за экраном, поэтому листок лежит внизу.
+  el.classList.add('low'); screens.show(el, { closable: false, enter: go })
 }
 export function bookScreen(screens: Screens, known: readonly DishId[]) {
   const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? d.name : ''), h('small', null, d.needs.map(productPic).join(''))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true, 'Esc')))

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BUILDINGS, DISHES, NEWS, PRODUCTS, RUNS, TOOLS } from '../src/content/index.ts'
-import { apply, forecast, hints, lastRound, lastTurn, roundOf, scales, startRun } from '../src/core/game.ts'
+import { apply, ends, forecast, hints, lastRound, lastTurn, roundOf, scales, startRun } from '../src/core/game.ts'
 import { lessonStart, mistake, solve, type Played } from '../src/core/lessons.ts'
 import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import { build, buildingOf, copy, count, plan, spot, steps, work, type Scales } from '../src/core/rules.ts'
@@ -85,8 +85,19 @@ test('прогноз не врёт: зубы, живот, таблички, ст
 })
 test('подсказка под рукой считает то же, что постройка', () => {
   let seen = 0
-  wander(3, 5, (s0) => { let s = s0; if (!s.trays.some(Boolean)) s = { ...s, trays: ['bakery', 'oven', 'cheesery'], builds: 1 }; const sum = (x: State) => forecast(x).plates.reduce((n, p) => n + p.satiety, 0); for (const t of [0, 1, 2]) for (const h of hints({ ...s, builds: 1 }, t)) { const next = must({ ...s, builds: 1 }, { do: 'place', tray: t, block: h.block, plot: h.plot }).state; assert.deepEqual(forecast(next), h.after); assert.equal(sum(next) - sum(s), h.gain); seen++ } })
+  wander(3, 5, (s0) => { let s = s0; if (ends(s)) return; if (!s.trays.some(Boolean)) s = { ...s, trays: ['bakery', 'oven', 'cheesery'], builds: 1 }; const sum = (x: State) => forecast(x).plates.reduce((n, p) => n + p.satiety, 0); for (const t of [0, 1, 2]) for (const h of hints({ ...s, builds: 1 }, t)) { const next = must({ ...s, builds: 1 }, { do: 'place', tray: t, block: h.block, plot: h.plot }).state; assert.deepEqual(forecast(next), h.after); assert.equal(sum(next) - sum(s), h.gain); seen++ } })
   assert.ok(seen > 50)
+})
+test('последний ход урока и забега не обещает того, что пропадёт', () => {
+  // Дом предлагают только там, где зверь его съест; дальние кварталы не считаются.
+  const s = lessonStart(1); s.turn = 3; s.trays = ['bakery', 'butcher', null]; s.beast.belly = 14; s.blocks = strip('apple+bakery apple mushroom')
+  assert.ok(ends(s)); assert.equal(forecast(s).caught, false); assert.deepEqual(hints(s, 0), []); assert.deepEqual(forecast(s).plates.map((p) => p.never), [false, true, true])
+  s.beast.belly = 17; s.blocks = strip('apple mushroom apple'); assert.deepEqual(hints(s, 0).map((h) => [s.blocks.findIndex((b) => b.id === h.block), h.gain]), [[0, 12], [1, 5]])
+  // Еды не хватает: зверь дойдёт до любого квартала.
+  s.beast.belly = 0; const h = hints(s, 1); assert.ok(forecast(s).caught)
+  assert.deepEqual(h.map((x) => x.gain), [7, 16, 7]); for (const x of h) assert.equal(must(s, { do: 'place', tray: 1, block: x.block, plot: x.plot }).refusal, undefined)
+  // На привале лента остаётся, поэтому в обычном последнем ходу раунда дальние кварталы по-прежнему в счёт.
+  const t = startRun(2, 'край').state; t.turn = 3; assert.equal(ends(t), false); assert.ok(hints({ ...t, trays: ['cheesery', null, null] }, 0).length > 0)
 })
 test('журнал: время не идёт назад, слагаемые не чаще двух в секунду и сходятся с итогом', () => {
   wander(3, 9, (s) => {
