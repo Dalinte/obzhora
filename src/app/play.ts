@@ -115,7 +115,7 @@ export class Play {
   /** Прогноз под рукой: таблички, зубы, живот, звонок. */
   private paint() {
     const s = this.state, build = s.phase === 'build' && !this.busy, hint = this.over !== null ? this.hintMap?.get(this.over) ?? null : null, f = hint?.after ?? this.now
-    this.signs.update({ blocks: this.shown, forecast: this.now, known: s.known, hints: this.hintMap, over: hint ? this.over : null, quiet: this.busy })
+    this.signs.update({ blocks: this.shown, forecast: this.now, known: s.known, order: s.order, run: s.run, hints: this.hintMap, over: hint ? this.over : null, quiet: this.busy })
     this.p.field.marks(build ? f.bites : []); const all = this.hintMap ? [...this.hintMap.values()] : [], up = all.filter((x) => x.upgrade), list = up.length ? up : all, top = list.some((x) => x.dish || x.upgrade) ? null : list.reduce<Hint | null>((a, x) => (x.gain > (a?.gain ?? 0) ? x : a), null)
     this.p.field.shine(new Map(build ? list.map((x): [Uid, Shine] => [x.block, x.upgrade ? 'upgrade' : x.dish || x === top ? 'dish' : 'free']) : []))
     this.p.field.shadow(hint && this.hand !== null ? { block: hint.block, plot: hint.plot, kind: s.trays[this.hand]!, upgrade: hint.upgrade } : null)
@@ -197,7 +197,7 @@ export class Play {
   private async play(before: State, events: readonly Event[], command: Command) {
     const { field, beast, line } = this.p, waits: Promise<unknown>[] = [], later: (() => Promise<unknown>)[] = [], chew = new Map(events.flatMap((e) => (e.e === 'bite' ? [[e.block, e.chew] as const] : []))), hunger = before.beast.hunger, mouth = () => { const p = this.p.stage.project(new THREE.Vector3(-0.1, 1.95, -0.6)); return { x: p.x, y: p.y } }
     const last = events.at(-1); this.shown = structuredClone(before.blocks); const plates = [...this.now.plates]; let belly = before.beast.belly
-    const redraw = () => this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true })
+    const redraw = () => this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true })
     if (events.some((e) => e.e === 'bell')) {
       this.hud.road(before, true); this.hud.bell({ on: false, ready: false, danger: false }); this.hud.undo(false); this.hud.note(null); field.marks([]); field.shine(new Map())
       // Учебный город игрок смотрит в обычном темпе, со второго показ можно ускорить. Говорим об этом, пока показ идёт.
@@ -247,7 +247,7 @@ export class Play {
     if (e.anew && before.beast.belly) this.hud.belly(0, 0, before.beast.hunger, { seconds: 0.7 })
     await field.feast(MOUTH); this.feel('full'); const at = this.hud.bellyPoint(); void this.signs.fly({ x: at.x + 150, y: at.y + 170 }, at, [`+${e.hunger}`], 'sat', 0.8); await this.pause(0.6); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); this.feel('doze')
     if (e.anew) { this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
-    else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true }) }
+    else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true }) }
     this.hud.note(null); this.feel('wait'); sound.place('town'); await field.night(false)
   }
   /** Победа: повозка проехала ворота, зверь пополз следом, застрял и уснул. */
