@@ -63,6 +63,7 @@ export class GameSound {
       case 'served': this.play('bell', 0, { rate: 1.189, gain: 0.7 }); [72, 77, 81, 84].forEach((n, i) => this.note('ukulele', n, 0.2 + i * 0.03)); break
       case 'gifts': this.play('unwrap', 0); break
       case 'gift': this.play('unwrap', 0, { rate: 1.15, gain: 0.7 }); this.chord([65, 72, 77, 81], 0.3); this.note('chime', 89, 0.42); break
+      case 'treat': this.play('cheer', 0, { gain: 0.5, pan: WAGON }); this.play('pour', 0.45, { pan: -0.5 }); break
       case 'hungry': this.growl(); break
       case 'full': this.pleased(e.belly / Math.max(1, before.beast.hunger)); break
       case 'digested': this.play('drain', 0, { pan: -0.5 }); break

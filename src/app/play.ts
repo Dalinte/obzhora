@@ -1,7 +1,7 @@
 // Ведёт забег на экране: принимает щелчки, шлёт команды ядру, проигрывает журнал и сохраняет игру.
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
-import { apply, ends, forecast, hints, payable, startRun } from '../core/game.ts'
+import { apply, ends, forecast, hints, lastRound, payable, startRun } from '../core/game.ts'
 import { buildingOf } from '../core/rules.ts'
 import { review } from '../core/advice.ts'
 import { lessonStart, skipTo, type Mistake } from '../core/lessons.ts'
@@ -17,7 +17,7 @@ import type { Stage } from '../scene/stage.ts'
 import { bookScreen, giftScreen, lostScreen, menuScreen, newsCard, wonScreen } from '../ui/cards.ts'
 import { h, plural } from '../ui/dom.ts'
 import type { Guide } from '../ui/guide.ts'
-import { Hud } from '../ui/hud.ts'
+import { Hud, leg } from '../ui/hud.ts'
 import { dishPic, icon } from '../ui/icons.ts'
 import type { News } from '../ui/news.ts'
 import { around, placeOf } from '../ui/place.ts'
@@ -87,7 +87,9 @@ export class Play {
   begin(run = this.profile.run) {
     const q = new URLSearchParams(import.meta.env.MODE === 'work' ? location.search : ''), id = Math.min(Number(q.get('run')) || Math.min(run, CITIES), RUNS.length), seed = q.get('seed') ?? Math.random().toString(36).slice(2)
     // Для проверок: ?run=2 начинает со второго забега, ?round=3 с его третьего раунда.
-    const { state } = startRun(id, seed, this.profile.pages), round = Number(q.get('round')) - 1; this.fresh(round < 1 ? state : id === 1 ? lessonStart(round) : skipTo(state, round), round < 1)
+    // Дошёл в этом городе хотя бы до второго раунда: учебное начало он уже видел, дальше город каждый раз новый.
+    const lesson = RUNS.find((r) => r.id === id)!.rounds[1]!.turns[0]!.news, again = id > 1 && !!lesson && this.p.news.has(lesson)
+    const { state } = startRun(id, seed, this.profile.pages, again), round = Number(q.get('round')) - 1; this.fresh(round < 1 ? state : id === 1 ? lessonStart(round) : skipTo(state, round), round < 1)
   }
   resume(): boolean { const s = readSave(); if (!s) return false; this.save = s; this.open(); return true }
   /** hello: забег только начался. Кроме первого, его открывает короткая надпись. */
@@ -178,7 +180,9 @@ export class Play {
     const s = this.state; if (this.busy || s.phase !== 'build' || this.p.screens.open) return
     if (this.hand !== null) this.release()
     // Первый удар без постройки только напоминает. Второй считается не раньше чем через секунду: двойной щелчок не сожжёт ход.
-    if (s.builds && this.useful && !this.enough) { const now = performance.now(), gone = now - this.ringAt; if (!(gone > 1000 && gone < 8000)) { if (gone >= 8000) { this.ringAt = now; this.hud.trayEl(0)?.parentElement?.classList.add('nudge'); setTimeout(() => this.hud.trayEl(0)?.parentElement?.classList.remove('nudge'), 900) } this.say('Сначала поставь здание. Или позвони ещё раз'); return } }
+    // Уже строил в этот ход или до ворот и так всё хорошо: переспрашивать незачем.
+    const safe = this.save.undo.length > 0 || (lastRound(s) && this.now.ahead.every((n) => n === 1))
+    if (s.builds && this.useful && !this.enough && !safe) { const now = performance.now(), gone = now - this.ringAt; if (!(gone > 1000 && gone < 8000)) { if (gone >= 8000) { this.ringAt = now; this.hud.trayEl(0)?.parentElement?.classList.add('nudge'); setTimeout(() => this.hud.trayEl(0)?.parentElement?.classList.remove('nudge'), 900) } this.say('Сначала поставь здание. Или позвони ещё раз'); return } }
     // Прочёл про крошки и решил поберечь: второй раз не говорим.
     if (this.p.guide.active === 'price') this.p.guide.did('paid')
     this.ringAt = -1e9; this.p.guide.did('ring')
@@ -237,6 +241,7 @@ export class Play {
       case 'hungry': this.feel('hungry'); this.hud.note(`Не наелся: нужно ещё ${e.need}`, 'warn', 1500 / tempo()); break
       case 'full': this.feel('full'); this.p.guide.did('full'); break
       case 'digested': waits.push(landed.then(() => { const at = this.hud.bellyPoint(); belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: PACE.digest * 0.8 }); return this.signs.fly({ x: at.x, y: at.y - 20 }, { x: at.x, y: at.y + 70 }, [`−${e.hunger}`], 'less', 0.9) })); break
+      case 'treat': waits.push(landed.then(async () => { this.hud.note('Заказ подан: жители принесли ещё обед', 'plain', 2000 / tempo()); await this.signs.fly(this.signs.center(this.hud.orderEl) ?? mouth(), this.hud.bellyPoint(), [`+${e.satiety}`, leg()], 'sat', 0.8); belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.5 }) })); break
       case 'gift': this.hud.tools(this.state.tools); waits.push(field.room(this.state.rules.length, 0.7)); break
       case 'road': this.shown.push(structuredClone(e.block)); waits.push(field.add(e.block)); plates.push(bare(e.block)); redraw(); if (before.run === 1 && before.round === 0 && last?.e !== 'camp') this.hud.note('Повозка отъехала: вырос новый квартал', 'plain', 1700 / tempo()); break
       case 'camp': later.push(() => this.feast(e, before, plates)); break
@@ -293,7 +298,7 @@ export class Play {
   }
   private async ending() {
     const s = this.state
-    if (s.phase === 'won') { const asked = RUNS.find((r) => r.id === s.run)!.rounds.filter((r) => r.order).length; this.profile.run = Math.max(this.profile.run, s.run + 1); this.keep(); dropSave(); wonScreen(this.p.screens, s.run, s.run < CITIES, this.save.pages, { blocks: [s.blocks.length, s.rules.length - 1], orders: asked ? [s.tools.length, asked] : null }, () => this.begin(s.run + 1), () => this.begin(s.run)); return }
+    if (s.phase === 'won') { const asked = RUNS.find((r) => r.id === s.run)!.rounds.filter((r) => r.order).length; this.profile.run = Math.max(this.profile.run, s.run + 1); this.keep(); dropSave(); wonScreen(this.p.screens, s.run, s.run < CITIES, this.save.pages, { blocks: [s.blocks.length, s.rules.length - 1], orders: asked ? [s.served ?? s.tools.length, asked] : null }, () => this.begin(s.run + 1), () => this.begin(s.run)); return }
     this.feel('caught'); this.busy = true; const m = await this.advice; this.busy = false; if (this.state !== s) return
     // Повтор начинается там, где ещё можно победить: иногда это прошлый раунд. Не нашли, отступаем на два.
     const round = m?.before.round ?? Math.max(0, s.round - 2)

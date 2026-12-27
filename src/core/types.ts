@@ -209,6 +209,8 @@ export interface State {
   tools: ToolId[]
   order: DishId | null    // заказанное блюдо, пока его не подали
   asked?: DishId[]        // что зверь уже заказывал в этом городе; в старых сохранениях поля нет
+  served?: number         // сколько заказов подано в этом городе; в старых сохранениях поля нет
+  again?: boolean         // город уже игран: начало случайное, а не учебное
   promised: BuildingId | null  // здание для заказа: точно окажется на подносе в первые два хода раунда
   gifts: ToolId[]         // из чего выбирать, пока phase равна 'gift'
   known: DishId[]         // открытые страницы: из профиля и из этого забега
@@ -281,6 +283,8 @@ export type Event = { t: number } & (
   | { e: 'digested'; hunger: number; belly: number }
   | { e: 'gifts'; tools: ToolId[] }                          // дальше ждём команду gift
   | { e: 'gift'; tool: ToolId }
+  // заказ последнего раунда: прибор уже не пригодится, поэтому жители сразу приносят ещё один обед
+  | { e: 'treat'; satiety: number; belly: number }
   // дорога и привал
   | { e: 'road'; block: Block }
   // привал: новый голод, полный живот; anew: улица новая и blocks это вся лента, иначе blocks её дополняют

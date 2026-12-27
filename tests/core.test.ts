@@ -151,6 +151,18 @@ test('зверь не просит одно и то же блюдо подряд
   }
   assert.ok(all > 200 && same / all < 0.02, `подряд ${same} из ${all}`)
 })
+test('пройденный город складывается заново: другой порядок кварталов и полные подносы с первого хода', () => {
+  for (const id of [2, 3]) {
+    const face = (s: State) => s.blocks.map((b) => b.wild.product + (b.plots[0]?.kind ?? '')), first = startRun(id, 'а').state, seen = new Set<string>()
+    for (let n = 0; n < 12; n++) { const s = startRun(id, `снова-${n}`, [], true).state; assert.deepEqual(face(s).sort(), face(first).sort()); assert.equal(s.trays.filter(Boolean).length, 3); seen.add(face(startRun(id, `снова-${n}`, [], true).state).join() + s.trays.join()) }
+    assert.ok(seen.size > 9, `разных начал ${seen.size}`)
+  }
+  assert.deepEqual(startRun(2, 'один').state.trays, ['fishery', null, null], 'в первый раз начало учебное')
+})
+test('заказ последнего раунда платит сразу: жители приносят ещё один обед, прибора нет', () => {
+  const s = startRun(2, 'пир').state; s.round = 4; s.turn = 1; s.beast.hunger = 38; s.beast.belly = 30; s.order = 'charlotte'; s.blocks = strip('apple+bakery apple apple apple')
+  const r = must(s, { do: 'ring' }), treat = r.events.find((e) => e.e === 'treat'); assert.equal(r.state.phase, 'build'); assert.deepEqual(treat && { satiety: treat.satiety, belly: treat.belly }, { satiety: 38, belly: 30 + 14 - 38 + 38 }); assert.equal(r.state.beast.belly, 44); assert.equal(r.state.served, 1); assert.deepEqual(r.state.tools, [])
+})
 test('от чего отказался, то в следующем подарке не предлагают, пока есть другое', () => {
   for (const seed of ['раз', 'два', 'три', 'четыре']) {
     let s = startRun(2, seed).state; const seen: string[][] = []; Object.assign(s, { phase: 'gift', gifts: ['spoon', 'cloth'] })

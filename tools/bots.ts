@@ -3,7 +3,7 @@
 //   npm run bots -- 3 small 60 толковый    только блюда из двух продуктов, только этот бот
 //   node tools/bots.ts 2 trace 7           один забег ход за ходом, зерно 7
 //   npm run bots -- 2 choice 100           сколько ходов заставляют думать
-// Что: all, noHelpers (не берёт помощников с тех же подносов), noOrder, noCrumbs, small
+// Что: all, noHelpers (не берёт помощников с тех же подносов), noOrder, noCrumbs, small, again (город играют не в первый раз, начало случайное)
 import { BUILDINGS, DISHES, PRODUCTS, RUNS, TOOLS } from '../src/content/index.ts'
 import { apply, forecast, hints, payable, roundOf, scales, startRun } from '../src/core/game.ts'
 import { after, moves, type Move } from '../src/core/lessons.ts'
@@ -56,7 +56,7 @@ const LIKES = ['spoon', 'salt', 'cloth', 'ice', 'grater']
 const names = new Map([...BUILDINGS, ...PRODUCTS, ...TOOLS, ...DISHES].map((x) => [x.id, x.name])), name = (id: string) => names.get(id) ?? id
 
 export function play(bot: string, seed: number, id: number, mode = 'all', say: (line: string) => void = () => {}) {
-  let s = startRun(id, `бот-${seed}`).state, said = ''
+  let s = startRun(id, `бот-${seed}`, [], mode === 'again').state, said = ''
   const r = makeRng(`бот-${seed}`, 'игрок'), out = { won: false, round: 0, extra: 0, served: 0, refresh: 0, big: 0, belly: 0, seen: {} as Record<string, number>, took: {} as Record<string, number>, at: Array<number>(8).fill(0) }
   const act = (c: Command) => { const x = apply(s, c); if (x.refusal) throw new Error(`${bot}, зерно ${seed}: ${JSON.stringify(c)} отвергнуто, ${x.refusal}`); s = x.state; return x.events }
   const look = () => { for (const k of s.trays) if (k) out.seen[k] = (out.seen[k] ?? 0) + 1 }

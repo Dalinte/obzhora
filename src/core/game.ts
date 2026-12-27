@@ -66,11 +66,12 @@ function openRound(s: State, log: Log) {
 }
 /** Новый ход: подносы из сценария или из мешка. */
 function deal(s: State, log: Log) {
-  const turn = turnOf(s), n = s.rules.trays, trays: (BuildingId | null)[] = turn.trays ? [...turn.trays] : draw(s, n)
-  if (turn.with && !trays.includes(turn.with)) trays[0] = turn.with
+  const turn = turnOf(s), n = s.rules.trays, given = s.again ? undefined : turn.trays, trays: (BuildingId | null)[] = given ? [...given] : draw(s, n)
+  // Новинка раунда лежит на подносе и тогда, когда остальные случайны.
+  const star = turn.with ?? (s.again && s.round ? turn.trays?.[0] : undefined); if (star && !trays.includes(star)) trays[0] = star
   if (s.promised && s.turn < 2) {
     if (trays.includes(s.promised)) s.promised = null
-    else if (!turn.trays && (s.turn === 1 || int(s.rng.order, 0, 1))) { trays[trays.findLastIndex((k) => k !== turn.with)] = s.promised; s.promised = null } // новинку с карточки не вытесняет
+    else if (!given && (s.turn === 1 || int(s.rng.order, 0, 1))) { trays[trays.findLastIndex((k) => k !== star)] = s.promised; s.promised = null } // новинку с карточки не вытесняет
   }
   s.builds = Math.min(s.rules.builds, trays.length)
   while (trays.length < n) trays.push(null)
@@ -99,7 +100,7 @@ function eat(s: State, log: Log): 'fed' | 'served' | 'caught' {
     log.say({ e: 'fed', block: b.id, satiety: c.satiety, belly: beast.belly }); log.gains(gains); log.wait(PACE.fly * pace)
     if (dish && !known) { s.known.push(dish); log.say({ e: 'page', dish }); log.wait(PACE.page) }
     if (dish && s.open.includes('crumbs')) { s.crumbs += s.rules.crumbs; log.say({ e: 'crumbs', add: s.rules.crumbs, crumbs: s.crumbs }) }
-    if (dish && dish === s.order) { s.order = null; served = true; log.say({ e: 'served', dish }) }
+    if (dish && dish === s.order) { s.order = null; served = true; s.served = (s.served ?? 0) + 1; log.say({ e: 'served', dish }) }
     if (beast.belly >= beast.hunger) break
     log.say({ e: 'hungry', need: beast.hunger - beast.belly }); log.wait(PACE.hungry * pace)
   }
@@ -134,7 +135,8 @@ function camp(s: State, log: Log) {
 // ───────── Команды ─────────
 
 /** Новый забег. known: страницы, которые игрок уже раскрасил. */
-export function startRun(id: number, seed: string, known: readonly DishId[] = []): Result {
+/** again: город уже игран. Учить нечему, поэтому кварталы начала перемешаны, а подносы с первого хода полные. */
+export function startRun(id: number, seed: string, known: readonly DishId[] = [], again = false): Result {
   const run = runOf(id), r = run.rounds[0]!, log = new Log()
   const s: State = {
     v: VERSION, run: id, seed, phase: 'build', round: 0, turn: 0, rules: { ...run.rules }, open: [], blocks: [],
@@ -142,7 +144,8 @@ export function startRun(id: number, seed: string, known: readonly DishId[] = []
     trays: [], builds: 0, crumbs: 0, tools: [], order: null, promised: null, gifts: [], known: [...known], bags: { buildings: [], land: [], tools: [] },
     rng: { trays: makeRng(seed, 'trays'), land: makeRng(seed, 'land'), order: makeRng(seed, 'order'), gifts: makeRng(seed, 'gifts') }, nextId: 1,
   }
-  s.blocks = r.start!.map((l) => block(s, l))
+  if (again) s.again = true
+  s.blocks = (again ? shuffle(s.rng.land, r.start!) : r.start!).map((l) => block(s, l))
   openRound(s, log); deal(s, log)
   return { state: s, events: log.events }
 }
@@ -174,6 +177,7 @@ export function apply(state: State, command: Command): Result {
       const end = eat(s, log)
       if (end === 'caught') return done()
       if (lastTurn(s) && lastRound(s)) { s.phase = 'won'; log.say({ e: 'won' }); return done() }
+      if (end === 'served' && lastRound(s)) { s.beast.belly += s.beast.hunger; log.say({ e: 'treat', satiety: s.beast.hunger, belly: s.beast.belly }); log.wait(PACE.work); onward(s, log); return done() }
       const left = runOf(s.run).tools.filter((t) => !s.tools.includes(t))
       // От чего игрок отказался, то ждёт в конце очереди: одна и та же вещь в каждом подарке скучна.
       if (end === 'served' && left.length) { const later = s.bags.tools; s.gifts = [...shuffle(s.rng.gifts, left.filter((t) => !later.includes(t))), ...later.filter((t) => left.includes(t))].slice(0, s.rules.gifts); s.phase = 'gift'; log.say({ e: 'gifts', tools: [...s.gifts] }) }
