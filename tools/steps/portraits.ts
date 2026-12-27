@@ -15,8 +15,8 @@ export default async (page: Page) => {
   }
   await run(`play.hud.el.style.display = play.signs.el.style.display = 'none'; g.guide.skip(); for (const e of document.querySelectorAll('.hint,.spot')) e.remove(); field.marks([]); field.shine(new Map())`)
   // Проигрыш: кварталов больше нет, повозка у самой пасти.
-  await run(`field.set([]); await field.room(6, 0, true); beast.mood('drool'); beast.look(field.wagon.position.clone()); await wait(1000)`); await save('lose', { x: 520, y: 180, width: 1180, height: 760 }, 520)
+  await run(`field.set([]); await field.room(6, 0, true); beast.mood('drool'); beast.look(field.wagon.position.clone()); await wait(1000)`); await save('lose', { x: 520, y: 205, width: 1180, height: 760 }, 520)
   // Лицо на прозрачном фоне: оно стоит в сценках и в мини-ленте.
-  await run(`document.documentElement.style.background = document.body.style.background = stage.canvas.style.background = 'none'; field.root.visible = false; beast.mood('wait'); await wait(900)`); await save('face', { x: 740, y: 270, width: 600, height: 600 }, 240, true)
-  await run(`document.documentElement.style.background = document.body.style.background = stage.canvas.style.background = ''; field.root.visible = true; beast.mood('full'); await field.gates(); beast.mood('doze'); await wait(2600)`); await save('win', { x: 470, y: 190, width: 1180, height: 760 }, 520)
+  await run(`document.documentElement.style.background = document.body.style.background = stage.canvas.style.background = 'none'; field.root.visible = false; beast.mood('wait'); await wait(900)`); await save('face', { x: 740, y: 305, width: 600, height: 600 }, 240, true)
+  await run(`document.documentElement.style.background = document.body.style.background = stage.canvas.style.background = ''; field.root.visible = true; beast.mood('full'); await field.gates(); beast.mood('doze'); await wait(2600)`); await save('win', { x: 470, y: 215, width: 1180, height: 760 }, 520)
 }
