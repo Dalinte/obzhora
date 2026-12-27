@@ -57,7 +57,7 @@ export class Play {
   private readonly p: Parts
   constructor(parts: Parts) {
     this.p = parts; const { root, stage, field, screens } = parts
-    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), peek: (i) => this.peek(i), ring: () => this.ring(), undo: () => this.undo(), book: () => bookScreen(screens, this.profile.pages), menu: () => this.menu(), speed: () => { parts.guide.did('speed'); set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) } }, parts.pics)
+    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), peek: (i) => this.peek(i), ring: () => this.ring(), undo: () => this.undo(), book: () => { parts.guide.did('book'); bookScreen(screens, this.profile.pages) }, menu: () => this.menu(), speed: () => { parts.guide.did('speed'); set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) } }, parts.pics)
     this.signs = new Signs(root, stage, field); dishOnTongue('unknown')
     this.signs.onPick = (id) => this.drop(id); this.signs.onOver = (id) => this.hover(id); this.signs.onTold = () => parts.guide.did('sum')
     const c = stage.canvas
@@ -146,6 +146,7 @@ export class Play {
       price: empty(() => (payable(this.state) ? placeOf(this.hud.trayEl(this.state.trays.findIndex(Boolean)), 'top') : null)),
       wide: held(() => { const x = [...this.hintMap!.values()].find((q) => spill(this.now, q) !== 0); return x ? this.signs.column(x.block) : null }),
       bites: empty(() => around(this.now.bites.map((id) => this.signs.tile(id)), 'bottom')), cheese: empty(() => { const b = this.shown.find((x) => x.plots.some((q) => q?.kind === 'cheesery')); return b ? this.signs.column(b.id) : null }),
+      book: empty(() => placeOf('.side .round:nth-child(2)', 'left')),
       domes: held(() => placeOf(this.hud.holeEl()?.closest('.road'), 'right')),
       gray: ok(() => { const p = this.now.plates.find((q) => q.never); return p ? this.signs.column(p.block) : null }),
       sum: empty(() => { const p = this.now.plates.find((q) => q.parts.length > 1); return p ? this.signs.column(p.block) : null }), belly: empty(() => placeOf(this.hud.bellyEl, 'right')), order: empty(() => placeOf(this.hud.orderEl, 'bottom')),

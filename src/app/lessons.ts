@@ -20,6 +20,8 @@ export interface Spots {
   grand: At
   /** Поднос со зданием, которое хватает крошек взять сверх обычного. */
   price: At
+  /** Кнопка поваренной книги. */
+  book: At
   /** Первый квартал, где прибавка достаётся не только ему. */
   wide: At
   /** Первый квартал, до которого зверь в этом раунде уже не дойдёт. */
@@ -73,6 +75,7 @@ function tales(s: State, at: Spots): Step[][] {
     case '2.2.1': return [[step('safe', 'Зверь сыт и съест один квартал. Строй на потом.', at.bites, 'grab')]]
     case '2.3.1': return [[step('order', 'Собери это блюдо так, чтобы его съели до привала.', at.order, 'grab')]]
     case '3.1.1': return [[step('two', 'За ход ставь два здания.', at.trays, 'placed'), step('more', 'Возьми и второе здание.', at.trays, 'placed')]]
+    case '3.1.3': return [[step('book', 'В книге видно, из чего складываются большие блюда.', at.book, 'book')], ...feasts]
     default: return s.run === 3 ? feasts : [sum]
   }
 }
