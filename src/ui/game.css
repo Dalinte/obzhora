@@ -139,3 +139,8 @@ button.tray:hover:not(.rest){translate:0 -.5rem}button.tray:hover:not(.rest) img
 /* Экран подарка начинается с поданного блюда. */
 .served{display:flex;align-items:center;gap:1.1rem;font-size:1.7rem}.served i{position:relative;display:grid;font-style:normal;font-size:7rem;line-height:1}.served .mark{position:absolute;right:-1rem;top:-.4rem}.served b{font-weight:1000}
 .row-btn:has(>:nth-child(3)){gap:.5rem;flex-wrap:nowrap}.row-btn:has(>:nth-child(3)) .btn{padding:.55rem 1.05rem .75rem;font-size:1.25rem;white-space:nowrap}
+
+/* Итог города: три числа в ряд. */
+.facts{display:flex;justify-content:center;gap:1.7rem}.fact{display:grid;justify-items:center;gap:.15rem}.fact>span{display:flex;align-items:center;gap:.5rem}.fact>span>:first-child{width:2.5rem;height:2.5rem}.fact b{font-size:1.75rem;font-weight:1000;line-height:1;white-space:nowrap}.fact small{font-size:1.15rem;line-height:1.1;font-weight:800}
+/* Блюд больше восьми: листок шире, а не выше. До морды спящего зверя он не достаёт. */
+.shade.side-card .paper:has(.dishes>:nth-child(9)){width:44rem}.dishes:has(>:nth-child(9)){gap:.5rem .2rem;font-size:1.1rem;letter-spacing:-.01em}.dishes:has(>:nth-child(9))>span{width:calc(16.66% - .2rem)}

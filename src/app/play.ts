@@ -292,7 +292,7 @@ export class Play {
   }
   private async ending() {
     const s = this.state
-    if (s.phase === 'won') { this.profile.run = Math.max(this.profile.run, s.run + 1); this.keep(); dropSave(); wonScreen(this.p.screens, s.run, s.run < CITIES, this.save.pages, () => this.begin(s.run + 1), () => this.begin(s.run)); return }
+    if (s.phase === 'won') { const asked = RUNS.find((r) => r.id === s.run)!.rounds.filter((r) => r.order).length; this.profile.run = Math.max(this.profile.run, s.run + 1); this.keep(); dropSave(); wonScreen(this.p.screens, s.run, s.run < CITIES, this.save.pages, { blocks: [s.blocks.length, s.rules.length - 1], orders: asked ? [s.tools.length, asked] : null }, () => this.begin(s.run + 1), () => this.begin(s.run)); return }
     this.feel('caught'); this.busy = true; const m = await this.advice; this.busy = false; if (this.state !== s) return
     // Повтор начинается там, где ещё можно победить: иногда это прошлый раунд. Не нашли, отступаем на два.
     const round = m?.before.round ?? Math.max(0, s.round - 2)

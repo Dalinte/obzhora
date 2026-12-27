@@ -7,6 +7,7 @@ import { settings, set, speedName } from '../app/settings.ts'
 import { h, plural } from './dom.ts'
 import { beastPic, dishPic, icon, mark, productPic, toolPic } from './icons.ts'
 import type { NewsCard } from './news.ts'
+import { prop } from './pictures.ts'
 import { SCENES, type Pics } from './scenes.ts'
 import type { Screens } from './screens.ts'
 import { dishName } from './signs.ts'
@@ -61,15 +62,22 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
 /** Заголовок у каждого города свой: одинаковый экран во второй раз уже не радует. */
 const WON = ['Победа! Обжора застрял в воротах', 'Снова застрял! Второй город спасён', 'Объелся и застрял! Третий город спасён']
 const CITY = ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый', 'Шестой']
+/** Насколько хорошо пройдено. blocks: сколько кварталов дошло до ворот из скольких. orders: сколько заказов подано, null: в этом городе их не было. */
+export interface Facts { blocks: [number, number]; orders: [number, number] | null }
+/** Длинное слово в узкой клетке переносится, а не упирается в края. */
+const soft = (name: string) => name.replace('Бефстр', 'Беф\u00adстр')
+const fact = (pic: Node, n: string, what: string) => h('div', { class: 'fact' }, h('span', null, pic, h('b', null, n)), h('small', null, what))
 /** run: какой город пройден. more: следующий уже построен. */
-export function wonScreen(screens: Screens, run: number, more: boolean, pages: readonly DishId[], next: () => void, again: () => void) {
+export function wonScreen(screens: Screens, run: number, more: boolean, pages: readonly DishId[], facts: Facts, next: () => void, again: () => void) {
   const go = () => { screens.clear(); (more ? next : again)() }
-  const el = paper(h('h2', null, WON[run - 1] ?? WON[0]!), pages.length > 0 ? [h('p', null, `Новых блюд в книге: ${pages.length}`), h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), dishName(d))))] : h('p', null, 'Город спасён.'), !more && h('p', null, `${CITY[run]} город ещё строится. ${CITY[run - 1]} каждый раз новый.`), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : `Сыграть ${CITY[run - 1]!.toLowerCase()} ещё раз`, go)))
+  const el = paper(h('h2', null, WON[run - 1] ?? WON[0]!), 
+    h('div', { class: 'facts' }, fact(icon('book'), String(pages.length), plural(pages.length, 'новое блюдо', 'новых блюда', 'новых блюд')), fact(prop('lawn'), facts.blocks.join(' из '), 'кварталов дошло'), facts.orders && fact(icon('gift'), facts.orders.join(' из '), 'заказов подано')),
+    pages.length > 0 && h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), soft(dishName(d))))), !more && h('p', null, `${CITY[run]} город ещё строится. ${CITY[run - 1]} каждый раз новый.`), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : `Сыграть ${CITY[run - 1]!.toLowerCase()} ещё раз`, go)))
   // Зверь спит в воротах прямо за экраном, поэтому листок стоит справа, а морду видно целиком.
   el.classList.add('side-card'); screens.show(el, { closable: false, enter: go })
 }
 export function bookScreen(screens: Screens, known: readonly DishId[]) {
-  const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? d.name.replace('Бефстр', 'Беф\u00adстр') : icon('lock')), h('small', null, d.needs.map(productPic))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
+  const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? soft(d.name) : icon('lock')), h('small', null, d.needs.map(productPic))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
   screens.show(el); void PRODUCTS
 }
 /** Ползунок громкости: слышно сразу, пока его тянешь. Стрелки на клавиатуре двигают его тоже. */
