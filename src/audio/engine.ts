@@ -66,7 +66,8 @@ export class Mixer {
   }
   private get awake() { return this.ctx !== null && (this.ctx as AudioContext).state === 'running' }
   private start() {
-    if (!this.ctx) this.build(new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }))
+    // 20 мс запаса вместо 10: рука этого не слышит, а поток звука просыпается вдвое реже.
+    if (!this.ctx) this.build(new AudioContext({ sampleRate: RATE, latencyHint: 0.02 }))
     void (this.ctx as AudioContext).resume().catch(() => {})
   }
 
@@ -81,7 +82,7 @@ export class Mixer {
     const half = ctx.createGain(); half.gain.value = 0.5 // кривая рассчитана на вход до 2.0
     press.connect(trim).connect(half).connect(cap).connect(ctx.destination)
     // Комната небольшая и мягкая, как коробка с ватой.
-    const room = ctx.createConvolver(), n = Math.round(RATE * 0.75), ir = new AudioBuffer({ length: n, sampleRate: RATE, numberOfChannels: 2 }), r = dice(3)
+    const room = ctx.createConvolver(), n = Math.round(RATE * 0.5), ir = new AudioBuffer({ length: n, sampleRate: RATE, numberOfChannels: 2 }), r = dice(3)
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const k = i / n; low += (0.62 - 0.45 * k) * (r() * 2 - 1 - low); d[i] = low * (1 - k) ** 3 * Math.min(1, i / 200) } }
     room.buffer = ir; room.connect(press)
     const make = (k: Bus, wet: number) => { const g = ctx.createGain(), w = ctx.createGain(); g.gain.value = this.levels[k] ** 2; w.gain.value = wet; g.connect(press); g.connect(w).connect(room); return g }
@@ -104,6 +105,15 @@ export class Mixer {
   duck(gain: number, seconds = 0.15, at = this.now) { if (this.bus) this.duckNode.gain.setTargetAtTime(gain, at, seconds) }
   /** Отдельная группа внутри музыки: темы сменяют друг друга плавно. */
   group(): GainNode | null { if (!this.bus || !this.ctx) return null; const g = this.ctx.createGain(); g.connect(this.duckNode); return g }
+
+  /** Место в стерео с шагом 0,1. Одно на всех, кто там стоит: своя панорама у каждой ноты стоила бы половину всего звука. */
+  private side(out: AudioNode, pan: number): AudioNode {
+    const x = Math.round(Math.max(-1, Math.min(1, pan)) * 10); if (!x || !this.ctx) return out
+    let row = this.sides.get(out); if (!row) this.sides.set(out, (row = new Map()))
+    let p = row.get(x); if (!p) { p = this.ctx.createStereoPanner(); p.pan.value = x / 10; p.connect(out); row.set(x, p) }
+    return p
+  }
+  private sides = new WeakMap<AudioNode, Map<number, StereoPannerNode>>()
 
   private buffer(key: string): AudioBuffer {
     let b = this.shelf.get(key)
@@ -133,7 +143,7 @@ export class Mixer {
     src.buffer = buffer; src.playbackRate.value = rate; src.loop = !!o.loop
     if (o.rise) { g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + o.rise) } else g.gain.value = level
     src.connect(g)
-    if (o.pan) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p).connect(out) } else g.connect(out)
+    g.connect(this.side(out, o.pan ?? 0))
     src.start(t)
     const life = { from: t, to: t + len, bus }
     this.live.push(life)

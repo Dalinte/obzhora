@@ -6,6 +6,7 @@ import type { Event, House, State, Uid } from '../core/types.ts'
 import type { Mood } from '../scene/beast.ts'
 import { type InstrumentName, type SoundName } from './bank.ts'
 import { Mixer, type Play, type Voice } from './engine.ts'
+import { Music } from './music.ts'
 
 export type Place = 'menu' | 'town' | 'danger' | 'camp' | 'won' | 'lost'
 export type Act = 'grab' | 'hover' | 'drop' | 'undo' | 'button' | 'card' | 'no'
@@ -19,6 +20,7 @@ const WORKS: Record<string, SoundName> = { oven: 'oven', cheesery: 'cheese', cel
 
 export class GameSound {
   readonly mixer: Mixer
+  private readonly music: Music
   private readonly pace: () => number
   private feeling: Mood = 'wait'
   private where: Place | null = null
@@ -35,7 +37,7 @@ export class GameSound {
 
   /** Без параметров звук живой. Проверка передаёт свой пульт и сама зовёт pump. */
   constructor(mixer = new Mixer(), pace: () => number = tempo) {
-    this.mixer = mixer; this.pace = pace
+    this.mixer = mixer; this.pace = pace; this.music = new Music(mixer)
     onSettings((s) => { mixer.volume('music', s.music); mixer.volume('sfx', s.sfx) })
     if (typeof document !== 'undefined' && !mixer.offline) setInterval(() => this.pump(), 100)
   }
@@ -152,12 +154,17 @@ export class GameSound {
 
   // ── где мы ──
   /** Место сменилось: вечер зажигает костёр и сверчков, опасность предупреждает двумя нотами фагота. */
-  place(where: Place): void { this.where = where }
+  place(where: Place): void {
+    if (where === this.where) return
+    this.where = where; this.music.place(where)
+    if (where === 'danger') { if (this.once('danger', 9)) { this.note('bassoon', 57, 0, { len: 0.16, gain: 0.9 }); this.note('bassoon', 50, 0.2, { len: 0.5, gain: 0.95 }) } }
+  }
 
   /** Ведёт то, что длится: храп и вечер. Живой звук зовёт сам десять раз в секунду. */
   pump(): void {
     const m = this.mixer, now = m.now
     if (!m.ready) return
+    this.music.pump()
     this.evening(this.where === 'camp' ? 1 : 0, this.where === 'camp' ? 1 : this.where === 'won' ? 0.6 : 0)
     const nap = this.nap
     if (nap && now + 0.3 > nap.next) {

@@ -1,5 +1,6 @@
 // Измеряет записанный звук: два канала подряд, 44 100 отсчётов в секунду, вершина равна единице.
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
 const RATE = 44100, dB = (x: number) => 20 * Math.log10(Math.max(x, 1e-7))
 export function wav(pcm: Float32Array): Buffer {
@@ -25,5 +26,11 @@ export function measure(pcm: Float32Array) {
   const e = envelope(pcm).filter((x) => x > 0.001).sort((a, b) => a - b), mean = Math.sqrt(e.reduce((a, x) => a + x * x, 0) / Math.max(1, e.length))
   return { peak: dB(peak), loud: dB(mean), high: dB(e[Math.floor(e.length * 0.9)] ?? 0), clicks }
 }
-/** Секунды процессора у всех процессов проверочного браузера. */
-export const cpu = () => execSync(`ps -eo pid,args | grep -- '--mute-audio' | grep -v grep | awk '{print $1}'`).toString().trim().split('\n').reduce((sum, pid) => { try { const f = execSync(`cat /proc/${pid}/stat`).toString().split(') ')[1].split(' '); return sum + (Number(f[11]) + Number(f[12])) / 100 } catch { return sum } }, 0)
+/** Секунды процессора у браузера, который открыла эта проверка. Браузеры соседних вкладок не считаем. */
+export function cpu(root = process.pid): number {
+  const rows = execSync('ps -eo pid=,ppid=,args=').toString().trim().split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)!), mine = new Set([root])
+  for (let grew = true; grew; ) { grew = false; for (const [, pid, up] of rows) if (mine.has(Number(up)) && !mine.has(Number(pid))) { mine.add(Number(pid)); grew = true } }
+  let sum = 0
+  for (const [, pid, , args] of rows) if (mine.has(Number(pid)) && args.includes('chrome')) try { const f = readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' '); sum += (Number(f[11]) + Number(f[12])) / 100 } catch { /* процесс уже закончился */ }
+  return sum
+}

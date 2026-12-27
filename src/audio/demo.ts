@@ -43,6 +43,8 @@ const fake = (e: Partial<Event> & { e: string }) => (s: GameSound) => s.event({ 
 const ACTS: Act[] = ['grab', 'hover', 'hover', 'hover', 'drop', 'undo', 'button', 'card', 'no']
 export const SCENES: Record<string, () => Scene> = {
   dinner: () => ({ sec: end(lunch) + 2.5, cues: cues(lunch, 0.4, 1) }),
+  // Тот же обед поверх музыки, как в игре.
+  'dinner-music': () => ({ sec: end(lunch) + 7, cues: [[0, 'town', (s) => s.place('town')], ...cues(lunch, 4, 1)] }),
   'dinner-fast': () => ({ sec: end(lunch) / 2.5 + 2.5, tempo: 2.5, cues: cues(lunch, 0.4, 2.5) }),
   work: () => ({ sec: end(work) + 2.5, cues: cues(work, 0.4, 1) }),
   mult: () => ({ sec: 9, cues: ([[0.4, 2], [2.9, 4], [5.4, 8]] as const).map(([t, mult]): Cue => [t, `x${mult}`, fake({ e: 'times', mult })]) }),
@@ -51,21 +53,24 @@ export const SCENES: Record<string, () => Scene> = {
   camp: () => feast(1),
   win: finale,
   lose: () => ({ sec: 12, cues: [[0, 'danger', (s) => s.place('danger')], [6, 'caught', (s) => { fake({ e: 'caught', need: 3 })(s); s.mood('caught'); s.place('lost') }]] }),
+  music: () => ({ sec: 120, cues: [[0, 'town', (s) => s.place('town')]] }),
+  places: () => ({ sec: 74, cues: (['menu', 'town', 'danger', 'town', 'camp', 'town'] as const).map((p, i): Cue => [i * 12, p, (s) => s.place(p)]) }),
   each: () => ({ sec: Object.keys(SOUNDS).length * 2, cues: (Object.keys(SOUNDS) as SoundName[]).map((n, i): Cue => [i * 2 + 0.1, n, (s) => { const v = s.mixer.sound(n); v?.stop(i * 2 + 1.75, 0.02) }]) }),
 }
 
-/** Проигрывает сцену в файл: те же вызовы, что в игре, шаг часов как у экрана, 60 раз в секунду. */
+/** Проигрывает сцену в файл: те же вызовы и в те же кадры, что в игре. */
 async function record(name: string, levels: { music?: number; sfx?: number } = {}) {
   const scene = SCENES[name](), ctx = new OfflineAudioContext(2, Math.ceil(scene.sec * RATE), RATE), mixer = new Mixer(ctx), was = { ...settings }
   set({ music: 0.5, sfx: 0.8, ...levels })
   const s = new GameSound(mixer, () => scene.tempo ?? 1), log: [string, number, number][] = [], told: [string, number][] = []
   mixer.log = (key, at, voices) => log.push([key, at, voices])
-  const todo = [...scene.cues].sort((a, b) => a[0] - b[0]); let next = 0
-  for (let f = 0; f / 60 < scene.sec; f++) {
-    mixer.clock = f / 60
-    while (next < todo.length && todo[next][0] <= mixer.clock) { const [at, what, go] = todo[next++]; told.push([what, at]); go(s) }
-    if (f % 6 === 0) s.pump()
-  }
+  // Рендер останавливается на каждом шаге и получает то, что игра отдала бы в этот миг: граф остаётся маленьким, как вживую.
+  const frame = (t: number) => Math.ceil(t * 60 - 1e-6) / 60, steps = new Map<number, Cue[]>()
+  for (let t = 0; t < scene.sec; t += 0.1) steps.set(frame(t), [])
+  for (const c of scene.cues) steps.set(frame(c[0]), [...(steps.get(frame(c[0])) ?? []), c])
+  const step = (t: number, list: Cue[]) => { mixer.clock = t; for (const [what, at, go] of list.map(([at, what, go]) => [what, at, go] as const)) { told.push([what, at]); go(s) } s.pump() }
+  for (const [t, list] of steps) if (t > 0 && t < scene.sec) void ctx.suspend(t).then(() => { step(t, list); return ctx.resume() })
+  step(0, steps.get(0) ?? [])
   const t = performance.now(), b = await ctx.startRendering(), took = performance.now() - t
   set({ music: was.music, sfx: was.sfx })
   const pcm = new Float32Array(b.length * 2); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) pcm[i * 2 + c] = d[i] }
