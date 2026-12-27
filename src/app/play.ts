@@ -33,6 +33,8 @@ export const CITIES = 2
 /** Табличка только что открывшегося квартала. */
 const bare = (b: Block): Plate => ({ block: b.id, dinners: 0, parts: [], sum: 0, dish: null, mult: 1, flat: 0, satiety: b.wild.satiety, now: b.wild.satiety, never: false })
 export interface Parts { stage: Stage; field: Field; beast: Beast; screens: Screens; line: Timeline<Event>; guide: Guide; news: News; root: HTMLElement; pics: Map<string, string>; sound: GameSound }
+/** Здесь выйдет новое блюдо из трёх продуктов. */
+const grandOf = (q: Hint) => !!q.dish && (q.after.plates.find((p) => p.block === q.block)?.mult ?? 1) > 2
 export class Play {
   readonly hud: Hud
   readonly signs: Signs
@@ -132,7 +134,7 @@ export class Play {
     return {
       tray: (i) => empty(() => placeOf(this.hud.trayEl(i), 'top')), trays: empty(() => around([...this.hud.el.querySelectorAll('button.tray')].map((e) => placeOf(e)), 'top')), bell: ok(() => (this.state.builds ? null : placeOf(this.hud.bellEl, 'top'))), enough: empty(() => (this.state.builds && this.enough ? placeOf(this.hud.bellEl, 'top') : null)), city: empty(() => around(all().map((id) => this.signs.column(id)), 'bottom')),
       block: (i) => held(() => this.signs.column(all()[i] ?? -1)), row: held(() => around(all().map((id) => this.signs.column(id)), 'bottom')), good: held(() => { const x = [...this.hintMap!.values()].find((q) => q.dish); return x ? this.signs.column(x.block) : null }), better: held(() => { const x = [...this.hintMap!.values()].find((q) => q.upgrade); return x ? this.signs.column(x.block) : null }),
-      grand: held(() => { const x = [...this.hintMap!.values()].find((q) => q.dish && (q.after.plates.find((p) => p.block === q.block)?.mult ?? 1) > 2); return x ? this.signs.column(x.block) : null }),
+      grand: held(() => { const x = [...this.hintMap!.values()].find(grandOf); return x ? this.signs.column(x.block) : null }),
       price: empty(() => (payable(this.state) ? placeOf(this.hud.trayEl(this.state.trays.findIndex(Boolean)), 'top') : null)),
       wide: held(() => { const x = [...this.hintMap!.values()].find((q) => spill(this.now, q) !== 0); return x ? this.signs.column(x.block) : null }),
       bites: empty(() => around(this.now.bites.map((id) => this.signs.tile(id)), 'bottom')), cheese: empty(() => { const b = this.shown.find((x) => x.plots.some((q) => q?.kind === 'cheesery')); return b ? this.signs.column(b.id) : null }),
@@ -157,7 +159,7 @@ export class Play {
     const hint = this.hintMap?.get(id), only = RUNS.find((r) => r.id === this.state.run)!.rounds[this.state.round]!.turns[this.state.turn]!.only
     if (!hint) { this.say(only !== undefined ? 'Сейчас ставь у самой пасти' : 'Этот участок занят'); return }
     this.p.sound.ui('drop'); const tray = this.hand, kind = this.state.trays[tray]!; if (!this.profile.met.includes(kind)) this.profile.met.push(kind)
-    this.save.undo.push(this.state); void this.act({ do: 'place', tray, block: id, plot: hint.plot }).then(() => { if (hint.dish) this.p.news.add(newsCard('dish', this.p.pics)) }); this.p.guide.did('placed')
+    this.save.undo.push(this.state); void this.act({ do: 'place', tray, block: id, plot: hint.plot }).then(() => { if (hint.dish) this.p.news.add(newsCard('dish', this.p.pics)) }); this.p.guide.did('placed'); if (!this.save.undo.at(-1)!.builds) this.p.guide.did('paid'); if (grandOf(hint) || this.p.guide.active === 'grand') this.p.guide.did('grand')
   }
   private undo() { if (this.busy) return; const was = this.save.undo.pop(); if (!was) return; this.p.sound.ui('undo'); this.save.now = was; this.hand = null; this.hintMap = null; this.over = null; this.p.field.set(was.blocks); this.sync(); this.keep() }
   private say(text: string) { this.p.sound.ui('no'); this.warned = performance.now(); this.hud.note(text, 'warn', 2400) }
@@ -166,6 +168,8 @@ export class Play {
     if (this.hand !== null) this.release()
     // Первый удар без постройки только напоминает. Второй считается не раньше чем через секунду: двойной щелчок не сожжёт ход.
     if (s.builds && this.useful && !this.enough) { const now = performance.now(), gone = now - this.ringAt; if (!(gone > 1000 && gone < 8000)) { if (gone >= 8000) { this.ringAt = now; this.hud.trayEl(0)?.parentElement?.classList.add('nudge'); setTimeout(() => this.hud.trayEl(0)?.parentElement?.classList.remove('nudge'), 900) } this.say('Сначала поставь здание. Или позвони ещё раз'); return } }
+    // Прочёл про крошки и решил поберечь: второй раз не говорим.
+    if (this.p.guide.active === 'price') this.p.guide.did('paid')
     this.ringAt = -1e9; this.p.guide.did('ring')
     for (const k of this.save.dealt) if (k && !this.profile.met.includes(k)) this.profile.met.push(k)
     this.save.played.push({ before: this.save.undo[0] ?? s, ready: s })

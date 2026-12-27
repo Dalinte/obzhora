@@ -42,8 +42,8 @@ export function hintsFor(s: State, at: Spots): Step[][] {
   // Счёт под табличкой объясняем в первый же ход, когда на ленте есть блюдо.
   const sum: Step[] = s.run === 1 && s.round > 0 ? [{ id: 'sum', text: 'Наведи мышь на табличку: она покажет счёт.', at: at.sum, until: 'sum' }] : []
   if (s.run === 1 && s.round > 0 && s.round < 3) sum.push({ id: 'enough', text: 'Последний ход раунда, и еды хватает. Звони.', at: at.enough, until: 'ring' })
-  // Третий город: блюдо из трёх продуктов и покупку за крошки показываем в первый раз, когда они возможны.
-  const feasts: Step[][] = s.run === 3 ? [[{ id: 'grand', text: 'Третий продукт сделает блюдо вчетверо сытнее.', at: at.grand, until: 'placed' }], [{ id: 'price', text: 'Это здание можно взять за крошки.', at: at.price, until: 'grab' }]] : []
+  // Третий город: блюдо из трёх продуктов и покупку за крошки показываем, когда они впервые возможны. Каждая ждёт своего дела, чужая постройка её не закроет.
+  const feasts: Step[][] = s.run === 3 ? [[{ id: 'grand', text: 'Третий продукт сделает блюдо вчетверо сытнее.', at: at.grand, until: 'grand' }], [{ id: 'price', text: 'Это здание можно взять за крошки.', at: at.price, until: 'paid' }]] : []
   switch (id) {
     case '1.1.1': return [[step('ring', 'Обжора проголодался. Позвони к обеду.', at.bell, 'ring')]]
     case '1.1.2': return [[step('take', 'Яблок ему мало. Возьми лавку.', at.tray(0), 'grab'), step('put', 'Поставь её у пасти: этот квартал он съест сейчас.', at.block(0), 'placed'), step('ring', 'Теперь хватит одного квартала. Звони.', at.bell, 'ring')]]
