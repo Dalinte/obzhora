@@ -23,7 +23,7 @@ export const BUILDINGS: Building[] = [
     best: 'Ближний квартал пуст, а обед уже сейчас: сытнее первого хода нет ничего.' },
   { id: 'oven', name: 'Печь', satiety: 0,
     effects: [{ when: 'turn', who: 'around', only: { wild: true }, give: { satiety: 2 } }],
-    does: 'Каждый ход +2 диким продуктам рядом.', place: 'Рядом с блюдами, подальше от пасти.',
+    does: 'Каждый ход +2 диким продуктам рядом.', place: 'Рядом с блюдами: они удвоят прибавку.',
     best: 'По обе стороны стоят блюда: дикий продукт растёт и умножается вместе с ними. Две печи рядом не складываются, их ставят через два квартала.' },
   { id: 'cellar', name: 'Погреб', satiety: 0,
     effects: [{ when: 'turn', who: 'around', only: { products: ['cheese', 'fish'] }, give: { satiety: 5 } }],
