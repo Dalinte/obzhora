@@ -116,7 +116,7 @@ export class Play {
   private paint() {
     const s = this.state, build = s.phase === 'build' && !this.busy, hint = this.over !== null ? this.hintMap?.get(this.over) ?? null : null, f = hint?.after ?? this.now
     this.signs.update({ blocks: this.shown, forecast: this.now, known: s.known, order: s.order, run: s.run, hints: this.hintMap, over: hint ? this.over : null, quiet: this.busy })
-    this.p.field.marks(build ? f.bites : []); const all = this.hintMap ? [...this.hintMap.values()] : [], up = all.filter((x) => x.upgrade), list = up.length ? up : all, top = list.some((x) => x.dish || x.upgrade) ? null : list.reduce<Hint | null>((a, x) => (x.gain > (a?.gain ?? 0) ? x : a), null)
+    this.p.field.marks(build ? f.bites : []); const all = this.hintMap ? [...this.hintMap.values()] : [], up = all.filter((x) => x.upgrade), list = up.length ? up : all, best = Math.max(0, ...list.map((x) => x.gain)), first = list.filter((x) => x.gain === best), top = list.some((x) => x.dish || x.upgrade) || first.length !== 1 ? null : first[0]
     this.p.field.shine(new Map(build ? list.map((x): [Uid, Shine] => [x.block, x.upgrade ? 'upgrade' : x.dish || x === top ? 'dish' : 'free']) : []))
     this.p.field.shadow(hint && this.hand !== null ? { block: hint.block, plot: hint.plot, kind: s.trays[this.hand]!, upgrade: hint.upgrade } : null)
     if (this.busy) { this.hud.bell({ on: false, ready: false, danger: false }); return }
@@ -160,7 +160,7 @@ export class Play {
   private drop(id: Uid) {
     if (this.busy || this.hand === null) return
     const hint = this.hintMap?.get(id), only = RUNS.find((r) => r.id === this.state.run)!.rounds[this.state.round]!.turns[this.state.turn]!.only
-    if (!hint) { this.say(only !== undefined ? 'Сейчас ставь у самой пасти' : 'Этот участок занят'); return }
+    if (!hint) { this.say(only !== undefined ? 'Сейчас ставь у самой пасти' : this.shown.find((b) => b.id === id)?.plots.includes(null) ? 'Раунд кончится раньше, чем зверь дойдёт сюда' : 'Этот участок занят'); return }
     this.p.sound.ui('drop'); const tray = this.hand, kind = this.state.trays[tray]!; if (!this.profile.met.includes(kind)) this.profile.met.push(kind)
     this.save.undo.push(this.state); void this.act({ do: 'place', tray, block: id, plot: hint.plot }).then(() => { if (hint.dish) this.p.news.add(newsCard('dish', this.p.pics)) }); this.p.guide.did('placed'); if (!this.save.undo.at(-1)!.builds) this.p.guide.did('paid'); if (grandOf(hint) || this.p.guide.active === 'grand') this.p.guide.did('grand')
   }

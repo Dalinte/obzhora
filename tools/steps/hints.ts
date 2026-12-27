@@ -12,12 +12,13 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     if (!(await page.locator('.hint.on').count())) return
     await page.waitForTimeout(260)
     const x = await page.evaluate(() => {
-      const hint = document.querySelector('.hint.on')!, a = hint.getBoundingClientRect(), part = (r: DOMRect) => { const w = Math.min(a.right, r.right) - Math.max(a.left, r.left), h = Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top); return w > 0 && h > 0 ? Math.round((w * h * 100) / (r.width * r.height)) : 0 }
+      const hint = document.querySelector('.hint.on'); if (!hint) return null // успела погаснуть
+      const a = hint.getBoundingClientRect(), part = (r: DOMRect) => { const w = Math.min(a.right, r.right) - Math.max(a.left, r.left), h = Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top); return w > 0 && h > 0 ? Math.round((w * h * 100) / (r.width * r.height)) : 0 }
       const names: Record<string, string> = { '.sign': 'табличка', '.tile': 'квартал', '.pill:not([hidden])': 'число', '.tray .label': 'подпись подноса', '.tray em': 'лента', 'button.tray': 'поднос', '.belly .now': 'число в животе', '.belly .tag': 'бирка голода', '.order:not([hidden]) .cloud': 'облачко', '.bell:not(:disabled)': 'звонок', '.side .round': 'кнопка', '.road': 'свиток', '.crumbs:not([hidden])': 'крошки', '.price': 'ценник' }
       const over = Object.entries(names).flatMap(([q, name]) => [...document.querySelectorAll(q)].flatMap((el, i) => { const n = part(el.getBoundingClientRect()); return n > 3 ? [`${name} ${i + 1}: ${n}%`] : [] }))
       return { text: hint.querySelector('p')!.textContent!, size: `${Math.round(a.width)}×${Math.round(a.height)}`, over, out: a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight }
     })
-    if (told.has(x.text)) return
+    if (!x || told.has(x.text)) return
     told.add(x.text); console.log(`${where} «${x.text}» ${x.size}${x.out ? ' ВЫШЛА ЗА ЭКРАН' : ''}${x.over.length ? ' закрывает: ' + x.over.join(', ') : ''}`); await shot(`подсказка-${where}-${told.size}`)
   }
   for (const id of (process.env.ONLY ?? '1.1,1.2').split(',')) {
