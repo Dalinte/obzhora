@@ -25,6 +25,9 @@ export function sumLine(c: Count) {
 /** Сколько из прибавки достанется другим кварталам: печь греет соседей, а накормленный зверь не тронет сыр. */
 export const spill = (now: Forecast, hint: Hint) => { const of = (f: Forecast) => f.plates.find((p) => p.block === hint.block)?.satiety ?? 0; return hint.gain - (of(hint.after) - of(now)) }
 
+/** Столько миллисекунд настоящего времени итог квартала стоит на табличке счёта, прежде чем улететь в живот. Нужно не меньше 450, запас уходит на кадры, пока число рисуется. */
+const READ = 500
+
 export class Signs {
   readonly el = h('div', { class: 'signs' })
   /** Игрок щёлкнул по табличке: она говорит о своём квартале. */
@@ -98,12 +101,17 @@ export class Signs {
   private box: HTMLElement | null = null
   /** Большая табличка счёта у пасти: слагаемые появляются по одному. На экран она выходит вместе с первым: пустой её не видно. */
   counter(at: { x: number; y: number }) { this.box?.remove(); this.box = h('div', { class: 'counter', 'data-keep': '3', style: { left: `${at.x}px`, top: `${at.y}px` } }, h('div', { class: 'row' }), h('div', { class: 'big' })) }
-  private say(n: number | string) { const big = this.box?.querySelector('.big'); if (!big) return; if (!this.box!.isConnected) this.el.append(this.box!); big.replaceChildren(String(n), leg()); big.classList.remove('bump'); void (big as HTMLElement).offsetWidth; big.classList.add('bump') }
+  /** Когда на табличке счёта появилось последнее число, по настоящим часам. */
+  private saidAt = 0
+  private say(n: number | string) { this.saidAt = performance.now(); const big = this.box?.querySelector('.big'); if (!big) return; if (!this.box!.isConnected) this.el.append(this.box!); big.replaceChildren(String(n), leg()); big.classList.remove('bump'); void (big as HTMLElement).offsetWidth; big.classList.add('bump') }
   part(product: string, n: number, sum: number) { const row = this.box?.querySelector('.row'); row?.append(...(row.childElementCount ? [h('span', null, '+')] : []), h('b', { class: 'pop' }, h('i', null, productPic(product)), String(n))); this.say(sum) }
   times(dish: DishId, known: boolean, mult: number, sum: number) { this.box?.querySelector('.row')?.append(h('b', { class: 'pop' }, h('i', null, dishPic(dish, known)), medal(mult))); this.box?.classList.add('tasty'); this.say(sum) }
   flat(n: number, sum: number) { this.box?.querySelector('.row')?.append(h('b', { class: 'pop plus' }, `+${n}`)); this.say(sum) }
   /** Итог улетает в живот. */
-  async toBelly(to: { x: number; y: number }, n: number, seconds: number) { const b = this.box; if (!b) return; if (!b.isConnected) this.el.append(b); this.box = null; const r = b.querySelector('.big')!.getBoundingClientRect(); b.classList.add('gone'); setTimeout(() => b.remove(), 200); await this.fly({ x: r.x + r.width / 2, y: r.y + r.height / 2 }, to, [String(n), leg()], 'sat', seconds) }
+  async toBelly(to: { x: number; y: number }, n: number, seconds: number) { const b = this.box; if (!b) return; if (!b.isConnected) this.el.append(b); this.box = null
+    // На «Быстрой» последнее число не успевали прочесть: готовый итог висит хотя бы READ, потом улетает. Ускоренные проверки (?rush) не ждём.
+    const left = tempo() > 3 ? 0 : READ - (performance.now() - this.saidAt); if (left > 0) await new Promise((ok) => setTimeout(ok, left))
+    const r = b.querySelector('.big')!.getBoundingClientRect(); b.classList.add('gone'); setTimeout(() => b.remove(), 200); await this.fly({ x: r.x + r.width / 2, y: r.y + r.height / 2 }, to, [String(n), leg()], 'sat', seconds) }
   fly(from: { x: number; y: number }, to: { x: number; y: number }, kids: (Node | string)[], cls = '', seconds = 0.6): Promise<void> {
     const el = h('div', { class: `fly ${cls}` }, ...kids); this.el.append(el); const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 60 }, t = (p: { x: number; y: number }, s: number) => `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s})`
     return el.animate([{ transform: t(from, 1.15) }, { transform: t(mid, 1.25), offset: 0.45 }, { transform: t(to, 0.8) }], { duration: (seconds * 1000) / tempo(), easing: 'ease-in-out' }).finished.then(() => el.remove(), () => el.remove())

@@ -203,7 +203,7 @@ export class Play {
   }
   private async play(before: State, events: readonly Event[], command: Command) {
     const { field, beast, line } = this.p, waits: Promise<unknown>[] = [], later: (() => Promise<unknown>)[] = [], chew = new Map(events.flatMap((e) => (e.e === 'bite' ? [[e.block, e.chew] as const] : []))), hunger = before.beast.hunger, mouth = () => { const p = this.p.stage.project(new THREE.Vector3(-0.1, 1.95, -0.6)); return { x: p.x, y: p.y } }
-    const last = events.at(-1); this.shown = structuredClone(before.blocks); const plates = [...this.now.plates]; let belly = before.beast.belly
+    const last = events.at(-1); this.shown = structuredClone(before.blocks); const plates = [...this.now.plates]; let belly = before.beast.belly, landed: Promise<unknown> = Promise.resolve()
     const redraw = () => this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true })
     if (events.some((e) => e.e === 'bell')) {
       this.hud.road(before, true); this.hud.bell({ on: false, ready: false, danger: false }); this.hud.undo(false); this.hud.note(null); field.marks([]); field.shine(new Map())
@@ -226,7 +226,7 @@ export class Play {
       case 'part': this.signs.part(e.part.product, e.part.satiety, e.sum); break
       case 'times': this.signs.times(e.dish, before.known.includes(e.dish), e.mult, e.sum); beast.taste(dishOnTongue(e.dish), 0.7); break
       case 'flat': this.signs.flat(e.add, e.sum); break
-      case 'fed': waits.push(this.signs.toBelly(this.hud.bellyPoint(), e.satiety, PACE.fly * 0.9).then(() => { belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.3 }) })); waits.push(field.slide()); void beast.crawl(0.5); break
+      case 'fed': waits.push(landed = this.signs.toBelly(this.hud.bellyPoint(), e.satiety, PACE.fly * 0.9).then(() => { belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.3 }) })); waits.push(field.slide()); void beast.crawl(0.5); break
       case 'page': void this.toast(h('small', null, 'Новая страница книги'), h('i', null, dishPic(e.dish, true)), h('b', null, dishName(e.dish)), PACE.page - 0.1); this.feel('amazed'); break
       case 'served': this.served = e.dish; this.hud.orderEl.classList.add('done'); this.hud.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, icon('gift')))); break
       // Крошка падает из пасти в счётчик, а плата улетает из него на поднос.
@@ -235,7 +235,7 @@ export class Play {
         else { put(); const to = this.signs.center(this.hud.trayEl(command.do === 'place' ? command.tray : 0) ?? null); if (to) waits.push(this.signs.fly(home, to, [icon('crumb'), `−${-e.add}`], 'minus', 0.5)) } break }
       case 'hungry': this.feel('hungry'); this.hud.note(`Не наелся: нужно ещё ${e.need}`, 'warn', 1500 / tempo()); break
       case 'full': this.feel('full'); this.p.guide.did('full'); break
-      case 'digested': { const at = this.hud.bellyPoint(); waits.push(this.signs.fly({ x: at.x, y: at.y - 20 }, { x: at.x, y: at.y + 70 }, [`−${e.hunger}`], 'less', 0.9)) } belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: PACE.digest * 0.8 }); break
+      case 'digested': waits.push(landed.then(() => { const at = this.hud.bellyPoint(); belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: PACE.digest * 0.8 }); return this.signs.fly({ x: at.x, y: at.y - 20 }, { x: at.x, y: at.y + 70 }, [`−${e.hunger}`], 'less', 0.9) })); break
       case 'gift': this.hud.tools(this.state.tools); waits.push(field.room(this.state.rules.length, 0.7)); break
       case 'road': this.shown.push(structuredClone(e.block)); waits.push(field.add(e.block)); plates.push(bare(e.block)); redraw(); if (before.run === 1 && before.round === 0 && last?.e !== 'camp') this.hud.note('Повозка отъехала: вырос новый квартал', 'plain', 1700 / tempo()); break
       case 'camp': later.push(() => this.feast(e, before, plates)); break
