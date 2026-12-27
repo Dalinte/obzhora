@@ -2,7 +2,7 @@
 // Камера смотрит сверху и неба за горизонтом не видит, поэтому дальние скалы стоят ниже дороги, а небо это просто задник. Высоту скал задаём долей экрана, levelAt() переводит её в клетки.
 // Светлое здесь только то, на что смотрит игрок: скалы и мостовая темнее травы.
 import * as THREE from 'three'
-import { clay, water } from './clay.ts'
+import { clay, clayLook, water } from './clay.ts'
 import { CENTER, GROUND, groundAt, levelAt, STEP, TILT } from './layout.ts'
 import type { Models } from './models.ts'
 import { ease, tween } from './motion.ts'
@@ -49,7 +49,7 @@ export class Place {
       uniforms: { top: { value: DAY.top.clone() }, mid: { value: DAY.mid.clone() }, low: { value: DAY.low.clone() }, day: { value: 1 } },
       vertexShader: 'varying float h; varying vec2 at; void main() { h = position.y * 0.5 + 0.5; at = position.xy; gl_Position = vec4( position.xy, 1.0, 1.0 ); }',
       // Солнце за левым верхним углом: тёплое сияние и мягкие лучи.
-      fragmentShader: 'varying float h; varying vec2 at; uniform vec3 top, mid, low; uniform float day; void main() { vec2 s = vec2( ( at.x + 1.02 ) * 1.78, 1.06 - at.y ); float far = length( s ), a = atan( s.y, s.x ), ray = 0.72 + 0.28 * sin( a * 26.0 + 1.3 * sin( a * 9.0 ) ); vec3 c = mix( mix( low, mid, smoothstep( 0.62, 0.84, h ) ), top, smoothstep( 0.82, 1.0, h ) ); gl_FragColor = vec4( mix( c, vec3( 1.0, 0.86, 0.60 ), day * 0.8 * exp( - far * 2.2 ) * mix( 1.0, ray, smoothstep( 0.1, 0.5, far ) ) ), 1.0 );\n#include <colorspace_fragment>\n}',
+      fragmentShader: 'varying float h; varying vec2 at; uniform vec3 top, mid, low; uniform float day;\n#define GRADE day\nvoid main() { vec2 s = vec2( ( at.x + 1.02 ) * 1.78, 1.06 - at.y ); float far = length( s ), a = atan( s.y, s.x ), ray = 0.72 + 0.28 * sin( a * 26.0 + 1.3 * sin( a * 9.0 ) ); vec3 c = mix( mix( low, mid, smoothstep( 0.62, 0.84, h ) ), top, smoothstep( 0.82, 1.0, h ) ); gl_FragColor = vec4( mix( c, vec3( 1.0, 0.86, 0.60 ), day * 0.8 * exp( - far * 2.2 ) * mix( 1.0, ray, smoothstep( 0.1, 0.5, far ) ) ), 1.0 );\n#include <colorspace_fragment>\n#include <dithering_fragment>\n}',
     })
     const back = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sky); back.frustumCulled = false; back.renderOrder = 100; back.name = 'sky'
     this.root.add(back); stage.scene.fog = this.fog
@@ -69,7 +69,7 @@ export class Place {
     ;(u.top!.value as THREE.Color).lerpColors(DAY.top, DUSK.top, k); (u.mid!.value as THREE.Color).lerpColors(DAY.mid, DUSK.mid, k); (u.low!.value as THREE.Color).lerpColors(DAY.low, DUSK.low, k); u.day!.value = 1 - k
     this.fog.color.lerpColors(DAY.haze, DUSK.haze, k)
     this.stage.sun.color.lerpColors(DAY.sun, DUSK.sun, k); this.stage.sun.intensity = mix(DAY.power, DUSK.power, k); this.stage.scene.environmentIntensity = mix(DAY.soft, DUSK.soft, k)
-    this.clear.color.setRGB(mix(1, 0.62, k), mix(1, 0.52, k), mix(1, 0.9, k)); this.stream.dusk(k)
+    this.clear.color.setRGB(mix(1, 0.62, k), mix(1, 0.52, k), mix(1, 0.9, k)); this.stream.dusk(k); clayLook.grade.value = 1 - 0.8 * k
     this.flicker(this.glow); this.stage.invalidate()
   }
   night(on: boolean, seconds = 1.1) { const from = this.dark, to = on ? 1 : 0; return from === to ? Promise.resolve() : tween(this.stage, seconds, (k) => this.dusk(from + (to - from) * k), ease.inOut) }

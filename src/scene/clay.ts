@@ -12,7 +12,23 @@ export const clayLook = {
   sky: { value: new THREE.Color(0.98, 1.0, 1.02) },
   /** Тонкие края чуть просвечивают на солнце. */
   rim: { value: new THREE.Color(0.8, 0.64, 0.4) },
+  /** Сила последнего мазка: 1 днём, вечером почти ноль, иначе у костра всё станет кислотным. */
+  grade: { value: 1 },
 }
+
+/** Последний мазок: контраст на 8% и насыщенность на 12% поверх готового цвета. То же, что фильтр на холсте, только без лишнего прохода: он стоит в конце шейдера у всех материалов, у огня и окон тоже. Дымка к этому месту уже наложена. */
+THREE.ShaderChunk.dithering_fragment += /* glsl */`
+// Только для экрана: комната, чьи отражения освещают сцену, рисуется в память без тональной кривой, её красить нельзя.
+#if defined( TONE_MAPPING ) || defined( GRADE )
+#ifndef GRADE
+#define GRADE 1.0
+#endif
+{
+	vec3 graded = ( gl_FragColor.rgb - 0.5 ) * ( 1.0 + 0.08 * GRADE ) + 0.5;
+	gl_FragColor.rgb = clamp( mix( vec3( dot( graded, vec3( 0.213, 0.715, 0.072 ) ) ), graded, 1.0 + 0.12 * GRADE ), 0.0, 1.0 );
+}
+#endif
+`
 
 /** Плитка без швов: в красном и зелёном наклон поверхности, в синем высота. */
 let tile: THREE.DataTexture | null = null
@@ -73,6 +89,8 @@ const fragmentHead = (model: 'physical' | 'lambert') => /* glsl */`
 uniform sampler2D clayMap;
 uniform float clayRelief;
 uniform vec3 clayBounce, claySky, clayRim;
+uniform float clayGrade;
+#define GRADE clayGrade
 uniform mat3 normalMatrix;
 varying vec3 vClay;
 varying vec3 vClayNormal;
@@ -123,6 +141,7 @@ export function clay<M extends THREE.Material>(material: M): M {
     s.uniforms.clayBounce = clayLook.bounce
     s.uniforms.claySky = clayLook.sky
     s.uniforms.clayRim = clayLook.rim
+    s.uniforms.clayGrade = clayLook.grade
     s.vertexShader = s.vertexShader.replace('void main() {', VERTEX_HEAD).replace('#include <begin_vertex>', VERTEX)
     s.fragmentShader = s.fragmentShader
       .replace(plain ? '#include <lights_lambert_pars_fragment>' : '#include <lights_physical_pars_fragment>', fragmentHead(plain ? 'lambert' : 'physical'))

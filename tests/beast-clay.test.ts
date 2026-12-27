@@ -9,7 +9,16 @@ test('пластилин находит в шейдере Three.js все сво
   // Каждая вставка узнаётся по своему слову: новая версия библиотеки не потеряет рельеф молча.
   for (const word of ['varying vec3 vClay;', 'vClay = position;']) assert.ok(s.vertexShader.includes(word), word)
   for (const word of ['RE_Direct_Clay', 'texture2D( clayMap', 'clayRim * edge']) assert.ok(s.fragmentShader.includes(word), word)
-  assert.deepEqual(Object.keys(s.uniforms).sort(), ['clayBounce', 'clayMap', 'clayRelief', 'clayRim', 'claySky'])
+  assert.deepEqual(Object.keys(s.uniforms).sort(), ['clayBounce', 'clayGrade', 'clayMap', 'clayRelief', 'clayRim', 'claySky'])
+  // Пейзаж берёт модель света попроще: у неё те же вставки.
+  const plain = clay(new THREE.MeshLambertMaterial({ name: 'matte', vertexColors: true })), q = { uniforms: {} as Record<string, unknown>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader }
+  plain.onBeforeCompile(q as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer)
+  for (const word of ['RE_Direct_Clay', 'texture2D( clayMap', 'clayRim * edge']) assert.ok(q.fragmentShader.includes(word), word)
+})
+
+test('контраст и насыщенность стоят в самом конце шейдера, после дымки', () => {
+  assert.ok(THREE.ShaderChunk.dithering_fragment.includes('GRADE'))
+  for (const name of ['standard', 'lambert', 'basic'] as const) { const code = THREE.ShaderLib[name].fragmentShader; assert.ok(code.indexOf('#include <dithering_fragment>') > code.indexOf('#include <fog_fragment>') && code.includes('#include <fog_fragment>'), name) }
 })
 
 test('пластилином становится только матовое, второй раз ничего не меняется', () => {
