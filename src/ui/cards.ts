@@ -67,7 +67,7 @@ export function wonScreen(screens: Screens, run: number, more: boolean, pages: r
   el.classList.add('side-card'); screens.show(el, { closable: false, enter: go })
 }
 export function bookScreen(screens: Screens, known: readonly DishId[]) {
-  const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? d.name : icon('lock')), h('small', null, d.needs.map(productPic))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
+  const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? d.name.replace('Бефстр', 'Беф\u00adстр') : icon('lock')), h('small', null, d.needs.map(productPic))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
   screens.show(el); void PRODUCTS
 }
 /** Ползунок громкости: слышно сразу, пока его тянешь. Стрелки на клавиатуре двигают его тоже. */

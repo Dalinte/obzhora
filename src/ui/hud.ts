@@ -37,14 +37,15 @@ export class Hud {
   private readonly act: Actions
   private noteTimer = 0
   private wish: DishId | null = null
+  private inside = 0
   constructor(root: HTMLElement, act: Actions, pics: Map<string, string>) {
     this.act = act; this.pics = pics
-    // Подсказки обходят числа живота, а не весь предмет: пустое горлышко закрыть не жалко.
+    // Числа живота подсказки обходят старательнее, чем само стекло.
     // Стойка сзади, за стеклом уровень по контуру внутренности, спереди стекло с бликами.
-    const gut = h('div', { class: 'gut' }); gut.innerHTML = `<svg viewBox="0 0 ${GUT.width} ${GUT.height}"><defs><clipPath id="gut"><path d="${GUT.path}"/></clipPath>
+    const gut = h('div', { class: 'gut', 'data-keep': '2' }); gut.innerHTML = `<svg viewBox="0 0 ${GUT.width} ${GUT.height}"><defs><clipPath id="gut"><path d="${GUT.path}"/></clipPath>
 <pattern id="stripes" width="30" height="30" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="30" height="30" fill="#f8d58a"/><rect width="15" height="30" fill="#f5a94a"/></pattern></defs>
 <path d="${GUT.path}" fill="${GUT.tint}" fill-opacity=".72"/><g clip-path="url(#gut)"><rect class="plan" width="${GUT.width}" height="700" fill="url(#stripes)"/><g class="food"><image href="./ui/meal.webp" x="-90" y="-16" width="800" height="${Math.round((PROPS.meal[1] / PROPS.meal[0]) * 800)}"/></g><g class="lines"></g></g></svg>`
-    this.bellyEl = h('div', { class: 'belly', role: 'img' }, prop('belly-stand'), gut, prop('belly-glass'), h('b', { class: 'now', 'data-keep': '3' }), h('b', { class: 'tag', 'data-keep': '3' }))
+    this.bellyEl = h('div', { class: 'belly', role: 'img' }, prop('belly-stand'), gut, prop('belly-glass'), h('b', { class: 'now', 'data-keep': '3' }), h('b', { class: 'tag', 'data-keep': '5' }))
     this.orderEl = h('div', { class: 'order', hidden: true }); this.roadEl = h('div', { class: 'road', 'data-keep': '2' }); this.traysEl = h('div', { class: 'trays' })
     this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, prop('bell-base'), h('i', { class: 'dome' }, prop('bell-dome')), h('span', null, 'К обеду'))
     const side = (name: IconName, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))
@@ -67,7 +68,9 @@ export class Hud {
     const marks = Array.from({ length: Math.max(1, Math.min(6, Math.floor(Math.max(now, after) / hunger))) }, (_, i) => (i + 1) * hunger)
     this.bellyEl.querySelector('.lines')!.innerHTML = marks.map((m, i) => `<path d="M0 ${y(m)} H${GUT.width}" stroke="#c8321f" stroke-width="${i ? 8 : 12}" ${i ? 'stroke-dasharray="26 16"' : ''} opacity="${i ? 0.75 : 1}"/>`).join('')
     const n = this.bellyEl.querySelector<HTMLElement>('.now')!, tag = this.bellyEl.querySelector<HTMLElement>('.tag')!, pc = (v: number) => `${(v / TALL) * 100}%`
-    n.textContent = now > 0 ? String(now) : ''; n.style.top = pc(Math.min(FLOOR - 62, (y(now) + FLOOR) / 2)); tag.replaceChildren(icon('hunger'), String(hunger), h('small', null, 'на', h('br'), 'обед')); tag.style.top = pc(y(hunger))
+    // Обед переварен: пока вычтенное летит из живота, остаток спрятан, иначе два числа ложатся друг на друга.
+    if (now < this.inside) n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: 1000 / tempo() }); this.inside = now
+    n.textContent = now > 0 ? String(now) : ''; n.style.top = pc(Math.min(FLOOR - 62, (y(now) + FLOOR) / 2)); tag.replaceChildren(icon('hunger'), String(hunger), h('small', null, 'на обед')); tag.style.top = pc(y(hunger))
     for (const e of this.bellyEl.querySelectorAll('.more')) e.remove()
     // Подписана только верхняя черта: на сколько обедов хватит всего. Подписи у каждой слипались бы с биркой голода.
     const last = marks.length; if (last > 1) this.bellyEl.append(h('b', { class: 'more', style: { top: pc(y(marks.at(-1)!)) } }, `на ${last} ${plural(last, 'обед', 'обеда', 'обедов')}`))
@@ -85,7 +88,7 @@ export class Hud {
   holes(turn: number, ahead: readonly number[]) {
     this.roadEl.querySelectorAll<HTMLElement>('.turns>span').forEach((el, t) => {
       const n = t > turn ? ahead[t - turn] : 1, bad = n === undefined ? false : n !== 1; if (el.classList.contains('hole') === bad && (!bad || el.dataset.n === String(n))) return
-      el.classList.toggle('hole', bad); el.dataset.n = String(n); if (t > turn) el.replaceChildren(icon(bad ? 'clocheBad' : 'cloche'), ...(bad ? [h('b', null, n ? String(n) : icon('wagon'))] : []))
+      el.classList.toggle('hole', bad); el.dataset.n = String(n); if (t > turn) el.replaceChildren(icon(bad ? 'clocheBad' : 'cloche'), ...(bad ? [h('b', { class: n ? '' : 'caught' }, n ? String(n) : icon('wagon'))] : []))
     })
   }
   holeEl() { return this.roadEl.querySelector('.turns .hole') }

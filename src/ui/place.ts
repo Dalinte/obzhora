@@ -42,7 +42,7 @@ const shared = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - 
 export function findSpot(w: number, h: number, at: Place, gap: number, around: readonly Block[], old?: Spot | null): Spot {
   const a = boxOf(at), sides = [...new Set<Side>([at.side ?? 'top', 'top', 'bottom', 'right', 'left'])]
   let best: Spot = { x: clamp(a.x + a.w / 2 - w / 2, w, innerWidth), y: clamp(a.y + gap, h, innerHeight), w, h, side: 'none', away: 0, shift: 0, cost: 900 }
-  for (const [rank, side] of sides.entries()) for (const away of [0, 1, 2, 4]) for (const shift of [0, -0.4, 0.4, -0.8, 0.8]) {
+  for (const [rank, side] of sides.entries()) for (const away of [0, 1, 2, 4]) for (const shift of [0, -0.4, 0.4, -0.8, 0.8, -1, 1]) {
     // Вдоль края листок ездит, пока хвостик ещё достаёт до предмета. Поперёк не двигаем: он наехал бы на сам предмет.
     const flat = side === 'top' || side === 'bottom', room = gap + away * 20, slide = shift * Math.max(0, (flat ? a.w + w : a.h + h) / 2 - 26)
     let x = flat ? a.x + a.w / 2 - w / 2 + slide : side === 'left' ? a.x - room - w : a.x + a.w + room

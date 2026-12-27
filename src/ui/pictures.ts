@@ -11,7 +11,7 @@ berry book bread cheese cloche clocheBad clocheNow cloth
 crumbs fast fire fish gate gear gift grater
 honey hunger hungerPale ice leg lock meat milk
 mushroom music no onion plate potato salt slow
-sound spoon star upgrade wagonPale wild yes`.trim().split(/\s+/)
+sound spoon star upgrade wagon wild yes`.trim().split(/\s+/)
 // конец листа
 
 const ROWS = Math.ceil(SHEET.length / COLS), FILE = './ui/food.webp', UNKNOWN = 'unknown'

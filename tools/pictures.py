@@ -19,7 +19,7 @@ SHEETS = {  # порядок клеток слева направо, сверх�
     'food-1': 'charlotte julienne fishchips roast pirozhki gingerbread honeycheese cheesecake berrycream pizza mushroomsoup ukha vareniki crumbs cloche clocheBad',
     'food-2': 'ribs medovik strawberrycake fritters goulash stroganoff frenchmeat unknown spoon cloth salt grater ice wild - gift',
     'food-3': 'apple bread meat cheese fish milk onion mushroom honey potato berry leg fire ash gate plate',
-    'icons': 'upgrade star - lock back book gear slow fast - - - - wagonPale - -',
+    'icons': 'upgrade star - lock back book gear slow fast - - - - - - -',
 }
 SMALL = 'sign cloud card ribbonNew ribbonUp label tag hunger frame'.split()  # лист предметов 3×3, остальное с него берёт tools/props.py
 DISHES = 'charlotte stroganoff julienne fishchips roast pirozhki gingerbread honeycheese cheesecake berrycream pizza frenchmeat mushroomsoup ukha vareniki goulash ribs medovik strawberrycake fritters unknown'.split()
@@ -120,6 +120,7 @@ def build():
     all_ = {'hunger': cut('small', SMALL, 3, 3)['hunger']}; all_['hungerPale'] = pale(all_['hunger'])
     all_.update({k: dark(v) if k in ('music', 'sound') else v for k, v in cut('marks', MARKS, 3, 3).items() if k in ('no', 'yes', 'music', 'sound')})
     for name in SHEETS: all_.update(cut(name))
+    one = clean(Image.open(ROOT / 'art/images/wagon.png')); one = Image.fromarray(one.round().astype(np.uint8)); all_['wagon'] = one.crop(one.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox())
     all_['clocheNow'] = gold(all_['cloche'])
     keys = [k for k in DISHES] + sorted(k for k in all_ if k not in DISHES)
     rows = -(-len(keys) // COLS); sheet = Image.new('RGBA', (COLS * CELL, rows * CELL)); cells = {}
