@@ -43,7 +43,7 @@ export class Signs {
     v.blocks.forEach((b) => {
       let s = this.list.get(b.id)
       if (!s) {
-        s = { el: h('div', { class: 'sign', 'data-keep': '2', 'data-block': b.id }), wild: h('div', { class: 'pill wild' }), houses: new Map() }
+        s = { el: h('div', { class: 'sign', 'data-keep': '2', 'data-block': b.id }), wild: h('div', { class: 'pill wild', 'data-keep': '1' }), houses: new Map() }
         s.el.addEventListener('pointerenter', () => this.onOver(b.id)); s.el.addEventListener('pointermove', () => { if (!this.view?.hints && !this.view?.quiet && this.told !== b.id) { this.told = b.id; this.explain(b.id) } }); s.el.addEventListener('pointerleave', () => { this.told = null; this.onOver(null); hideTip(s!.el) }); s.el.addEventListener('click', () => this.onPick(b.id))
         this.list.set(b.id, s); this.el.append(s.el, s.wild)
       }
@@ -52,11 +52,13 @@ export class Signs {
       s.el.className = `sign ${hand ? (hint ? 'gain' : 'idle') : ''} ${dish ? 'tasty' : ''} ${v.over === b.id ? 'over' : ''} ${hint?.upgrade && hand ? 'better' : ''}`
       s.el.replaceChildren(...[dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), h('b', null, `×${mult}`)), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, h('i', null, '⬆️')), h('span', { class: 'n' }, hand && hint ? `+${hint.gain}` : String(p?.satiety ?? 0), leg())].filter((x): x is HTMLElement => !!x))
       s.wild.replaceChildren(String(b.wild.satiety), leg(), ...[arrow(step(null))].filter((x) => x !== null))
+      // В пустом квартале одно слагаемое, и оно уже стоит на табличке.
+      s.wild.hidden = !step(null) && !b.plots.some((x) => x && buildingOf(x.kind).product) && b.wild.satiety === (p?.satiety ?? b.wild.satiety)
       const live = new Set(b.plots.flatMap((x) => (x ? [x.id] : [])))
       for (const [id, el] of s.houses) if (!live.has(id)) { el.remove(); s.houses.delete(id) }
       for (const x of b.plots) if (x) {
-        let el = s.houses.get(x.id); if (!el) { s.houses.set(x.id, el = h('div', { class: 'pill' })); this.el.append(el) }
-        el.replaceChildren(...(buildingOf(x.kind).product ? [String(x.satiety), leg(), arrow(step(x.id))] : [scheme(x.kind)]).filter((q): q is HTMLElement => q !== null), ...(x.level > 1 ? [h('sup', null, '★'.repeat(x.level - 1))] : []))
+        let el = s.houses.get(x.id); if (!el) { s.houses.set(x.id, el = h('div', { class: 'pill', 'data-keep': '1' })); this.el.append(el) }
+        el.replaceChildren(...(buildingOf(x.kind).product ? [String(x.satiety), leg(), arrow(step(x.id))] : [scheme(x.kind, x.level)]).filter((q): q is HTMLElement => q !== null), ...(x.level > 1 ? [h('sup', null, '★'.repeat(x.level - 1))] : []))
       }
     })
     this.el.classList.toggle('quiet', v.quiet); this.place()

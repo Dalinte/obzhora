@@ -1,10 +1,11 @@
 // Стол игрока: живот, полоса раундов, заказ, подносы, звонок и кнопки справа. Места взяты с макета docs/shots/screen.webp.
 import { RUNS } from '../content/index.ts'
-import { buildingOf } from '../core/rules.ts'
+import { buildingOf, toolOf } from '../core/rules.ts'
 import type { BuildingId, DishId, State } from '../core/types.ts'
 import { tempo } from '../app/settings.ts'
 import { h } from './dom.ts'
 import { dishPic, icon, ICON, productPic, toolPic } from './icons.ts'
+import { tip } from './tip.ts'
 
 export interface Actions { grab(tray: number): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void; refresh(): void }
 const raw = (html: string, cls = '') => { const s = h('span', { class: cls }); s.innerHTML = html; return s }
@@ -13,10 +14,10 @@ export const leg = () => icon('leg')
 /** Стрелка рядом с числом: на сколько оно изменится за ход. */
 export const arrow = (n: number) => (n ? h('i', { class: n > 0 ? 'up' : 'dn' }, String(Math.abs(n))) : null)
 /** Схема эффекта: когда, на кого, сколько. */
-export function scheme(kind: BuildingId): HTMLElement | null {
+export function scheme(kind: BuildingId, level = 1): HTMLElement | null {
   const e = buildingOf(kind).effects[0]; if (!e || !('satiety' in e.give) || e.who === 'self') return null
   const cells = { around: 'iii', next: ' Ii', city: 'iiiii', block: ' i ', self: '', beast: '' }[e.who], on = e.only?.products?.length ? e.only.products.map(productPic).join('') : '🌿'
-  return h('span', { class: 'scheme' }, raw(ICON[e.when === 'build' ? 'build' : e.when === 'eaten' ? 'eaten' : 'turn']), h('span', { class: 'cells' }, [...cells].map((c) => h('i', { class: c === 'i' ? 'on' : c === 'I' ? 'me' : '' }))), h('b', null, on), h('b', { class: 'plus' }, `+${e.give.satiety}`))
+  return h('span', { class: 'scheme' }, raw(ICON[e.when === 'build' ? 'build' : e.when === 'eaten' ? 'eaten' : 'turn']), h('span', { class: 'cells' }, [...cells].map((c) => h('i', { class: c === 'i' ? 'on' : c === 'I' ? 'me' : '' }))), h('b', null, on), h('b', { class: 'plus' }, `+${e.give.satiety * (e.when === 'build' ? 1 : level)}`))
 }
 
 /** Высоты в рисунке живота: дно и место, куда доходит полный живот. */
@@ -87,7 +88,7 @@ export class Hud {
   }
   trayEl(i: number) { return this.traysEl.children[i] as HTMLElement | undefined }
   crumbs(open: boolean, n: number, price: number) { this.crumbsEl.hidden = !open; this.crumbsEl.disabled = n < price; this.crumbsEl.replaceChildren(icon('crumb'), String(n), h('small', null, `Новые подносы: ${price}`)) }
-  tools(list: readonly string[]) { let el = this.el.querySelector('.hooks'); if (!el) this.el.append(el = h('div', { class: 'hooks' })); el.replaceChildren(...list.map((t) => h('span', { 'data-tool': t }, toolPic(t)))) }
+  tools(list: readonly string[]) { let el = this.el.querySelector('.hooks'); if (!el) this.el.append(el = h('div', { class: 'hooks' })); el.replaceChildren(...list.map((t) => { const s = h('span', { 'data-tool': t }, toolPic(t)); tip(s, () => ({ title: toolOf(t).name, text: toolOf(t).does })); return s })) }
   bell(o: { on: boolean; ready: boolean; danger: boolean }) { this.bellEl.disabled = !o.on; this.bellEl.classList.toggle('ready', o.ready && o.on); this.bellEl.classList.toggle('danger', o.danger && o.on) }
   undo(on: boolean) { this.undoEl.disabled = !on }
   speed(open: boolean, fast: boolean) { this.speedEl.hidden = !open; this.speedEl.replaceChildren(icon(fast ? 'fast' : 'slow')); this.speedEl.classList.toggle('on', fast) }

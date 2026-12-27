@@ -20,6 +20,7 @@ export const ICON = {
   slow: svg('<path d="M18 12 L48 32 L18 52Z" fill="#fdf0d2"/>'),
   crumb: svg('<path d="M12 40 q4 -12 14 -6 q2 -14 14 -8 q14 0 10 14 q6 12 -8 12 h-22 q-12 0 -8 -12z" fill="#d79a4e" stroke="#8a5a1e" stroke-width="3"/><circle cx="26" cy="42" r="3" fill="#8a5a1e"/><circle cx="40" cy="36" r="3" fill="#8a5a1e"/>'),
   gift: svg('<rect x="9" y="26" width="46" height="32" rx="4" fill="#e86258" stroke="#852724" stroke-width="3"/><path d="M32 26 V58 M9 38 H55" stroke="#ffd75e" stroke-width="7"/><path d="M32 25 C18 26 14 8 24 9 C31 10 32 20 32 25 C32 20 33 10 40 9 C50 8 46 26 32 25Z" fill="#ffd75e" stroke="#985814" stroke-width="3"/>'),
+  grater: svg('<path d="M22 14 C22 2 42 2 42 14" fill="none" stroke="#6b7580" stroke-width="5" stroke-linecap="round"/><path d="M20 14 H44 L52 58 H12Z" fill="#c3c9d0" stroke="#6b7580" stroke-width="3.5" stroke-linejoin="round"/><path d="M25 24 h4 M35 24 h4 M22 34 h4 M30 34 h4 M38 34 h4 M20 44 h4 M30 44 h4 M40 44 h4" stroke="#4e565e" stroke-width="5" stroke-linecap="round"/>'),
   star: svg('<path d="M32 4 L40 23 L61 25 L45 39 L50 59 L32 48 L14 59 L19 39 L3 25 L24 23Z" fill="#ffd75e" stroke="#985814" stroke-width="3.5" stroke-linejoin="round"/>'),
 } as const
 export const icon = (name: keyof typeof ICON) => { const t = document.createElement('template'); t.innerHTML = ICON[name]; return t.content.firstElementChild as SVGElement }
@@ -27,10 +28,10 @@ export const icon = (name: keyof typeof ICON) => { const t = document.createElem
 /** Рисунки продуктов и блюд для пробы. Настоящие картинки придут на шаге 3. */
 const PRODUCT: Record<string, string> = { apple: '🍎', mushroom: '🍄', honey: '🍯', potato: '🥔', berry: '🍓', bread: '🍞', meat: '🍖', cheese: '🧀', fish: '🐟', milk: '🥛', onion: '🧅' }
 const DISH: Record<string, string> = { charlotte: '🥧', stroganoff: '🍛', julienne: '🫕', fishchips: '🍤', roast: '🥘', pirozhki: '🥟', gingerbread: '🍪', honeycheese: '🍮', cheesecake: '🍰', berrycream: '🍨', pizza: '🍕', frenchmeat: '🥩', mushroomsoup: '🍲', ukha: '🍜', vareniki: '🥟', goulash: '🍲', ribs: '🍖', medovik: '🎂', strawberrycake: '🍰', fritters: '🥞' }
-const TOOL: Record<string, string> = { spoon: '🥄', cloth: '🧺', salt: '🧂', grater: '🧀', ice: '🧊' }
+const TOOL: Record<string, string> = { spoon: '🥄', cloth: '🧺', salt: '🧂', ice: '🧊' }
 export const productPic = (id: string) => PRODUCT[id] ?? '❔'
 export const dishPic = (id: string | null, known: boolean) => (id && known ? DISH[id] ?? '🍽️' : '❔')
-export const toolPic = (id: string) => TOOL[id] ?? '🍴'
+export const toolPic = (id: string): Node | string => id === 'grater' ? icon('grater') : TOOL[id] ?? '🍴'
 
 /** Обжора для карточек: ждёт, спит или облизывается. */
 const FACE = `<g><circle cx="22" cy="146" r="46" fill="#7cc7a0"/><circle cx="58" cy="140" r="52" fill="#86cfa9"/><circle cx="20" cy="112" r="8" fill="#f2c84b"/><circle cx="56" cy="100" r="8" fill="#f2c84b"/><path d="M64 96 C40 60 34 44 20 30 C52 30 78 44 92 82Z" fill="#cfeedd" stroke="#6bb591" stroke-width="4"/><g><ellipse cx="124" cy="118" rx="78" ry="74" fill="#92d9b4"/><ellipse cx="112" cy="172" rx="60" ry="18" fill="#f3e6c2"/><path d="M92 52 L84 22 L108 44Z" fill="#f2c84b"/><path d="M142 48 L156 18 L164 52Z" fill="#f2c84b"/><circle cx="118" cy="88" r="13" fill="#fff"/><circle cx="156" cy="88" r="13" fill="#fff"/><circle cx="122" cy="90" r="7" fill="#33231a"/><circle cx="160" cy="90" r="7" fill="#33231a"/><circle cx="124" cy="87" r="2.4" fill="#fff"/><circle cx="162" cy="87" r="2.4" fill="#fff"/><circle cx="98" cy="122" r="12" fill="#f4a7a0"/><g><ellipse cx="168" cy="136" rx="36" ry="40" fill="#8c2f35"/><ellipse cx="166" cy="158" rx="24" ry="16" fill="#e8707a"/><path d="M142 106 l10 14 l10 -16 l10 17 l10 -14 l8 10" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g><path d="M70 178 q-6 16 14 16 M140 184 q-4 12 16 10" stroke="#6bb591" stroke-width="12" stroke-linecap="round" fill="none"/></g></g>`

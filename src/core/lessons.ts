@@ -1,7 +1,7 @@
 // Решатель уроков: раунды первого забега заданы целиком, поэтому все ходы можно перебрать.
 // Им проверяют сценарий (tools/lessons.ts) и по нему же игра показывает, на каком ходу была ошибка.
 import { build, copy, dinner, plan, serve, spot, work, type Scales } from './rules.ts'
-import { roundOf, scales, startRun } from './game.ts'
+import { apply, hints, roundOf, scales, startRun } from './game.ts'
 import type { Block, BuildingId, DishId, State, TurnDef } from './types.ts'
 
 export interface Move { tray: number; kind: BuildingId; at: number; plot: number; upgrade: boolean; dish: DishId | null }
@@ -92,4 +92,15 @@ export function lessonStart(round: number): State {
   run.blocks = r.start!.map((l) => { const b: Block = { id: id++, wild: { product: l.wild, satiety: run.rules.wild }, plots: Array(run.rules.plots).fill(null), extra: [], mult: 0, lane: 0 }; if (l.house) build([b], 0, 0, l.house, id++); return b })
   run.trays = [...r.turns[0]!.trays!, null, null, null].slice(0, run.rules.trays); run.builds = Math.min(run.rules.builds, r.turns[0]!.trays!.length); run.nextId = id
   return run
+}
+/** Доигрывает забег до нужного раунда за того, кто идёт за самым большим числом. Нужно проверкам, чтобы сразу открыть поздний раунд. */
+export function skipTo(from: State, round: number): State {
+  let s = from
+  for (let guard = 0; guard < 300 && s.round < round && s.phase !== 'lost' && s.phase !== 'won'; guard++) {
+    if (s.phase === 'gift') { s = apply(s, { do: 'gift', pick: 0 }).state; continue }
+    if (s.phase === 'camp') { s = apply(s, { do: 'go' }).state; continue }
+    const best = s.builds ? s.trays.flatMap((k, i) => (k ? hints(s, i) : [])).sort((a, b) => b.gain - a.gain)[0] : undefined
+    s = apply(s, best ? { do: 'place', tray: best.tray, block: best.block, plot: best.plot } : { do: 'ring' }).state
+  }
+  return s.phase === 'camp' ? apply(s, { do: 'go' }).state : s
 }

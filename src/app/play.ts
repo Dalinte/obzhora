@@ -2,13 +2,13 @@
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
 import { apply, forecast, hints, lastRound, startRun } from '../core/game.ts'
-import { lessonStart, mistake, type Played } from '../core/lessons.ts'
+import { lessonStart, mistake, skipTo, type Played } from '../core/lessons.ts'
 import { PACE } from '../core/pace.ts'
 import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Profile, State, Uid } from '../core/types.ts'
+import type { Beast } from '../scene/beast.ts'
 import { Field, type Shine } from '../scene/field.ts'
 import { blockAt, MOUTH } from '../scene/layout.ts'
 import type { Timeline } from '../scene/motion.ts'
-import type { Eater } from '../scene/simple-beast.ts'
 import type { Stage } from '../scene/stage.ts'
 import { bookScreen, giftScreen, lostScreen, menuScreen, newsCard, wonScreen } from '../ui/cards.ts'
 import { h } from '../ui/dom.ts'
@@ -30,7 +30,7 @@ const saves = slot<Save>('run', 1), profiles = slot<Profile>('profile', 1)
 export const readSave = () => saves.load()
 export const readProfile = (): Profile => profiles.load() ?? { v: 1, run: 1, pages: [], news: [], met: [] }
 
-export interface Parts { stage: Stage; field: Field; beast: Eater; screens: Screens; line: Timeline<Event>; guide: Guide; news: News; root: HTMLElement; pics: Map<string, string> }
+export interface Parts { stage: Stage; field: Field; beast: Beast; screens: Screens; line: Timeline<Event>; guide: Guide; news: News; root: HTMLElement; pics: Map<string, string> }
 export class Play {
   readonly hud: Hud
   readonly signs: Signs
@@ -63,6 +63,8 @@ export class Play {
       else if (e.code === 'Backspace' || e.code === 'KeyZ') this.undo()
       else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && this.hintMap?.size) { const ids = [...this.hintMap.keys()], i = this.over === null ? (e.code === 'ArrowRight' ? -1 : ids.length) : ids.indexOf(this.over); this.hover(ids[(i + (e.code === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length]!) }
       else if (e.code === 'Enter' && this.over !== null) { e.preventDefault(); this.drop(this.over) } })
+    // Облачко заказа стоит левее первой таблички, где бы камера её ни показала.
+    stage.onFrame(() => { const at = stage.project(new THREE.Vector3(0, 2.05, -0.6)); this.hud.orderEl.style.left = `${at.x}px` })
     screens.onEscape = () => { if (this.hand !== null) this.release(); else if (!this.busy) this.menu() }
   }
   get state() { return this.save.now }
@@ -71,12 +73,12 @@ export class Play {
   // ── начало и сохранение ──
   begin(run = this.profile.run) {
     const q = new URLSearchParams(import.meta.env.MODE === 'work' ? location.search : ''), id = Math.min(Number(q.get('run')) || run, RUNS.length), seed = q.get('seed') ?? Math.random().toString(36).slice(2)
-    // Для проверок: ?run=2 начинает со второго забега, ?round=3 с третьего урока.
-    const { state, events } = id === 1 && q.get('round') ? { state: lessonStart(Number(q.get('round')) - 1), events: [] } : startRun(id, seed, this.profile.pages); this.fresh(state, events)
+    // Для проверок: ?run=2 начинает со второго забега, ?round=3 с его третьего раунда.
+    const { state } = startRun(id, seed, this.profile.pages), round = Number(q.get('round')) - 1; this.fresh(round < 1 ? state : id === 1 ? lessonStart(round) : skipTo(state, round))
   }
   resume(): boolean { const s = saves.load(); if (!s) return false; this.save = s; this.open(); return true }
-  private fresh(state: State, events: Event[]) { this.save = { v: 1, now: state, undo: [], start: structuredClone(state), played: [], dealt: [...state.trays], pages: [] }; this.open(events) }
-  private open(_events: Event[] = []) { const s = this.state; this.busy = false; this.hand = null; this.p.field.set(s.blocks); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') this.newTurn(); else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else this.ending() }
+  private fresh(state: State) { this.save = { v: 1, now: state, undo: [], start: structuredClone(state), played: [], dealt: [...state.trays], pages: [] }; this.open() }
+  private open() { const s = this.state; this.busy = false; this.hand = null; this.p.field.set(s.blocks); void this.p.field.room(s.rules.length, 0); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') this.newTurn(); else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else this.ending() }
   private keep() { saves.save(this.save); profiles.save(this.profile) }
   private fatness() { const s = this.state, r = RUNS.find((x) => x.id === s.run)!.rounds.length; return Math.min(1, s.round / Math.max(1, r - 1)) }
 
@@ -101,7 +103,7 @@ export class Play {
     const beast = this.p.beast; if (!build) return
     beast.mood(hint?.dish ? 'drool' : this.hand !== null ? 'follow' : f.bites.length > 1 ? 'worry' : 'wait'); beast.look(hint ? blockAt(this.shown.findIndex((b) => b.id === hint.block)).add(new THREE.Vector3(0, 0.6, 0.4)) : null)
   }
-  private spots(): Spots { const ok = () => !this.p.screens.open && !this.busy; return { tray: (i) => (ok() ? placeOf(this.hud.trayEl(i), 'top') : null), sign: (i) => (ok() ? placeOf(this.signs.signEl(this.shown[i]?.id ?? -1), 'top') : null), bell: () => (ok() && !this.state.builds ? placeOf(this.hud.bellEl, 'top') : null), belly: () => (this.p.screens.open ? null : placeOf(this.hud.bellyEl, 'right')), order: () => (ok() ? placeOf(this.hud.orderEl, 'right') : null), hand: () => this.hand !== null, free: () => this.hand === null } }
+  private spots(): Spots { const ok = () => !this.p.screens.open && !this.busy; return { tray: (i) => (ok() ? placeOf(this.hud.trayEl(i), 'top') : null), sign: (i) => (ok() ? placeOf(this.signs.signEl(this.shown[i]?.id ?? -1), 'top') : null), bell: () => (ok() && !this.state.builds ? placeOf(this.hud.bellEl, 'top') : null), belly: () => (this.p.screens.open ? null : placeOf(this.hud.bellyEl, 'right')), order: () => (ok() ? placeOf(this.hud.orderEl, 'bottom') : null), hand: () => this.hand !== null, free: () => this.hand === null } }
 
   // ── рука ──
   private grab(i: number, press = false) {
@@ -173,11 +175,11 @@ export class Play {
       case 'hungry': beast.mood('hungry'); this.hud.note(`Не наелся: нужно ещё ${e.need}`, 'warn', 1500 / tempo()); break
       case 'full': beast.mood('full'); this.p.guide.did('full'); break
       case 'digested': belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: PACE.digest * 0.8 }); break
-      case 'gift': this.hud.tools(this.state.tools); break
+      case 'gift': this.hud.tools(this.state.tools); waits.push(field.room(this.state.rules.length, 0.7)); break
       case 'road': this.shown.push(structuredClone(e.block)); waits.push(field.add(e.block)); plates.push({ block: e.block.id, dinners: 0, parts: [], sum: 0, dish: null, mult: 1, flat: 0, satiety: e.block.wild.satiety }); redraw(); break
       case 'camp': waits.push(this.feast(e, hunger, belly, plates)); break
       case 'gates': beast.mood('squeeze'); waits.push(field.gates(e.blocks).then(() => { this.shown = structuredClone(e.blocks); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); beast.mood('full') })); for (const b of this.shown) this.signs.remove(b.id); this.shown = []; break
-      case 'caught': beast.mood('caught'); field.shake(); break
+      case 'caught': beast.mood('caught'); waits.push(field.shake()); break
       case 'won': beast.mood('stuck'); break
     } }
     const last = events.at(-1); await line.play(events, (last?.t ?? 0) + (events.length > 2 ? 0.45 : 0.2), at); await Promise.all(waits)
@@ -199,9 +201,7 @@ export class Play {
     this.p.beast.fat(this.fatness())
   }
   private async camp() {
-    const s = this.state, first = s.run === 1; if (first) { await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', null, `Голод вырос до ${s.beast.hunger}`), 1.5); await this.act({ do: 'go' }); return }
-    const go = () => { this.p.screens.clear(); void this.act({ do: 'go' }) }
-    this.p.screens.show(h('div', { class: 'shade', style: { background: '#2a120b55' } }, h('div', { class: 'paper' }, h('h2', null, 'Привал'), h('p', null, `Зверь сыт. Дальше голод ${s.beast.hunger}, он съест первый квартал и так.`), h('div', { class: 'row-btn' }, h('button', { class: 'btn', type: 'button', onclick: go }, 'В путь', h('kbd', null, 'Пробел'))))), { closable: false, enter: go })
+    const s = this.state; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), 1.6); await this.act({ do: 'go' })
   }
   private gift() { giftScreen(this.p.screens, this.state.gifts, (pick) => void this.act({ do: 'gift', pick })) }
   private ending() {

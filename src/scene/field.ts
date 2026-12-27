@@ -1,7 +1,7 @@
 // Поле: лента кварталов, дома, повозка. Состояние забега не хранит, показывает то, что велят.
 import * as THREE from 'three'
 import type { Block, BuildingId, House, Uid } from '../core/types.ts'
-import { blockAt, STEP } from './layout.ts'
+import { blockAt, frame, STEP } from './layout.ts'
 import type { Models } from './models.ts'
 import { ghost } from './models.ts'
 import { ease, tween } from './motion.ts'
@@ -22,8 +22,10 @@ export class Field {
   private readonly picker: Picker
   private readonly stage: Stage
   private readonly models: Models
+  /** На сколько кварталов лента длиннее шести: Скатерть. */
+  private more = 0
   constructor(stage: Stage, models: Models) {
-    this.stage = stage; this.models = models; this.picker = new Picker(stage)
+    this.stage = stage; this.models = models; this.picker = new Picker(stage); stage.onResize(() => frame(stage.camera, this.more))
     const road = shapes.box([60, 0.3, 4.6], '#e6bd9c', [12, -0.8, 0.5], 0.1), rock = shapes.box([80, 3, 9], '#c66a4d', [12, -3.75, 0.6], 0.4)
     this.wagon.scale.setScalar(1.08)
     this.root.add(road, rock, this.wagon); stage.scene.add(this.root)
@@ -45,6 +47,8 @@ export class Field {
     })
     this.wagon.position.copy(this.wagonAt(blocks.length)); this.stage.invalidate()
   }
+  /** Камера вмещает ленту такой длины вместе с повозкой. */
+  async room(length: number, seconds: number) { const from = this.more, to = Math.max(0, length - 6); if (from !== to) await tween(this.stage, seconds, (k) => { this.more = from + (to - from) * k; frame(this.stage.camera, this.more) }, ease.inOut) }
   private create(b: Block): Body {
     const group = new THREE.Group(), plots = b.plots.length, slab = shapes.slab(plots), wild = this.model(b.wild.product, () => shapes.wild(b.wild.product)), ring = shapes.teeth()
     const shine = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 2.2), new THREE.MeshBasicMaterial({ color: '#ffd23f' })); shine.position.y = -0.3; shine.visible = ring.visible = false
@@ -93,7 +97,8 @@ export class Field {
     body.ring.visible = body.shine.visible = false; this.bodies.delete(block); this.order = this.order.filter((id) => id !== block)
     return body.group
   }
-  shake() { const at = this.wagon.position.clone(); void tween(this.stage, 0.9, (k) => { this.wagon.position.x = at.x + Math.sin(k * 46) * 0.07 * (1 - k) }, ease.linear).then(() => { this.wagon.position.copy(at) }) }
+  /** Повозку трясут. Качается только наклон: место повозки в это время может смениться. */
+  shake() { return tween(this.stage, 0.9, (k) => { this.wagon.rotation.z = Math.sin(k * 40) * 0.06 * (1 - k) }, ease.linear) }
   /** Новая дорога за воротами: старая лента уезжает влево вместе с воротами, новая приезжает справа. */
   async gates(blocks: readonly Block[]) {
     const old = [...this.bodies.values()], arch = shapes.gate(), far = 13 * STEP

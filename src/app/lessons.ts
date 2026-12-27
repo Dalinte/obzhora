@@ -20,7 +20,8 @@ export function hintsFor(s: State, at: Spots): Step[] {
     case '1.4.1': return [step('up', 'Зелёным светится дом, который можно улучшить.', held(() => at.sign(2)), 'placed')]
     case '1.4.4': return [step('last', 'Последний обед, и повозка у ворот.', empty(() => at.tray(0)), 'grab')]
     case '2.1.2': return [step('luck', 'Теперь на подносах каждый раз разные здания.', empty(() => at.tray(1)), 'grab')]
-    case '2.3.1': return [step('order', 'Собери это блюдо так, чтобы его съели до привала.', at.order)]
+    case '2.2.1': return [step('safe', 'Зверь наелся из котла. Этот обед безопасен: строй на потом.', empty(at.belly))]
+    case '2.3.1': return [step('order', 'Собери это блюдо так, чтобы его съели до привала.', empty(at.order))]
     default: return []
   }
 }
