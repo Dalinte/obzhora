@@ -100,10 +100,10 @@ test('последний ход урока и забега не обещает �
   // На привале лента остаётся, поэтому в обычном последнем ходу раунда дальние кварталы по-прежнему в счёт.
   const t = startRun(2, 'край').state; t.turn = 3; assert.equal(ends(t), false); assert.ok(hints({ ...t, trays: ['cheesery', null, null] }, 0).length > 0)
 })
-test('журнал: время не идёт назад, слагаемые не чаще двух в секунду и сходятся с итогом', () => {
+test('журнал: время не идёт назад и сходится с итогом; слагаемые не чаще двух в секунду, у повторного укуса знакомого блюда до четырёх', () => {
   wander(3, 9, (s) => {
-    const list = apply(s, { do: 'ring' }).events; let sum = 0, last = -1
-    list.forEach((e, i) => { if (i) assert.ok(e.t >= list[i - 1]!.t); if (e.e === 'open') sum = 0; if (e.e === 'part') { assert.ok(e.t - last >= .5); last = e.t; sum += e.part.satiety; assert.equal(e.sum, sum) } if (e.e === 'times' || e.e === 'flat') sum = e.sum; if (e.e === 'fed') assert.equal(e.satiety, sum) })
+    const list = apply(s, { do: 'ring' }).events; let sum = 0, last = -1, again = false
+    list.forEach((e, i) => { if (i) assert.ok(e.t >= list[i - 1]!.t); if (e.e === 'open') { sum = 0; again = e.pace < 1 } if (e.e === 'bite') again &&= !e.count.dish || s.known.includes(e.count.dish); if (e.e === 'part') { assert.ok(e.t - last >= (again ? .25 : .5)); last = e.t; sum += e.part.satiety; assert.equal(e.sum, sum) } if (e.e === 'times' || e.e === 'flat') sum = e.sum; if (e.e === 'fed') assert.equal(e.satiety, sum) })
   })
   const { state } = startRun(2, 'темп'), h = hints(state, 0)[0]!, one = must(must(state, { do: 'place', tray: 0, block: h.block, plot: h.plot }).state, { do: 'ring' }).events, page = one.find((e) => e.e === 'page') ? 1.5 : 0
   assert.ok(one.at(-1)!.t - page >= 5 && one.at(-1)!.t - page <= 9, `обед идёт ${one.at(-1)!.t} с`)

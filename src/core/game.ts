@@ -76,8 +76,8 @@ function deal(s: State, log: Log) {
   s.trays = trays
   log.say({ e: 'turn', round: s.round, turn: s.turn, trays: [...trays], ...(turn.news ? { news: turn.news } : {}) })
 }
-/** Второй и третий укус того же обеда идут короче: ничего нового игрок в них не увидит. */
-const AGAIN = [1, 0.75, 0.6]
+/** Второй и третий укус того же обеда идут короче: ничего нового игрок в них не увидит. Незнакомое блюдо складывается в полном темпе и там. */
+const AGAIN = [1, 0.7, 0.55]
 function eat(s: State, log: Log): 'fed' | 'served' | 'caught' {
   let served = false
   const beast = s.beast
@@ -86,13 +86,13 @@ function eat(s: State, log: Log): 'fed' | 'served' | 'caught' {
     const b = s.blocks[0], pace = AGAIN[Math.min(n, AGAIN.length - 1)]!
     if (!b) { log.say({ e: 'caught', need: beast.hunger - beast.belly }); s.phase = 'lost'; return 'caught' }
     log.say({ e: 'open', block: b.id, pace }); log.wait(PACE.open * pace)
-    const { count: c, gains } = bite(s.blocks, scales(s)), dish = c.dish, known = dish === null || s.known.includes(dish)
-    const chew = (PACE.snap + PACE.gulp) * pace + c.parts.length * PACE.part + (dish ? PACE.times : 0) + (c.flat ? PACE.flat : 0)
+    const { count: c, gains } = bite(s.blocks, scales(s)), dish = c.dish, known = dish === null || s.known.includes(dish), sums = known ? pace : 1
+    const chew = (PACE.snap + PACE.gulp) * pace + (c.parts.length * PACE.part + (dish ? PACE.times : 0) + (c.flat ? PACE.flat : 0)) * sums
     log.say({ e: 'bite', block: b.id, count: c, chew }); log.wait(PACE.snap * pace)
     let sum = 0
-    for (const part of c.parts) { sum += part.satiety; log.say({ e: 'part', block: b.id, part, sum }); log.wait(PACE.part) }
-    if (dish) { sum *= c.mult; log.say({ e: 'times', block: b.id, dish, mult: c.mult, sum }); log.wait(PACE.times) }
-    if (c.flat) { sum += c.flat; log.say({ e: 'flat', block: b.id, add: c.flat, sum }); log.wait(PACE.flat) }
+    for (const part of c.parts) { sum += part.satiety; log.say({ e: 'part', block: b.id, part, sum }); log.wait(PACE.part * sums) }
+    if (dish) { sum *= c.mult; log.say({ e: 'times', block: b.id, dish, mult: c.mult, sum }); log.wait(PACE.times * sums) }
+    if (c.flat) { sum += c.flat; log.say({ e: 'flat', block: b.id, add: c.flat, sum }); log.wait(PACE.flat * sums) }
     log.wait(PACE.gulp * pace)
     beast.belly += c.satiety
     log.say({ e: 'fed', block: b.id, satiety: c.satiety, belly: beast.belly }); log.gains(gains); log.wait(PACE.fly * pace)

@@ -1,4 +1,5 @@
 // Сценарий подсказок: на каждый ход первого забега, что светится и какая фраза. Он же описан в docs/GDD.md, раздел 13.
+import { forecast } from '../core/game.ts'
 import type { State } from '../core/types.ts'
 import type { Step } from '../ui/guide.ts'
 import type { Place } from '../ui/place.ts'
@@ -21,6 +22,8 @@ export interface Spots {
   price: At
   /** Первый квартал, где прибавка достаётся не только ему. */
   wide: At
+  /** Первый квартал, до которого зверь в этом раунде уже не дойдёт. */
+  gray: At
   /** Табличка, под которой есть что складывать. */
   sum: At
   bell: At
@@ -50,13 +53,18 @@ export function hintsFor(s: State, at: Spots): Step[][] {
     case '1.1.3': return [[step('teeth', 'Зубы показывают, что он съест.', at.bites, 'grab'), step('where', 'Выбери место сам. Чем меньше зубов, тем длиннее город.', at.row, 'placed')]]
     case '1.2.1': return [[step('look', 'Возьми пекарню и сравни числа.', at.tray(0), 'grab'), step('put', 'Вопрос означает новое блюдо. Ставь сюда.', at.good, 'placed'), step('ring', 'Звони: узнаем, что получилось.', at.bell, 'ring')]]
     case '1.2.2': return [[step('two', 'Можно взять одно здание.', at.trays, 'grab'), step('glow', 'Жёлтым светятся кварталы, где выйдет блюдо.', at.good, 'placed'), ...sum]]
+    case '1.2.4': return [[step('gray', 'До серых кварталов зверь в этом раунде не дойдёт.', at.gray, 'placed')], sum]
     case '1.3.1': return [[step('far', 'Чем дальше от пасти, тем больше у сыра времени.', at.block(4), 'placed')]]
-    case '1.3.2': return [[step('ripe', 'Сыр подрос сам. Пусть растёт дальше.', at.cheese, 'grab'), step('wide', 'Это прибавка всему городу. Наведи и посмотри, кому она достанется.', at.wide, 'placed'), ...sum]]
+    case '1.3.2': {
+      // Два числа на табличке называем прямо, на том сыре, который игрок поставил сам.
+      const p = forecast(s).plates.find((x) => x.now !== x.satiety)
+      return [[step('ripe', p ? `Сыр растёт сам: сейчас ${p.now}, к своему обеду станет ${p.satiety}.` : 'Сыр подрос сам. Пусть растёт дальше.', at.cheese, 'grab'), step('wide', 'Это прибавка всему городу. Наведи и посмотри, кому она достанется.', at.wide, 'placed'), ...sum]]
+    }
     case '1.4.1': return [[step('up', 'Зелёное здание можно улучшить.', at.better, 'placed')]]
     case '1.4.4': return [[step('last', 'Последний ход, и повозка у ворот. Звони.', at.enough, 'ring')]]
     case '2.1.1': return [[step('stay', 'Теперь город и запас в животе остаются с тобой до ворот.', at.city, 'placed')]]
     case '2.1.2': return [[step('luck', 'Наведи мышь и сравни здания.', at.trays, 'grab')]]
-    case '2.2.1': return [[step('safe', 'Зверь сыт и съест один квартал. Строй на потом.', at.belly)]]
+    case '2.2.1': return [[step('safe', 'Зверь сыт и съест один квартал. Строй на потом.', at.bites, 'grab')]]
     case '2.3.1': return [[step('order', 'Собери это блюдо так, чтобы его съели до привала.', at.order, 'grab')]]
     case '3.1.1': return [[step('two', 'За ход ставь два здания.', at.trays, 'placed'), step('more', 'Возьми и второе здание.', at.trays, 'placed')]]
     default: return s.run === 3 ? feasts : [sum]

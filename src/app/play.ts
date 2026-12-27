@@ -116,8 +116,8 @@ export class Play {
   private paint() {
     const s = this.state, build = s.phase === 'build' && !this.busy, hint = this.over !== null ? this.hintMap?.get(this.over) ?? null : null, f = hint?.after ?? this.now
     this.signs.update({ blocks: this.shown, forecast: this.now, known: s.known, order: s.order, run: s.run, hints: this.hintMap, over: hint ? this.over : null, quiet: this.busy })
-    this.p.field.marks(build ? f.bites : []); const all = this.hintMap ? [...this.hintMap.values()] : [], up = all.filter((x) => x.upgrade), list = up.length ? up : all, best = Math.max(0, ...list.map((x) => x.gain)), first = list.filter((x) => x.gain === best), top = list.some((x) => x.dish || x.upgrade) || first.length !== 1 ? null : first[0]
-    this.p.field.shine(new Map(build ? list.map((x): [Uid, Shine] => [x.block, x.upgrade ? 'upgrade' : x.dish || x === top ? 'dish' : 'free']) : []))
+    this.p.field.marks(build ? f.bites : []); const all = this.hintMap ? [...this.hintMap.values()] : [], up = all.filter((x) => x.upgrade), list = up.length ? up : all
+    this.p.field.shine(new Map(build ? list.map((x): [Uid, Shine] => [x.block, x.upgrade ? 'upgrade' : x.dish ? 'dish' : 'free']) : []))
     this.p.field.shadow(hint && this.hand !== null ? { block: hint.block, plot: hint.plot, kind: s.trays[this.hand]!, upgrade: hint.upgrade } : null)
     if (this.busy) { this.hud.bell({ on: false, ready: false, danger: false }); return }
     this.hud.belly(s.beast.belly, f.belly, s.beast.hunger, { caught: build && f.caught })
@@ -141,6 +141,7 @@ export class Play {
       price: empty(() => (payable(this.state) ? placeOf(this.hud.trayEl(this.state.trays.findIndex(Boolean)), 'top') : null)),
       wide: held(() => { const x = [...this.hintMap!.values()].find((q) => spill(this.now, q) !== 0); return x ? this.signs.column(x.block) : null }),
       bites: empty(() => around(this.now.bites.map((id) => this.signs.tile(id)), 'bottom')), cheese: empty(() => { const b = this.shown.find((x) => x.plots.some((q) => q?.kind === 'cheesery')); return b ? this.signs.column(b.id) : null }),
+      gray: ok(() => { const p = this.now.plates.find((q) => q.never); return p ? this.signs.column(p.block) : null }),
       sum: empty(() => { const p = this.now.plates.find((q) => q.parts.length > 1); return p ? this.signs.column(p.block) : null }), belly: empty(() => placeOf(this.hud.bellyEl, 'right')), order: empty(() => placeOf(this.hud.orderEl, 'bottom')),
     }
   }
@@ -246,7 +247,7 @@ export class Play {
     // В учебном забеге каждый раунд с нуля: видно, куда делся остаток.
     if (e.anew && before.beast.belly) this.hud.belly(0, 0, before.beast.hunger, { seconds: 0.7 })
     await field.feast(MOUTH); this.feel('full'); const at = this.hud.bellyPoint(); void this.signs.fly({ x: at.x + 150, y: at.y + 170 }, at, [`+${e.hunger}`], 'sat', 0.8); await this.pause(0.6); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); this.feel('doze')
-    if (e.anew) { this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
+    if (e.anew) { this.hud.note('В обучении у каждого раунда своя улица'); this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
     else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true }) }
     this.hud.note(null); this.feel('wait'); sound.place('town'); await field.night(false)
   }
