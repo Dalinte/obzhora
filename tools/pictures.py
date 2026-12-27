@@ -20,6 +20,7 @@ SHEETS = {  # порядок клеток слева направо, сверх�
     'food-2': 'ribs medovik strawberrycake fritters goulash stroganoff frenchmeat unknown spoon cloth salt grater ice wild - gift',
     'food-3': 'apple bread meat cheese fish milk onion mushroom honey potato berry leg fire ash gate plate',
 }
+SMALL = 'sign cloud card ribbonNew ribbonUp label tag hunger frame'.split()  # лист предметов 3×3, остальное с него берёт tools/props.py
 DISHES = 'charlotte stroganoff julienne fishchips roast pirozhki gingerbread honeycheese cheesecake berrycream pizza frenchmeat mushroomsoup ukha vareniki goulash ribs medovik strawberrycake fritters unknown'.split()
 
 
@@ -46,13 +47,15 @@ def pieces(alpha, step=3):
     return lab, found
 
 
-def cut(name):
+def cut(name, keys=None, cols=4, rows=4):
+    """Предметы листа по именам. keys: имена клеток, если это не лист еды."""
+    keys = keys or SHEETS[name].split()
     a = clean(Image.open(ROOT / f'art/images/{name}.png')); H, W = a.shape[:2]; step = 3
     lab, found = pieces(a[..., 3], step); out = {}
-    owner = [0] + [int(cy / H * 4) * 4 + int(cx / W * 4) + 1 if n > 12 else 0 for cy, cx, n in found]
+    owner = [0] + [int(cy / H * rows) * cols + int(cx / W * cols) + 1 if n > 12 else 0 for cy, cx, n in found]
     cells = np.array(owner)[lab]
     # Край мягче маски, поэтому клетку расширяем на несколько точек.
-    for i, key in enumerate(SHEETS[name].split()):
+    for i, key in enumerate(keys):
         if key == '-': continue
         m = cells == i + 1
         for _ in range(2):
@@ -96,8 +99,15 @@ def gold(im):
     return Image.fromarray(a.round().astype(np.uint8))
 
 
+def pale(im):
+    """Черта голода для красной бирки: на красном красную не видно."""
+    a = np.asarray(im).astype(np.float32); rgb = a[..., :3]; red = np.clip((rgb[..., 0] - rgb[..., 1] - 60) / 40, 0, 1)[..., None]
+    a[..., :3] = rgb * (1 - red) + np.clip(rgb[..., :1] / 200, .7, 1.08) * np.array([240, 222, 190]) * red
+    return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+
+
 def build():
-    all_ = {}
+    all_ = {'hunger': cut('small', SMALL, 3, 3)['hunger']}; all_['hungerPale'] = pale(all_['hunger'])
     for name in SHEETS: all_.update(cut(name))
     all_['clocheNow'] = gold(all_['cloche'])
     keys = [k for k in DISHES] + sorted(k for k in all_ if k not in DISHES)
