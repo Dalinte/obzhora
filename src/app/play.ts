@@ -5,7 +5,7 @@ import { apply, ends, forecast, hints, payable, startRun } from '../core/game.ts
 import { review } from '../core/advice.ts'
 import { lessonStart, skipTo, type Mistake } from '../core/lessons.ts'
 import { PACE } from '../core/pace.ts'
-import type { Block, Command, Event, Forecast, Hint, Plate, RunSave, State, Uid } from '../core/types.ts'
+import type { Block, Command, DishId, Event, Forecast, Hint, Plate, RunSave, State, Uid } from '../core/types.ts'
 import type { GameSound } from '../audio/game.ts'
 import type { Beast, Mood } from '../scene/beast.ts'
 import { Field, type Shine } from '../scene/field.ts'
@@ -218,7 +218,7 @@ export class Play {
       case 'flat': this.signs.flat(e.add, e.sum); break
       case 'fed': waits.push(this.signs.toBelly(this.hud.bellyPoint(), e.satiety, PACE.fly * 0.9).then(() => { belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.3 }) })); waits.push(field.slide()); void beast.crawl(0.5); break
       case 'page': void this.toast(h('small', null, 'Новая страница книги'), h('i', null, dishPic(e.dish, true)), h('b', null, dishName(e.dish)), PACE.page - 0.1); this.feel('amazed'); break
-      case 'served': this.hud.orderEl.classList.add('done'); this.hud.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, icon('gift')))); break
+      case 'served': this.served = e.dish; this.hud.orderEl.classList.add('done'); this.hud.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, icon('gift')))); break
       // Крошка падает из пасти в счётчик, а плата улетает из него на поднос.
       case 'crumbs': { const home = this.hud.crumbsPoint(), put = () => this.hud.crumbs(true, e.crumbs); if (!home) { put(); break }
         if (e.add > 0) waits.push(this.signs.fly(mouth(), home, [icon('crumb'), `+${e.add}`], 'plus', 0.8).then(put))
@@ -266,7 +266,9 @@ export class Play {
   private async camp() {
     const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), built && h('small', null, 'Жители уже кое-что построили'), built ? 2.4 : 1.8); await this.act({ do: 'go' })
   }
-  private gift() { giftScreen(this.p.screens, this.state.gifts, (pick) => void this.act({ do: 'gift', pick })) }
+  /** Блюдо, за которое сейчас дают подарок. После перезагрузки его уже не вспомнить, экран обойдётся без него. */
+  private served: DishId | null = null
+  private gift() { giftScreen(this.p.screens, this.state.gifts, (pick) => void this.act({ do: 'gift', pick }), this.served) }
   private advice: Promise<Mistake | null> = Promise.resolve(null)
   /** Разбор проигрыша занимает до трёх секунд. Его считает свой поток, пока зверь доедает город. */
   private think() {
