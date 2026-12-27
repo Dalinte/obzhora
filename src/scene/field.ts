@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import type { Block, BuildingId, House, Uid } from '../core/types.ts'
 import { clay } from './clay.ts'
-import { BACK, blockAt, frame, FRONT, groundAt, plotAt, SIGN, sizeOf, WILD, wildAt, wildSize } from './layout.ts'
+import { BACK, blockAt, frame, FRONT, groundAt, labelAt, plotAt, SIGN, sizeOf, WILD, wildAt, wildSize } from './layout.ts'
 import type { Models } from './models.ts'
 import { ghost } from './models.ts'
 import { ease, tween } from './motion.ts'
@@ -195,11 +195,11 @@ export class Field {
     while (o && o.userData.block === undefined) o = o.parent
     return o ? (o.userData.block as Uid) : null
   }
-  /** Точки для подписей: табличка над кварталом, число дикого продукта над ним, число здания на земляном боку плитки: зубы и крыльцо остаются видны. */
+  /** Точки для подписей: табличка над кварталом, число дикого продукта над ним, число здания там, где велит labelAt: зубы и крыльцо остаются видны. */
   point(block: Uid, what: 'sign' | 'wild' | Uid): THREE.Vector3 | null {
     const body = this.bodies.get(block); if (!body) return null
     const o = typeof what === 'number' ? body.houses.get(what) : null, p = body.group.position, at = (x: number, y: number, z: number) => new THREE.Vector3(p.x + x, p.y + y, p.z + z)
-    if (typeof what === 'number') return o ? at(o.position.x, -0.275, FRONT + 0.03) : null
+    if (typeof what === 'number') { if (!o) return null; const q = labelAt(o.position.x > 0.1 ? 1 : 0, body.plots); return at(q.x, q.y, q.z) }
     return what === 'sign' ? at(SIGN.x, SIGN.y, SIGN.z) : at(body.wild.position.x, WILD.y + 1.22, WILD.z)
   }
 }

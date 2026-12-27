@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { BUILDINGS } from '../src/content/buildings.ts'
 import { PRODUCTS } from '../src/content/products.ts'
-import { blockAt, frame, FRONT, plotAt, sizeOf, wildAt, wildSize } from '../src/scene/layout.ts'
+import { blockAt, frame, FRONT, labelAt, plotAt, sizeOf, wildAt, wildSize } from '../src/scene/layout.ts'
 import { Models } from '../src/scene/models.ts'
 
 const DIR = new URL('../public/models/', import.meta.url), files = readdirSync(DIR).filter((f) => f.endsWith('.glb')), raw = new Map(files.map((f) => [f, readFileSync(new URL(f, DIR))] as const))
@@ -71,6 +71,8 @@ test('два здания в квартале крупные и не слипа�
 test('город стоит на экране там же, где на образце, число под зданием ниже зубов', () => {
   const top = screen(0, wildAt(1).y + 1.2, wildAt(1).z).y / 1080, low = screen(0, -0.5, FRONT).y / 1080
   assert.ok(top > 0.33 && top < 0.4 && low > 0.61 && low < 0.66, `растение от ${top.toFixed(2)}, низ плитки ${low.toFixed(2)}`)
-  // Число высотой 34 точки висит серединой на земляном боку плитки, зубы стоят на её верхе.
-  assert.ok(screen(0, -0.275, FRONT + 0.03).y - 17 > screen(0, 0.03, FRONT + 0.03).y, 'число закрывает зубы')
+  // Число высотой 34 точки: у одного здания висит на боку плитки, зубы стоят на её верхе. У правого из двух помещается на траве между порогом и зубами.
+  const under = labelAt(0, 1), inside = labelAt(1, 2), right = plotAt(1, 2), teeth = screen(inside.x, 0.265, FRONT + 0.03).y
+  assert.ok(screen(under.x, under.y, under.z).y - 17 > screen(0, 0.03, FRONT + 0.03).y, 'число закрывает зубы')
+  assert.ok(screen(inside.x, inside.y, inside.z).y + 16 <= teeth && screen(inside.x, inside.y, inside.z).y - 16 >= screen(right.x, 0, right.z + 0.47 * sizeOf(1, 2)).y - 2, 'числу правого здания тесно на траве')
 })
