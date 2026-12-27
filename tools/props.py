@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Предметы экрана из art/images/{belly,trays,small,wide}.png в public/ui/*.webp.
+"""Предметы экрана из art/images/{belly,trays,small,wide,menu}.png в public/ui/*.webp.
 
     python3 tools/props.py        собрать всё и записать размеры и контур живота в src/ui/pictures.ts
 
@@ -156,6 +156,7 @@ def small():
     save('label', calm(paper(s['label']), (.25, .3, .75, .8)), 390)
     save('tag', calm(s['tag'], (.3, .3, .9, .8)), 390)
     for k, n in (('ribbonNew', 'ribbon-new'), ('ribbonUp', 'ribbon-up')): save(n, calm(s[k], (.3, .2, .7, .7)), 390)
+    save('ribbon-warn', dye(calm(s['ribbonNew'], (.3, .2, .7, .7)), [150, 88, 26]), 390)
     # Табличка: гвоздик и колышек отдельно, иначе при растяжке они станут овалом и доской.
     im = s['sign']; W, H = im.size; a = arr(im); solid = a[..., 3] > 128; rows = solid.sum(1); board = int(np.flatnonzero(rows > W * .6).max()) + 1
     pw = np.flatnonzero(solid[min(H - 5, board + 20)]); save('peg', im.crop((int(pw.min()) - 2, board + 2, int(pw.max()) + 3, H)), 90)
@@ -164,7 +165,26 @@ def small():
     b = arr(calm(paper(im), (.2, .4, .8, .7), .3, 55))[:board - 3]
     # Бугорок под гвоздик вырезаем, а по высоте оставляем столько, сколько у таблички без блюда: ниже картинки края мнутся.
     b = straight(splice(b, int(W * .23), int(W * .77)), 46); b = splice(b.transpose(1, 0, 2), int(len(b) * .3), int(len(b) * .7), 8).transpose(1, 0, 2)
-    save('sign', crop(img(b)), 400)
+    b = crop(img(b)); save('sign', b, 400); save('sign-good', leafy(b), 400)
+
+
+def dye(im, to):
+    """Та же лепка другого цвета: средний цвет предмета становится to, свет и тень остаются."""
+    a = arr(im); rgb = a[..., :3]; lum = rgb @ np.array([.3, .59, .11], np.float32); mid = np.median(lum[a[..., 3] > 250]); k = (lum / mid)[..., None]
+    a[..., :3] = np.where(k < 1, np.array(to) * k, np.array(to) + (255 - np.array(to)) * (k - 1) * .55); return img(a)
+
+
+def leafy(im):
+    """Зелёный пергамент: сюда можно поставить здание."""
+    a = arr(im); a[..., :3] *= np.array([224, 238, 156]) / PAPER; return img(a)
+
+
+def menu():
+    m = cut('menu', '- - board - - btn-red btn-cream btn-green page lawn'.split(), 5, 2); mid = (.25, .25, .75, .7)
+    def shade(im, k): a = arr(im); a[..., :3] *= k; return img(a)
+    save('board', m['board'], 1240, 84)
+    save('btn-red', shade(calm(m['btn-red'], mid, .4), .9), 300); save('btn-green', shade(calm(m['btn-green'], mid, .4), .84), 300)
+    save('btn-cream', calm(paper(m['btn-cream']), mid, .4), 300); save('page', calm(paper(m['page']), mid, .4), 240); save('lawn', calm(m['lawn'], (.2, .2, .8, .7), .55), 240)
 
 
 def wide():
@@ -176,7 +196,7 @@ def wide():
 
 
 if __name__ == '__main__':
-    gut = belly(); trays(); small(); wide()
+    gut = belly(); trays(); small(); wide(); menu()
     ts = ROOT / 'src/ui/pictures.ts'; text = ts.read_text()
     block = 'export const PROPS = ' + re.sub(r'"([a-z]+)":', r'\1:', json.dumps({k: list(v) for k, v in sizes.items()})).replace('"', "'") + ' as const\nexport const GUT = ' + re.sub(r'"([a-z]+)":', r'\1:', json.dumps(gut)).replace('"', "'") + '\n'
     if '// предметы:' in text: ts.write_text(re.sub(r'(// предметы:.*?\n).*?(// конец предметов)', lambda m: m[1] + block + m[2], text, flags=re.S))

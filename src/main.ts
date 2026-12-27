@@ -14,7 +14,7 @@ import { newsCard } from './ui/cards.ts'
 import { h } from './ui/dom.ts'
 import { Guide } from './ui/guide.ts'
 import { News, openNews } from './ui/news.ts'
-import { foodReady } from './ui/pictures.ts'
+import { foodReady, propsReady } from './ui/pictures.ts'
 import { Screens } from './ui/screens.ts'
 
 /** Улица за меню. */
@@ -23,7 +23,7 @@ const street = (): Block[] => [['apple', 'bakery'], ['mushroom', 'butcher'], ['h
 async function start() {
   // Без WebGL здесь будет ошибка, и заставка объяснит, что делать.
   const stage = new Stage(document.querySelector<HTMLCanvasElement>('#scene')!, { background: null, ambient: 0.42, exposure: 0.95, sun: { position: [-5, 12, 9], intensity: 1.9, area: 16 } })
-  const models = new Models(), coming = Promise.all([models.load(Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './'))), foodReady()])
+  const models = new Models(), coming = Promise.all([models.load(Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './'))), foodReady(), propsReady()])
   const root = document.querySelector<HTMLElement>('#ui')!, screens = new Screens(root), line = new Timeline<Event>(stage), guide = new Guide(), news = new News((card) => openNews(screens, card))
   let play: Play | null = null, world: { field: Field; beast: Beast } | null = null
   // Модели приехали: за меню уже лежит Обжора, а перед ним его обед.

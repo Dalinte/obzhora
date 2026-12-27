@@ -9,7 +9,7 @@ button,[role=button],a,label,select,input[type=range],input[type=checkbox]{curso
 button:disabled,[aria-disabled=true]{cursor:not-allowed}
 :focus-visible{outline:3px solid #ffd76a;outline-offset:3px;border-radius:6px}
 /* Экран берёт фокус сам, рамка вокруг всего окна не нужна. */
-.screen:focus{outline:none}
+.screen:focus{outline:none;border-radius:0}
 img{-webkit-user-drag:none}
 kbd{display:inline-block;margin-left:.6em;padding:.15em .55em .2em;border-radius:.35em;font-family:inherit;font-size:max(12px,.55em);font-weight:600;line-height:1.2;vertical-align:.18em;box-shadow:inset 0 0 0 1px currentColor;opacity:.65}
 /* Настройка «Меньше движения»: анимации сразу стоят в конце, бесконечные не мигают. */
@@ -30,7 +30,7 @@ p,h1,h2,h3{margin:0}
    --ok --ok-ink                           кнопка «Понятно» */
 .tips{position:fixed;left:0;top:0;z-index:90;display:flex;gap:.6rem;align-items:flex-start;pointer-events:none;opacity:0;transition:opacity .12s}
 .tips.on{opacity:1}
-.tip{max-width:24rem;padding:.9rem 1.1rem;background:var(--tip-bg,#2a2320);color:var(--tip-ink,#f6ead2);border-radius:.6rem;box-shadow:0 .4rem 1.4rem #0008}
+.tip{max-width:25rem;padding:1.15rem 1.4rem 1.2rem;background:var(--tip-bg,#2a2320);color:var(--tip-ink,#f6ead2);border-radius:.6rem;box-shadow:0 .4rem 1.4rem #0008}
 .tip-title{font-weight:700;margin-bottom:.25rem;font-size:max(15px,1.25rem);line-height:1.2}
 .tip p+p{margin-top:.35rem}
 .tip-foot{margin-top:.55rem;opacity:.75;font-size:max(13px,1rem)}
@@ -45,10 +45,10 @@ p,h1,h2,h3{margin:0}
 .tip-better>b::before{content:"";width:.8em;height:.95em;background:currentColor;clip-path:polygon(50% 0,100% 52%,70% 52%,70% 100%,30% 100%,30% 52%,0 52%)}
 
 /* Мышь проходит сквозь подсказку обучения к игре, ловит её только кнопка. */
-.hint{position:fixed;left:0;top:0;z-index:80;max-width:27rem;padding:1rem 1.4rem;background:var(--hint-bg,#fff4d9);color:var(--hint-ink,#3a2a18);border-radius:.8rem;box-shadow:0 .5rem 1.8rem #0009;font-size:max(16px,1.45rem);line-height:1.25;text-wrap:balance;opacity:0;pointer-events:none;transition:opacity .2s}
+.hint{position:fixed;left:0;top:0;z-index:80;max-width:29rem;padding:1.6rem 1.9rem;background:var(--hint-bg,#fff4d9);color:var(--hint-ink,#3a2a18);border-radius:.8rem;box-shadow:0 .5rem 1.8rem #0009;font-size:max(16px,1.45rem);line-height:1.25;text-align:center;text-wrap:balance;opacity:0;pointer-events:none;transition:opacity .2s}
 .hint.on{opacity:1}.hint.on button{pointer-events:auto}
 .hint .term{color:var(--hint-term,#a5561a)}
-.hint::after{content:"";position:absolute;left:var(--tail,50%);width:1.2rem;height:1.2rem;margin-left:-.6rem;background:inherit;rotate:45deg}
+.hint::after{content:"";position:absolute;left:var(--tail,50%);width:1.5rem;height:1.5rem;margin-left:-.75rem;border-radius:.35rem;background:var(--hint-tail,inherit);rotate:45deg}
 .hint[data-side=top]::after{bottom:-.5rem}.hint[data-side=bottom]::after{top:-.5rem}
 .hint[data-side=left]::after,.hint[data-side=right]::after{left:-.5rem;top:var(--tail,50%);margin:-.6rem 0 0}.hint[data-side=left]::after{left:auto;right:-.5rem}
 .hint[data-side=none]::after{display:none}
@@ -63,9 +63,9 @@ p,h1,h2,h3{margin:0}
 .screen{position:fixed;inset:0;z-index:50;opacity:0;transition:opacity .24s}.screen.on{opacity:1}
 
 .news{display:grid;place-items:center;background:var(--news-shade,#06080dcc)}
-.news-card{position:relative;display:grid;justify-items:center;gap:1.1rem;width:41rem;max-width:calc(100vw - 4rem);padding:3.2rem 2.4rem 1.7rem;border-radius:1rem;text-align:center;color:var(--news-ink,#3a2a18);background:var(--news-bg,#fff4d9);box-shadow:0 1.2rem 3rem #000b;scale:.88;transition:scale .3s cubic-bezier(.25,1.45,.5,1)}
+.news-card{position:relative;display:grid;justify-items:center;gap:1.1rem;width:41rem;max-width:calc(100vw - 4rem);padding:3.6rem 3rem 2.4rem;border-radius:1rem;text-align:center;color:var(--news-ink,#3a2a18);background:var(--news-bg,#fff4d9);box-shadow:0 1.2rem 3rem #000b;scale:.88;transition:scale .3s cubic-bezier(.25,1.45,.5,1)}
 .news.on .news-card{scale:1}
-.news-ribbon{position:absolute;top:0;translate:0 -50%;padding:.25em 1.3em .35em;border-radius:.3em;font-size:max(18px,1.9rem);line-height:1.1;color:var(--news-ribbon-ink,#fff);background:var(--news-ribbon,#b8432f);box-shadow:0 .25rem .6rem #0007}
+.news-ribbon{position:absolute;top:.4rem;translate:0 -50%;height:4rem;padding:.6rem 3.8rem 0;white-space:nowrap;font-size:max(18px,1.9rem);line-height:1.2;color:var(--news-ribbon-ink,#fff);background:var(--news-ribbon,#b8432f);box-shadow:0 .25rem .6rem #0007}
 .news-title{display:flex;align-items:center;gap:1rem;font-size:max(26px,3.2rem);line-height:1.05}
 .news-icon{display:grid;place-items:center;width:4.6rem;height:4.6rem}.news-icon>*{max-width:100%;max-height:100%}
 /* Место сценки: 1cqh это сотая доля её высоты, поэтому на любом экране она одинаковая. */

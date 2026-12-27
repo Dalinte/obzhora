@@ -66,7 +66,7 @@ export class Signs {
       for (const [id, el] of s.houses) if (!live.has(id)) { el.remove(); s.houses.delete(id) }
       for (const x of b.plots) if (x) {
         let el = s.houses.get(x.id); if (!el) { s.houses.set(x.id, el = h('div', { class: 'pill', 'data-keep': '1' })); this.el.append(el) }
-        el.replaceChildren(...(buildingOf(x.kind).product ? [String(x.satiety), leg(), arrow(step(x.id))] : [scheme(x.kind, x.level)]).filter((q): q is HTMLElement => q !== null), ...(x.level > 1 ? [h('sup', null, '★'.repeat(x.level - 1))] : []))
+        el.replaceChildren(...(buildingOf(x.kind).product ? [String(x.satiety), leg(), arrow(step(x.id))] : [scheme(x.kind, x.level)]).filter((q): q is HTMLElement => q !== null), ...(x.level > 1 ? [h('sup', null, Array.from({ length: x.level - 1 }, () => icon('star')))] : []))
       }
     })
     this.el.classList.toggle('quiet', v.quiet); this.place()

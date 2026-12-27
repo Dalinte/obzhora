@@ -14,11 +14,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-CELL, COLS, FILL = 192, 8, 184  # клетка листа, картинок в строке, до какого размера растёт предмет
+CELL, COLS, FILL = 176, 8, 168  # клетка листа, картинок в строке, до какого размера растёт предмет
 SHEETS = {  # порядок клеток слева направо, сверху вниз; «-» значит, что этот рисунок не нужен
     'food-1': 'charlotte julienne fishchips roast pirozhki gingerbread honeycheese cheesecake berrycream pizza mushroomsoup ukha vareniki crumbs cloche clocheBad',
     'food-2': 'ribs medovik strawberrycake fritters goulash stroganoff frenchmeat unknown spoon cloth salt grater ice wild - gift',
     'food-3': 'apple bread meat cheese fish milk onion mushroom honey potato berry leg fire ash gate plate',
+    'icons': 'upgrade star wagon lock back book gear slow fast yes no build - wagonPale - -',
 }
 SMALL = 'sign cloud card ribbonNew ribbonUp label tag hunger frame'.split()  # лист предметов 3×3, остальное с него берёт tools/props.py
 DISHES = 'charlotte stroganoff julienne fishchips roast pirozhki gingerbread honeycheese cheesecake berrycream pizza frenchmeat mushroomsoup ukha vareniki goulash ribs medovik strawberrycake fritters unknown'.split()
@@ -115,7 +116,7 @@ def build():
     for i, k in enumerate(keys):
         cells[k] = place(k, all_[k]); sheet.paste(cells[k], (i % COLS * CELL, i // COLS * CELL))
     out = ROOT / 'public/ui/food.webp'
-    for q in range(90, 40, -4):
+    for q in range(90, 40, -2):
         sheet.save(out, quality=q, alpha_quality=80, method=6)
         if out.stat().st_size < 300_000: break
     ts = ROOT / 'src/ui/pictures.ts'

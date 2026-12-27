@@ -5,6 +5,7 @@ import type { BuildingId, DishId, State } from '../core/types.ts'
 import { tempo } from '../app/settings.ts'
 import { h, plural } from './dom.ts'
 import { dishPic, icon, type IconName, productPic, toolPic } from './icons.ts'
+import { GUT, prop } from './pictures.ts'
 import { tip } from './tip.ts'
 
 export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void; refresh(): void }
@@ -19,8 +20,8 @@ export function scheme(kind: BuildingId, level = 1): HTMLElement | null {
   return h('span', { class: 'scheme' }, h('b', null, on), e.when === 'turn' ? arrow(n) : h('b', { class: 'plus' }, `+${n}`), h('span', null, { around: 'рядом', next: 'следующему', city: 'всем', block: 'тут', self: '', beast: '' }[e.who]))
 }
 
-/** Высоты в рисунке живота: дно и место, куда доходит полный живот. */
-const FLOOR = 322, CEIL = 100
+/** Высоты в рисунке живота: дно и место, куда доходит полный живот. Чуть выше плеч: уровень заходит в горлышко, и чертам просторнее. */
+const FLOOR = GUT.floor, CEIL = GUT.ceil - 36, TALL = GUT.height
 export class Hud {
   readonly el: HTMLElement
   readonly bellyEl: HTMLElement
@@ -38,14 +39,13 @@ export class Hud {
   private noteTimer = 0
   constructor(root: HTMLElement, act: Actions, pics: Map<string, string>) {
     this.act = act; this.pics = pics
-    this.bellyEl = h('div', { class: 'belly', 'data-keep': '3', role: 'img' }); this.bellyEl.innerHTML = `
-<svg viewBox="0 0 300 360"><defs><clipPath id="gut"><path id="gutp" d="M176 22 h52 c-4 40 6 62 26 92 c30 46 26 118 -14 156 c-34 32 -84 34 -122 24 c-22 -6 -34 6 -36 28 l-2 14 h-44 l2 -30 c2 -22 12 -34 10 -58 c-6 -66 22 -112 78 -126 c36 -10 50 -44 50 -100z"/></clipPath>
-<pattern id="stripes" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="16" height="16" fill="#f8d58a"/><rect width="8" height="16" fill="#f5a94a"/></pattern></defs>
-<path d="M18 350 V26 H214 M18 60 L52 26 M214 26 v10" fill="none" stroke="#7a3f25" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-<use href="#gutp" fill="#dfeaf4" fill-opacity=".62"/><g clip-path="url(#gut)"><rect class="plan" x="0" width="300" y="0" height="400" fill="url(#stripes)"/><rect class="food" x="0" width="300" y="0" height="400" fill="#f08a24"/><g class="lines"></g></g>
-<use href="#gutp" fill="none" stroke="#d58a5a" stroke-width="11"/><path d="M206 60 c0 34 6 54 24 82" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".7"/><rect x="166" y="8" width="72" height="24" rx="10" fill="#e7a06c"/></svg><b class="now"></b><b class="tag" data-keep="3"></b>`
+    // Стойка сзади, за стеклом уровень по контуру внутренности, спереди стекло с бликами.
+    const gut = h('div', { class: 'gut' }); gut.innerHTML = `<svg viewBox="0 0 ${GUT.width} ${GUT.height}"><defs><clipPath id="gut"><path d="${GUT.path}"/></clipPath>
+<pattern id="stripes" width="30" height="30" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="30" height="30" fill="#f8d58a"/><rect width="15" height="30" fill="#f5a94a"/></pattern></defs>
+<path d="${GUT.path}" fill="${GUT.tint}" fill-opacity=".72"/><g clip-path="url(#gut)"><rect class="plan" width="${GUT.width}" height="700" fill="url(#stripes)"/><rect class="food" width="${GUT.width}" height="700" fill="#f08a24"/><g class="lines"></g></g></svg>`
+    this.bellyEl = h('div', { class: 'belly', 'data-keep': '3', role: 'img' }, prop('belly-stand'), gut, prop('belly-glass'), h('b', { class: 'now' }), h('b', { class: 'tag', 'data-keep': '3' }))
     this.orderEl = h('div', { class: 'order', hidden: true }); this.roadEl = h('div', { class: 'road', 'data-keep': '2' }); this.traysEl = h('div', { class: 'trays' })
-    this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, h('i', { class: 'dome' }), h('span', null, 'К обеду'))
+    this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, prop('bell-base'), h('i', { class: 'dome' }, prop('bell-dome')), h('span', null, 'К обеду'))
     const side = (name: IconName, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))
     this.undoEl = side('back', 'Вернуть здание на поднос', act.undo); this.speedEl = side('fast', 'Скорость показа', act.speed)
     this.crumbsEl = h('button', { class: 'crumbs', type: 'button', hidden: true, onclick: () => act.refresh() })
@@ -64,15 +64,16 @@ export class Hud {
     move('.food', now); move('.plan', Math.max(now, after))
     // Вторая и третья черта появляются, только когда сытости уже хватает на столько обедов: пустой пунктир ничего не говорит.
     const marks = Array.from({ length: Math.max(1, Math.min(6, Math.floor(Math.max(now, after) / hunger))) }, (_, i) => (i + 1) * hunger)
-    this.bellyEl.querySelector('.lines')!.innerHTML = marks.map((m, i) => `<path d="M0 ${y(m)} H300" stroke="#c8321f" stroke-width="${i ? 5 : 8}" ${i ? 'stroke-dasharray="16 10"' : ''} opacity="${i ? 0.75 : 1}"/>`).join('')
-    const n = this.bellyEl.querySelector<HTMLElement>('.now')!, tag = this.bellyEl.querySelector<HTMLElement>('.tag')!, pc = (v: number) => `${(v / 360) * 100}%`
-    n.textContent = now > 0 ? String(now) : ''; n.style.top = pc(Math.min(FLOOR - 46, (y(now) + FLOOR) / 2)); tag.replaceChildren(icon('hunger'), String(hunger)); tag.style.top = pc(y(hunger))
+    this.bellyEl.querySelector('.lines')!.innerHTML = marks.map((m, i) => `<path d="M0 ${y(m)} H${GUT.width}" stroke="#c8321f" stroke-width="${i ? 8 : 12}" ${i ? 'stroke-dasharray="26 16"' : ''} opacity="${i ? 0.75 : 1}"/>`).join('')
+    const n = this.bellyEl.querySelector<HTMLElement>('.now')!, tag = this.bellyEl.querySelector<HTMLElement>('.tag')!, pc = (v: number) => `${(v / TALL) * 100}%`
+    n.textContent = now > 0 ? String(now) : ''; n.style.top = pc(Math.min(FLOOR - 62, (y(now) + FLOOR) / 2)); tag.replaceChildren(icon('hunger'), String(hunger)); tag.style.top = pc(y(hunger))
     for (const e of this.bellyEl.querySelectorAll('.more')) e.remove()
-    for (const [i, m] of marks.entries()) if (i) this.bellyEl.append(h('b', { class: 'more', style: { top: pc(y(m)) } }, `${i + 1} ${plural(i + 1, 'обед', 'обеда', 'обедов')}`))
+    // Подписана только верхняя черта: на сколько обедов хватит всего. Подписи у каждой слипались бы с биркой голода.
+    const last = marks.length; if (last > 1) this.bellyEl.append(h('b', { class: 'more', style: { top: pc(y(marks.at(-1)!)) } }, `${last} ${plural(last, 'обед', 'обеда', 'обедов')}`))
     this.bellyEl.classList.toggle('short', after < hunger); this.bellyEl.classList.toggle('danger', !!o.caught)
     this.bellyEl.setAttribute('aria-label', `В животе ${now}, голод ${hunger}, после обеда будет ${after}`)
   }
-  bellyPoint() { const r = this.bellyEl.getBoundingClientRect(); return { x: r.x + r.width * 0.52, y: r.y + r.height * 0.6 } }
+  bellyPoint() { const r = this.bellyEl.getBoundingClientRect(); return { x: r.x + r.width * 0.64, y: r.y + r.height * 0.66 } }
 
   /** Полоса раундов: тарелка всегда ход, костёр всегда раунд. Погасший костёр пройден. */
   road(s: State, playing = false) {
@@ -88,16 +89,16 @@ export class Hud {
   }
   holeEl() { return this.roadEl.querySelector('.turns .hole') }
   order(dish: DishId | null, known: boolean) {
-    this.orderEl.hidden = !dish; if (dish) this.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, dishPic(dish, true))), h('u'), h('u')); this.orderEl.classList.toggle('unknown', !known)
+    this.orderEl.hidden = !dish; if (dish) this.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, dishPic(dish, true)))); this.orderEl.classList.toggle('unknown', !known)
   }
 
   /** Подносы. dealt: что лежало в начале хода, чтобы закрытый поднос не спутать с пустым. */
   trays(s: State, dealt: readonly (BuildingId | null)[], hand: number | null, marks: { fresh: ReadonlySet<BuildingId>; better: ReadonlySet<BuildingId> }) {
     this.traysEl.replaceChildren(...dealt.map((was, i) => {
       const kind = s.phase === 'build' ? s.trays[i] ?? null : null, b = kind ? buildingOf(kind) : null, grow = b?.effects.find((e) => e.when === 'turn' && e.who === 'self'), n = grow && 'satiety' in grow.give ? grow.give.satiety : 0
-      if (!b) return h('div', { class: `tray ${was && s.phase === 'build' ? 'taken' : 'shut'}` }, h('i', { class: 'lid' }), h('i', { class: 'dish' }))
+      if (!b) return h('div', { class: `tray ${was && s.phase === 'build' ? 'taken' : 'shut'}` }, prop(was && s.phase === 'build' ? 'tray-open' : 'tray-shut'))
       return h('button', { class: `tray ${hand === i ? 'held' : ''} ${s.builds ? '' : 'rest'}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': s.builds ? null : 'true', onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
-        h('i', { class: 'lid' }), h('i', { class: 'dish' }), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение'),
+        prop('tray-open'), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение'),
         h('span', { class: 'label' }, h('b', null, b.name), h('span', null, b.product ? [String(b.satiety), leg(), arrow(n)] : scheme(kind!))))
     }))
   }

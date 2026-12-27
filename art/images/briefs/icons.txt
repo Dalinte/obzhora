@@ -1,0 +1,28 @@
+Handmade modeling-clay (plasticine) from a stop-motion cartoon. Chunky rounded shapes, visible fingerprints and soft tool marks, matte clay with gentle glow in thin parts, no outlines. Warm late-morning light from the upper left, soft warm shading on the objects themselves. Saturated appetising colours: brick red, honey yellow, cream, grass green, golden brown crust. Friendly, funny, cosy, very tasty. No letters, no words, no numbers, no signs.
+
+VERY IMPORTANT, the look: this is toy food sculpted by hand from coloured plasticine, NOT realistic food and NOT a food photo. Smooth simplified lumps of flat solid coloured clay, puffy and rounded like a marshmallow, soft fingerprint dents, each ingredient is one plain clay piece in one or two bright cheerful colours. No pores, no fibres, no grain, no realistic crust, no tiny crumbs, no wet photographic gloss, no greyish brown: colours are clean, bright and sunny like in the attached game screen.
+
+A sprite sheet: exactly 16 separate objects in a strict grid, 4 columns by 4 rows, square image, all cells equal. Transparent background (real alpha), nothing between the objects: no table, no cell borders, no floor, no cast shadows on the background. Every object is centred in its own cell, all objects have the same apparent size and fill about 80 percent of the cell, with clear empty space around, nothing touches or crosses a cell edge. Every object must be recognised at 40 pixels: one or two big clear features, exaggerated size of the main food, few big pieces instead of many small ones, clean silhouette. No steam, no sparkles, no cutlery, no faces.
+
+The attached sheet of food and signs is the previous sheet of the same set: same clay, same light, same bold simple pieces. This time NO plates and NO food: these are interface icons, shown very small, about 22 to 60 pixels, so each is ONE big simple thick shape with an unmistakable silhouette, seen flat from the front, no tiny details. Reading order, left to right, top to bottom:
+
+Row 1
+1. Upgrade: a chunky hammer with a silver-grey head and a brown wooden handle, and next to it a big thick bright grass-green arrow pointing straight UP.
+2. Star: one fat puffy five-pointed honey-yellow star.
+3. Wagon: a small brown wooden cart, side view, two big round wheels, an orange-yellow flame in a bowl on top.
+4. Padlock: one fat closed brass padlock with a thick silver shackle and a dark keyhole.
+Row 2, all in the same pale cream parchment clay colour #FDF0D2:
+5. Back arrow: one very thick cream arrow curving back and pointing to the LEFT (undo).
+6. Book: one open cream book, front view, two thick blank pages, thin brown cover edge.
+7. Gear: one fat cream gear with eight rounded teeth and a round hole in the middle.
+8. Play: one fat cream rounded triangle pointing to the RIGHT.
+Row 3
+9. Fast forward: two fat cream rounded triangles side by side, both pointing to the RIGHT.
+10. Green check mark: one very thick grass-green tick.
+11. Red cross: one very thick brick-red X shape made of two crossed bars.
+12. Plain hammer: a chunky hammer with a silver-grey head and a brown wooden handle, standing diagonally, no arrow.
+Row 4
+13. Bite mark: a round golden cookie-like cream biscuit with one big bite taken out of its right side.
+14. White wagon silhouette: the same cart as number 3 but completely in plain cream-white clay, one colour.
+15. Pointing hand: one chubby cream clay hand in a white cartoon glove, index finger pointing UP.
+16. Speech tail: a small rounded cream clay triangle pointing DOWN.
