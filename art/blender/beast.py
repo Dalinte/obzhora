@@ -17,9 +17,9 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'publ
 RAD = math.pi / 180
 
 PAINT = {
-    'head': '#b6d9a8', 'back': '#87b995', 'paw': '#bcd49a', 'belly': '#f3dfa6', 'lip': '#8a4a3c', 'cheek': '#fb9285', 'knob': '#fbd04c',
-    'mouth': '#a23c38', 'deep': '#4e1517', 'tongue': '#f2776f', 'groove': '#d2504f', 'eye': '#fff5e2', 'dark': '#4a2616', 'toe': '#9a5a3e',
-    'wing': '#8cc096', 'skin': '#fbe8c2', 'rib': '#f6dcab', 'spark': '#fff8e8',
+    'head': '#b6d9a8', 'back': '#8ebd92', 'paw': '#bcd49a', 'belly': '#f3dfa6', 'lip': '#8a4a3c', 'cheek': '#fb9285', 'knob': '#ffdf62',
+    'mouth': '#9c443f', 'deep': '#4e1517', 'tongue': '#f2776f', 'groove': '#d2504f', 'eye': '#fff5e2', 'dark': '#4a2616', 'toe': '#9a5a3e',
+    'wing': '#93c395', 'skin': '#fbe8c2', 'rib': '#f6dcab', 'spark': '#fff8e8',
 }
 
 
@@ -154,17 +154,26 @@ def curve(points, n):
 # --- голова ------------------------------------------------------------------
 # Направления от середины головы записаны на развёртке вокруг пасти: (вбок, вверх) в градусах от оси рта.
 SECTORS = 42
-ANGLES = 2 * math.pi * (np.arange(SECTORS) + .5) / SECTORS
+EYE = (23, 51.5); R_EYE = .305      # где глаз на развёртке и его радиус
+_even = 2 * math.pi * (np.arange(SECTORS) + .5) / SECTORS
+ANGLES = _even + .30 * np.cos(_even)      # у верхней губы сектора чаще: там волна
+
+
+def sector(degrees):
+    """Номер сектора (дробный) по углу вокруг рта."""
+    a = np.concatenate([[ANGLES[-1] - 2 * math.pi], ANGLES, [ANGLES[0] + 2 * math.pi]]); return float(np.interp(degrees * RAD % (2 * math.pi), a, np.arange(-1, SECTORS + 1))) % SECTORS
+
+
 HEAD = np.array([0, 1.30, 0.0])
 
 # wide, up, low: полуширина рта, верх и низ. mid: где середина. smile: насколько подняты углы. dip: ложбинка под носом. both: идёт ли за ней нижняя губа.
 # box: углы рта полнее круга. size: полуоси головы, drop: насколько отвисла челюсть. lip: толщина губы. deep: глубина пасти.
-BASE = dict(wide=43, up=37, low=49, mid=-3, smile=0, dip=7, both=0, box=.94, size=(1.25, 1.20, 1.18), drop=.16, lip=.085, deep=.98, snout=.13, puff=(0, 0), grind=0, brow=0)
-SHUT = dict(BASE, wide=47, up=4.6, low=6.4, mid=-9, smile=17, dip=4.5, both=1, box=1, size=(1.27, 1.16, 1.18), drop=-.03, lip=.066, deep=.5, snout=.10)
+BASE = dict(wide=44, up=39, low=51, mid=-3, smile=0, dip=7.5, both=0, box=.94, size=(1.25, 1.20, 1.18), drop=.16, lip=.058, deep=.98, snout=.13, puff=(0, 0), grind=0, brow=0, socket=1)
+SHUT = dict(BASE, wide=47, up=4.6, low=6.4, mid=-9, smile=17, dip=4.5, both=1, box=1, size=(1.27, 1.16, 1.18), drop=-.03, lip=.055, deep=.5, snout=.10)
 FACES = {
     'shut': SHUT,
-    'wide': dict(BASE, wide=61, up=52, low=63, mid=-4, dip=5, box=.82, size=(1.40, 1.30, 1.10), drop=.26, lip=.10, deep=.74, snout=.09, brow=.10),
-    'oh': dict(BASE, wide=21, up=20, low=25, mid=-10, dip=1, box=1, size=(1.22, 1.22, 1.20), drop=.07, lip=.10, deep=.9, snout=.13),
+    'wide': dict(BASE, wide=61, up=52, low=63, mid=-4, dip=5, box=.82, size=(1.40, 1.30, 1.10), drop=.26, lip=.07, deep=.74, snout=.09, brow=.10),
+    'oh': dict(BASE, wide=21, up=20, low=25, mid=-10, dip=1, box=1, size=(1.22, 1.22, 1.20), drop=.07, lip=.07, deep=.9, snout=.13),
     'sad': dict(SHUT, wide=34, smile=-15, mid=-12, dip=-3, size=(1.25, 1.16, 1.18), snout=.09),
     'puffL': dict(SHUT, puff=(1, 0), wide=38, smile=8),
     'puffR': dict(SHUT, puff=(0, 1), wide=38, smile=8),
@@ -188,7 +197,7 @@ def skin(uv, e):
     sx, sy, sz = e['size']; down = step(.1, -1, y)
     # Груша: внизу у щёк голова шире, макушка чуть приплюснута, челюсть отвисает вниз.
     r = np.stack([x * sx * (1 + .07 * step(.55, -.35, y)), y * sy * (1 + e['drop'] * down) * (1 - .05 * step(.55, 1, y)), z * sz], -1)
-    push = e['snout'] * bell(u, 19) * bell(v - 34, 15) + .05 * (bell(u - 27, 15) + bell(u + 27, 15)) * bell(v - 55, 15) + e['brow'] * bell(v - 62, 20) * bell(u, 50)
+    push = e['snout'] * bell(u, 19) * bell(v - 34, 15) - .085 * (bell(np.hypot(u - EYE[0], v - EYE[1]), 13) + bell(np.hypot(u + EYE[0], v - EYE[1]), 13)) * e['socket'] + e['brow'] * bell(v - 62, 20) * bell(u, 50)
     for side, k in zip((1, -1), e['puff']): push = push + k * .42 * bell(u - side * 72, 32) * bell(v + 10, 32) + k * .08 * bell(u - side * 38, 26) * bell(v + 22, 24)
     r = r + d * push[..., None]
     return r + np.array([e['grind'] * .08, 0, 0]) * (step(-.05, -.75, y) * step(-.2, .5, z))[..., None]
@@ -214,7 +223,7 @@ def head(e):
     rows += roll; cut = len(rows) - len(ROLL) + 1
     back = 180 * np.stack([np.cos(ANGLES), np.sin(ANGLES)], 1)
     for w in WEIGHTS:
-        uv = R + (back - R) * w; p = skin(uv, e); far = np.linalg.norm(p - crest, axis=1); rows.append(p + unit(p) * (.028 * bell(far, .16) * min(1, w * 26))[:, None])
+        uv = R + (back - R) * w; p = skin(uv, e); far = np.linalg.norm(p - crest, axis=1); rows.append(p + unit(p) * (.012 * bell(far, .14) * min(1, w * 26))[:, None])
     return np.array(rows), cut
 
 
@@ -264,24 +273,23 @@ def chin(b):
 def build_jaw(rows, shapes, cut):
     """Кремовая челюсть: лепёшка пластилина поверх зелёной головы. Облегает губу и сходит на нет под подбородком."""
     # Строки и столбцы сгущаются к краю: там лепёшка круто уходит под зелёное, и граница ровная.
-    A = np.concatenate([[-1, -.97, -.92], np.linspace(-.83, .83, 14), [.92, .97, 1]]); B = np.array([0, .04, .11, .20, .32, .46, .60, .74, .87, .955, 1]); last = cut + 13.4
-    drop = lambda t: np.interp(t, [0, .02, .06, .13], [-.05, -.004, .034, .046])
+    A = np.concatenate([[-1, -.97, -.92], np.linspace(-.83, .83, 14), [.92, .97, 1]]); B = np.array([0, .025, .055, .095, .15, .22, .33, .46, .60, .74, .87, .955, 1]); last = cut + 13.4
+    drop = lambda t: np.interp(t, [0, .02, .06, .13], [-.05, -.004, .028, .042])
     def patch(g):
         du = np.roll(g, -1, 1) - np.roll(g, 1, 1); dv = np.gradient(g, axis=0); nor = unit(np.cross(dv, du)); out = np.empty((len(B), len(A), 3))
         for i, b in enumerate(B):
             ring = cut - .4 + (last - cut + .4) * b ** 1.2; wide = chin(b); r0 = min(int(ring), len(g) - 2); fr = ring - r0
             for j, a in enumerate(A):
-                sec = ((270 + wide * a) / 360 * SECTORS - .5) % SECTORS; s0 = int(sec); s1 = (s0 + 1) % SECTORS; fs = sec - s0
+                sec = sector(270 + wide * a); s0 = int(sec) % SECTORS; s1 = (s0 + 1) % SECTORS; fs = sec - s0
                 pick = lambda t: (t[r0, s0] * (1 - fs) + t[r0, s1] * fs) * (1 - fr) + (t[r0 + 1, s0] * (1 - fs) + t[r0 + 1, s1] * fs) * fr
                 out[i, j] = pick(g) + unit(pick(nor)) * drop(min((1 - abs(a)) * math.sqrt(wide / 80), 1 - b, b * 1.2 + .004))
         return out
     v, f = sheet(patch(rows), around=False, flip=True)
-    dark = np.repeat(np.interp(B, [0, .04, .11, .2], [.9, .75, .2, 0]), len(A))[:, None]; Part('jaw', parent='head', rough=0).add(v, f, lin('belly') * (1 - dark) + lin('lip') * dark, 0, {k: patch(s).reshape(-1, 3) for k, s in shapes.items()})
+    dark = np.repeat(np.interp(B, [0, .03, .08, .15], [.9, .7, .2, 0]), len(A))[:, None]; Part('jaw', parent='head', rough=0).add(v, f, lin('belly') * (1 - dark) + lin('lip') * dark, 0, {k: patch(s).reshape(-1, 3) for k, s in shapes.items()})
 
 
 # --- лицо --------------------------------------------------------------------
-EYE = (25.5, 54); R_EYE = .262
-SPOTS = {'eye': (EYE, .10, .46), 'brow': ((29, 77), .0, .30), 'cheek': ((60, 23), .055, .10), 'horn': ((23, 93), .05, 0)}
+SPOTS = {'eye': (EYE, .05, .40), 'brow': ((26, 75.5), .0, .30), 'cheek': ((55, 20), .055, .10), 'horn': ((24, 92), .05, 0)}
 
 
 def spots():
@@ -296,7 +304,7 @@ def spots():
     # Середина рта и нос: туда едет еда, оттуда капает и дуется пузырь.
     out['mouth'] = {}; out['nose'] = {}; out['lip'] = {}
     for face, e in {'open': BASE, **FACES}.items():
-        c = skin(rim(e), e).mean(0); p, n = spot(e, (7, 47)); out['mouth'][face] = [round(float(x), 4) for x in (*c, 0, 0, 0, 1)]; out['nose'][face] = [round(float(x), 4) for x in (*p, *quat(aim(n, .3)))]; q = skin(rim(e), e)[round(248 / 360 * SECTORS)]; out['lip'][face] = [round(float(x), 4) for x in (*(q + (0, 0, .07)), 0, 0, 0, 1)]
+        c = skin(rim(e), e).mean(0); p, n = spot(e, (7, 47)); out['mouth'][face] = [round(float(x), 4) for x in (*c, 0, 0, 0, 1)]; out['nose'][face] = [round(float(x), 4) for x in (*p, *quat(aim(n, .3)))]; q = skin(rim(e), e)[round(sector(248)) % SECTORS]; out['lip'][face] = [round(float(x), 4) for x in (*(q + (0, 0, .07)), 0, 0, 0, 1)]
     return out
 
 
@@ -305,18 +313,18 @@ def build_face(table):
         at = lambda what: table[what + side]['open'][:3]
         eye = Part('eye' + side, at('eye'), 'head', extras={'flat': .66})
         # Глаз круглый, плоским его делает масштаб узла: зрачок скользит по выпуклости и не отрывается.
-        v, f = ball(R_EYE, sides=18, rows=5, cut=.62); eye_ball = Part('white' + side, (0, 0, 0), 'eye' + side, rough=.004, shade=.8); eye_ball.add(v, f, 'eye', .35)
-        pupil = Part('pupil' + side, (0, 0, 0), 'eye' + side, rough=0, shade=0); v, f = ball((.116, .122, .040), (0, 0, R_EYE * .965), sides=14, rows=4, cut=.62); pupil.add(v, f, 'dark', .75)
-        v, f = ball((.030, .030, .014), (-.040, .046, R_EYE * .965 + .033), sides=7, rows=2, cut=.6); pupil.add(v, f, 'spark', .5)
+        v, f = ball(R_EYE, sides=22, rows=4, cut=.60); eye_ball = Part('white' + side, (0, 0, 0), 'eye' + side, rough=.004, shade=.8); eye_ball.add(v, f, 'eye', .35)
+        pupil = Part('pupil' + side, (0, 0, 0), 'eye' + side, rough=0, shade=0); v, f = ball((.124, .134, .034), (0, 0, R_EYE * .965), sides=16, rows=4, cut=.62); pupil.add(v, f, 'dark', .75)
+        v, f = ball((.034, .034, .015), (-.044, .052, R_EYE * .965 + .026), sides=7, rows=2, cut=.6); pupil.add(v, f, 'spark', .5)
         for name, up in (('lid', 1), ('under', -1)):
             lid = Part(name + side, (0, 0, 0), 'eye' + side, rough=.004, shade=0); v, f = lid_shell(R_EYE, up); lid.add(v, f, 'head')
         # Зажмуренный глаз это дуга поверх закрытого века: радостный смотрит дугой вверх, спящий повёрнут вниз.
-        arc = [(math.cos(a) * .20, math.sin(a) * .17 - .085) for a in np.linspace(math.pi * .97, math.pi * .03, 9)]; arc = [(x, y, math.sqrt((R_EYE * 1.12) ** 2 - x * x - y * y)) for x, y in arc]
+        arc = [(math.cos(a) * .23, math.sin(a) * .19 - .095) for a in np.linspace(math.pi * .97, math.pi * .03, 9)]; arc = [(x, y, math.sqrt((R_EYE * 1.155) ** 2 - x * x - y * y)) for x, y in arc]
         v, f = rope(arc, .040 * (1 - .30 * np.abs(np.linspace(-1, 1, 9)) ** 3), 6, cap=1); Part('wink' + side, (0, 0, 0), 'eye' + side, rough=.003, shade=0).add(v, f, 'dark', .2)
         # Бровь длиннее к виску, к носу толще. Форма flat распрямляет её.
-        x = np.linspace(-1, 1, 9); bend = np.stack([x * .235, .085 * (1 - x ** 2) - .035, -.05 * x ** 2], 1); flat = np.stack([x * .235, 0 * x, -.05 * x ** 2], 1); thick = .056 * (1 - .28 * np.abs(x) ** 2.5)
+        x = np.linspace(-1, 1, 9); bend = np.stack([x * .25, .10 * (1 - x ** 2) - .04, -.05 * x ** 2], 1); flat = np.stack([x * .25, 0 * x, -.05 * x ** 2], 1); thick = .058 * (1 - .28 * np.abs(x) ** 2.5)
         v, f = rope(bend, thick, 7, cap=2); w, _ = rope(flat, thick, 7, cap=2); Part('brow' + side, at('brow'), 'head', rough=.006, shade=0).add(v, f, 'dark', .15, {'flat': w})
-        v, f = ball((.335, .275, .115), sides=18, rows=4, cut=.6); Part('cheek' + side, at('cheek'), 'head', rough=.01, shade=.5).add(v, f, 'cheek')
+        v, f = ball((.365, .30, .12), sides=22, rows=4, cut=.6); Part('cheek' + side, at('cheek'), 'head', rough=.01, shade=.5).add(v, f, 'cheek')
         horn(side, s, at('horn'))
     for name in ('mouth', 'nose', 'lip'): Part(name, table[name]['open'][:3], 'head')
     p, n = spot(BASE, (0, 92)); hook('forehead', p, n, 'head'); tongue()
@@ -329,7 +337,7 @@ def hook(name, at, n, parent):
 
 def lid_shell(r, up):
     """Веко: половина шара чуть больше глаза, край завёрнут валиком. Крутится вокруг X."""
-    rows, sides = [], 14; prof = [(1.0, -4), (1.06, -7.5), (1.12, -3), (1.12, 14), (1.11, 48), (1.11, 89.5)]
+    rows, sides = [], 14; prof = [(1.0, -4), (1.09, -7.5), (1.17, -3), (1.17, 14), (1.15, 48), (1.14, 89.5)]
     for k, lat in prof: a = lat * RAD; rows.append([(r * k * math.cos(a) * math.cos(t), up * r * k * math.sin(a), up * -r * k * math.cos(a) * math.sin(t)) for t in 2 * math.pi * np.arange(sides) / sides])
     return sheet(np.array(rows))
 
@@ -342,16 +350,16 @@ def horn(side, s, at):
 
 def tongue():
     """Язык: толстая лопата с горбом и мягкой ложбинкой. Формы: lick облизывает верхнюю губу, out высунут вперёд, ball убран внутрь."""
-    sides = 18; t = np.array([0, .07, .18, .32, .46, .60, .71, .80, .87, .93, .975, 1.0]); n = len(t); tip = np.sqrt(np.clip(1 - np.clip((t - .62) / .38, 0, 1) ** 2.4, 0, 1)); root = np.sqrt(np.clip(1 - np.clip((.2 - t) / .2, 0, 1) ** 2, 0, 1)); ends = np.maximum(tip * root, 3e-3)
-    def body(points, wide, thick, groove=.16):
+    sides = 17; t = np.array([0, .08, .20, .34, .47, .55, .60, .66, .76, .86, .93, .975, 1.0]); n = len(t); tip = np.sqrt(np.clip(1 - np.clip((t - .62) / .38, 0, 1) ** 2.4, 0, 1)); root = np.sqrt(np.clip(1 - np.clip((.2 - t) / .2, 0, 1) ** 2, 0, 1)); ends = np.maximum(tip * root, 3e-3)
+    def body(points, wide, thick, groove=.16, fold=0):
         fine = curve(points, 60); way = np.linspace(0, 1, 60); path = np.stack([np.interp(t, way, fine[:, k]) for k in range(3)], 1); d = np.stack([np.interp(t, way, np.gradient(fine, axis=0)[:, k]) for k in range(3)], 1); d = unit(d); rows = []
         for i, (p, q, k) in enumerate(zip(path, d, ends)):
             nor = unit(np.cross(q, np.array([1.0, 0, 0]))); nor = -nor if nor @ np.array([0, 1, -.6]) < 0 else nor; w, h = np.interp(t[i], np.linspace(0, 1, len(wide)), wide) * k, np.interp(t[i], np.linspace(0, 1, len(thick)), thick) * k ** .75; row = []
             for j in range(sides):
-                a = math.pi / 2 + 2 * math.pi * j / sides; x, y = math.cos(a), math.sin(a); up = max(0, y); row.append(p + np.array([1.0, 0, 0]) * x * w + nor * (y * h * (1 - groove * bell(x, .30) * up * step(.02, .3, t[i]) * (1 - step(.72, .98, t[i])))))
+                a = math.pi / 2 + 2 * math.pi * j / sides; x, y = math.cos(a), math.sin(a); up = max(0, y); row.append(p + np.array([1.0, 0, 0]) * x * w + nor * (y * h * (1 - groove * bell(x, .30) * up * step(.02, .3, t[i]) * (1 - step(.72, .98, t[i])) - fold * up * bell(t[i] - .60, .055))))
             rows.append(row)
         return np.array(rows)
-    rest = body([(0, -.70, -.62), (0, -.42, -.22), (0, -.40, .22), (0, -.66, .74)], [.46, .62, .66, .62], [.30, .44, .46, .34])
+    rest = body([(0, -.78, -.50), (0, -.60, -.14), (0, -.62, .26), (0, -.86, .72)], [.46, .62, .66, .60], [.30, .42, .40, .33], fold=.16)
     shapes = {
         'lick': body([(0, -.50, -.30), (0, -.50, .45), (0, -.16, 1.16), (0, .40, 1.34)], [.40, .40, .36, .31], [.24, .22, .15, .13]),
         'out': body([(0, -.46, -.40), (0, -.40, .30), (0, -.52, 1.00), (0, -1.00, 1.36)], [.42, .48, .48, .42], [.26, .26, .20, .15]),
@@ -359,7 +367,7 @@ def tongue():
     }
     v, f = sheet(rest); col = np.empty((n, sides, 3))
     for i in range(n):
-        for j in range(sides): a = math.pi / 2 + 2 * math.pi * j / sides; k = min(1, bell(math.cos(a), .26) * .5 * (math.sin(a) > 0) * (1 - step(.7, .95, t[i])) + .6 * (1 - step(.05, .5, t[i]))); col[i, j] = lin('tongue') * (1 - k) + lin('groove') * k
+        for j in range(sides): a = math.pi / 2 + 2 * math.pi * j / sides; k = min(1, bell(math.cos(a), .26) * .4 * (math.sin(a) > 0) * (1 - step(.7, .95, t[i])) + .6 * (1 - step(.05, .45, t[i])) + .55 * bell(t[i] - .60, .04) * (math.sin(a) > 0)); col[i, j] = lin('tongue') * (1 - k) + lin('groove') * k
     Part('tongue', (0, 0, 0), 'head', rough=.012, shade=.3).add(v, f, col.reshape(-1, 3), .3, {k: s.reshape(-1, 3) for k, s in shapes.items()})
 
 
@@ -376,52 +384,51 @@ def barrel(r, half, w, q, puff=0):
 
 def belt(w):
     """Докуда доходит кремовый живот: градусы от низа. Посередине сегмента выше, к складкам опускается."""
-    return (76 - 13 * np.abs(np.sin(w)) ** 2) * RAD
+    return (78 - 22 * np.sin(w) ** 2) * RAD
 
 
 def build_body():
     for i, (r, half, z) in enumerate(SEGMENTS, 1):
-        seg = Part(f'seg{i}', (0, r * .95, z), rough=.022); sides, rows, end = (24, 7, .93) if i < 4 else (18, 6, .93); tip = 1 if i == 5 else end
-        w = np.linspace(-math.asin(tip), math.asin(end) if i > 2 else .82 if i == 2 else .60, rows + 1)[:, None]; q = (2 * math.pi * (np.arange(sides) + .5) / sides)[None]; P = barrel(r, half, w, q)
-        if i == 1: P = np.concatenate([P, P[-1:] * (.80, .80, 0) + (0, 0, -.16), P[-1:] * (.56, .56, 0) + (0, 0, -.36), P[-1:] * 0 + (0, 0, -.40)]); w = np.concatenate([w, w[-3:]])
-        v, f = sheet(P)
+        seg = Part(f'seg{i}', (0, r * .95, z), rough=.02); sides, rows = (24, 8) if i < 4 else (18, 6)
+        w = np.linspace(-math.pi / 2 if i == 5 else -.86, .60 if i == 1 else .86, rows + (3 if i == 5 else 1))[:, None]; q = (2 * math.pi * (np.arange(sides) + .5) / sides)[None]; P, W = barrel(r, half, w, q), w
+        if i == 1: P = np.concatenate([P, P[-1:] * (.80, .80, 0) + (0, 0, -.16), P[-1:] * (.56, .56, 0) + (0, 0, -.36), P[-1:] * 0 + (0, 0, -.40)]); W = np.concatenate([w, np.full((3, 1), math.pi / 2)])
         # Зелёное под животом не видно никогда, поэтому его нет.
-        deep = (np.abs(np.angle(np.exp(1j * (q + math.pi / 2)))) < belt(w) - 9 * RAD).ravel(); seg.add(v, [t for t in f if not deep[list(t)].all()], 'back')
-        cols = np.concatenate([[-1, -.965, -.89], np.linspace(-.76, .76, 7 if i < 4 else 5), [.89, .965, 1]]); w = np.linspace(-math.asin(end), math.asin(end) if i > 1 else .60, rows + 1)[:, None]
-        puff = np.interp(1 - np.abs(cols), [0, .03, .08, .2], [-.05, .0, .034, .042])[None]; v, f = sheet(barrel(r, half, w, -math.pi / 2 + belt(w) * cols[None], puff), around=False); seg.add(v, f, 'belly')
+        v, f = sheet(P); deep = (np.abs(np.angle(np.exp(1j * (q + math.pi / 2)))) < belt(W) - 9 * RAD).ravel(); seg.add(v, [t for t in f if not deep[list(t)].all()], 'back')
+        cols = np.concatenate([[-1, -.97, -.90], np.linspace(-.76, .76, 6 if i < 4 else 5), [.90, .97, 1]])
+        puff = np.interp(1 - np.abs(cols), [0, .03, .09, .24], [-.05, .012, .036, .042])[None]; v, f = sheet(barrel(r, half, w, -math.pi / 2 + belt(w) * cols[None], puff), around=False); seg.add(v, f, 'belly')
         for s in (1, -1):
-            a = (30 if i % 2 else 17) * RAD; n = np.array([s * math.cos(a), math.sin(a), 0]); v, f = ball((.215, .24, .12), n * r * .965, aim(n, 0), sides=15 if i < 4 else 11, rows=3, cut=.54); seg.add(v, f, 'knob')
+            a = (30 if i % 2 else 17) * RAD; n = np.array([s * math.cos(a), math.sin(a), 0]); v, f = ball((.215, .24, .155), n * r * .955, aim(n, 0), sides=18 if i < 4 else 11, rows=3, cut=.52); seg.add(v, f, 'knob')
         if i == 2: hook('back', (0, r, 0), (0, 1, 0), 'seg2')
         if i == 3: hook('left', (r, .1, 0), (1, 0, 0), 'seg3'); hook('right', (-r, .1, 0), (-1, 0, 0), 'seg3')
         k = 1 - .07 * (i - 1); v, f = ball((.18 * k, .23 * k, .19 * k), (0, r * .955, -.02), turn(-90), sides=13, rows=4, cut=.56); seg.add(v, f, 'knob')
-    v, f = ball((1.04, 1.02, 1), sides=16, rows=8); Part('neck', (0, 1.26, -.3), rough=.02, shade=.35).add(v, f, 'back')
+    v, f = ball((1.04, 1.02, 1), sides=15, rows=6); Part('neck', (0, 1.26, -.3), rough=.02, shade=.35).add(v, f, 'back')
     r, half, z = SEGMENTS[-1]
     v, f = rope(curve([(0, 0, .15), (0, .06, -.12), (0, .22, -.36), (0, .42, -.46)], 5), np.interp(np.linspace(0, 1, 5), [0, .3, .75, 1], [.36, .33, .18, .15]), 10, up=(1, 0, 0), cap=1); tail = Part('tail', (0, r * .9, z - half * .62), rough=.012); tail.add(v, f, 'back')
     v, f = ball((.19, .19, .19), (0, .52, -.48), sides=10, rows=6); tail.add(v, f, 'knob'); hook('tail', (0, .71, -.48), (0, 1, 0), 'tail')
     for side, s in (('L', 1), ('R', -1)):
         paw(side, s); wing(side, s)
         for i in range(2, 6):
-            r, half, z = SEGMENTS[i - 1]; v, f = rope(curve([(0, .16, 0), (s * .10, -.04, .03), (s * .13, -.19, .10)], 4), [.17, .19, .18, .16], 8, up=(0, 0, 1), cap=2)
-            leg = Part(f'leg{i - 1}{side}', (s * r * .70, .33, z + .04), rough=.01); leg.add(v, f, 'paw', solid=True); v, f = ball((.115, .09, .08), (s * .15, -.235, .225), sides=7, rows=4); leg.add(v, f, 'toe')
+            r, half, z = SEGMENTS[i - 1]; v, f = rope(curve([(0, .16, 0), (s * .10, -.04, .03), (s * .13, -.19, .10)], 4), [.17, .19, .18, .16], 8, up=(0, 0, 1), cap=1)
+            leg = Part(f'leg{i - 1}{side}', (s * r * .70, .33, z + .04), rough=.01); leg.add(v, f, 'paw', solid=True); v, f = ball((.115, .09, .08), (s * .15, -.225, .215), sides=7, rows=4); leg.add(v, f, 'toe')
 
 
 def build_bits():
     """Мелочь вокруг зверя: крошка, капля слюны, пузырь из носа. Код показывает их, когда нужно."""
     v, f = ball((.075, .062, .07), sides=5, rows=4); Part('crumb', shade=0, rough=.03).add(v, f, '#ffffff')
     v, f = rope([(0, .10, 0), (0, .02, 0), (0, -.06, 0)], [.012, .045, .062], 7, cap=1); Part('drop', material='bubble', rough=0, shade=0).add(v, f, '#c2ebff')
-    v, f = ball(.5, (0, 0, .5), sides=14, rows=8); Part('bubble', material='bubble', rough=0, shade=0).add(v, f, '#c4e8fb')
+    v, f = ball(.5, (0, 0, .5), sides=12, rows=7); Part('bubble', material='bubble', rough=0, shade=0).add(v, f, '#c4e8fb')
 
 
 def paw(side, s):
     """Передняя лапа: толстая колбаса от плеча к ступне, три пальца шариками."""
-    p = Part('paw' + side, (s * 1.02, .84, .02), rough=.016); path = curve([(s * -.10, .06, -.12), (s * .12, -.12, .04), (s * .20, -.36, .20), (s * .20, -.50, .42)], 7)
-    v, f = rope(path, np.interp(np.linspace(0, 1, 7), [0, .3, .65, 1], [.38, .47, .43, .35]), 13, up=(1, 0, 0), cap=3); p.add(v, f, 'paw', solid=True)
-    for k in (-1, 0, 1): v, f = ball((.145, .15, .17), (s * .20 + k * .205, -.67, .66 - .075 * abs(k)), turn(6, k * 18), sides=9, rows=6); p.add(v, f, 'toe')
+    p = Part('paw' + side, (s * 1.02, .84, .02), rough=.016); path = curve([(s * -.12, .10, -.16), (s * .10, -.10, -.04), (s * .18, -.36, .14), (s * .19, -.53, .42)], 7)
+    v, f = rope(path, np.interp(np.linspace(0, 1, 7), [0, .3, .6, 1], [.36, .50, .47, .33]), 14, up=(1, 0, 0), cap=3); p.add(v, f, 'paw', solid=True)
+    for k in (-1, 0, 1): v, f = ball((.145, .15, .17), (s * .19 + k * .20, -.68, .66 - .075 * abs(k)), turn(6, k * 18), sides=9, rows=6); p.add(v, f, 'toe')
 
 
 def wing(side, s):
     """Крыло: зелёная рука Г-образно назад, под ней кремовая перепонка с тремя фестонами и двумя рёбрами. Чуть выгнуто наружу."""
-    w = Part('wing' + side, (s * .40, 2.32, -.90), rough=.008, shade=.6); bow = lambda y, z: s * (.10 * bell(z + .45, .7) * bell(y - .5, .6) + .10 * y)
+    w = Part('wing' + side, (s * .40, 2.30, -1.02), rough=.008, shade=.6); bow = lambda y, z: s * (.10 * bell(z + .45, .7) * bell(y - .5, .6) + .10 * y)
     line = lambda pts, k: np.array([(bow(y, z), y, z) for z, y in curve([(a, b, 0) for a, b in pts], k)[:, :2]])
     arm = line([(.00, -.20), (.10, .22), (.15, .60), (.02, .90), (-.36, 1.02), (-.80, .90), (-1.16, .60)], 14); v, f = rope(arm, np.interp(np.linspace(0, 1, 14), [0, .22, .42, .62, 1], [.14, .155, .195, .145, .05]), 8, up=(1, 0, 0), cap=2); w.add(v, f, 'wing')
     tip = [(-1.15, .59), (-.95, .48), (-.85, .18), (-.62, .26), (-.43, -.09), (-.23, .03), (-.05, -.24)]; low = []
@@ -450,14 +457,22 @@ def shade(rays=int(os.environ.get('RAYS', 72)), reach=.85, power=.62):
         if not p.v or not p.shade: continue
         V, N = p.V @ p.turn.T + p.world(), p.N @ p.turn.T; x = unit(np.cross(N, np.where(np.abs(N[:, 1:2]) < .9, (0, 1.0, 0), (1.0, 0, 0)))); y = np.cross(N, x)
         ways = dirs[None, :, :1] * x[:, None] + dirs[None, :, 1:2] * y[:, None] + dirs[None, :, 2:] * N[:, None]; from_ = V + N * .012
+        dark = np.zeros(len(V)); under = np.zeros(len(V), bool)
         for i in range(len(V)):
-            o, hit = Vector(from_[i]), 0
+            o, hit, close = Vector(from_[i]), 0, 0
             for d in ways[i].tolist():
                 q = tree.ray_cast(o, d, reach)[3]
-                if q is not None: hit += 1 - (q / reach) ** 1.5
-            k = 1 - power * p.shade * min(1, hit / rays * 1.15); c = p.C[i, :3]; m = c.max() or 1
-            # В тени пластилин не сереет, а густеет: цвет становится насыщеннее.
-            p.C[i, :3] = c * k * (c / m) ** ((1 - k) * .55)
+                if q is not None: hit += 1 - (q / reach) ** 1.5; close += q < .22
+            dark[i] = min(1, hit / rays * 1.15); under[i] = close > rays * .8
+        # Точка под щекой или шишкой не видна, но красит грань рядом. Ей отдаём тень соседей снаружи.
+        edges = np.vstack([p.F[:, [0, 1]], p.F[:, [1, 2]], p.F[:, [2, 0]]]); edges = np.vstack([edges, edges[:, ::-1]])
+        for _ in range(4):
+            use = edges[~under[edges[:, 1]] & under[edges[:, 0]]]
+            if not len(use): break
+            total, count = np.zeros(len(V)), np.zeros(len(V)); np.add.at(total, use[:, 0], dark[use[:, 1]]); np.add.at(count, use[:, 0], 1); done = count > 0; dark[done] = total[done] / count[done]; under[done] = False
+        k = (1 - power * p.shade * dark)[:, None]; c = p.C[:, :3]; m = np.maximum(c.max(1, keepdims=True), 1e-4)
+        # В тени пластилин не сереет, а густеет: цвет становится насыщеннее.
+        p.C[:, :3] = c * k * (c / m) ** ((1 - k) * .55)
 
 
 # --- выгрузка ----------------------------------------------------------------

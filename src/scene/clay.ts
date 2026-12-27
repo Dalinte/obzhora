@@ -6,12 +6,12 @@ const SPAN = 2.1, SIZE = 256
 /** Общие ручки: меняются сразу у всего пластилина. */
 export const clayLook = {
   /** Глубина отпечатков и следов стеки. */
-  relief: { value: 0.55 },
+  relief: { value: 0.8 },
   /** Свет от тёплой земли снизу и от неба сверху. */
   bounce: { value: new THREE.Color(1.12, 0.86, 0.6) },
   sky: { value: new THREE.Color(0.98, 1.0, 1.02) },
   /** Тонкие края чуть просвечивают на солнце. */
-  rim: { value: new THREE.Color(0.55, 0.42, 0.24) },
+  rim: { value: new THREE.Color(0.8, 0.64, 0.4) },
 }
 
 /** Плитка без швов: в красном и зелёном наклон поверхности, в синем высота. */
@@ -21,20 +21,24 @@ function relief(): THREE.DataTexture {
   const h = new Float32Array(SIZE * SIZE), px = SIZE / SPAN
   let seed = 20261227
   const rnd = (a = 0, b = 1) => { seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0; let t = seed ^ (seed >>> 12); t = Math.imul(t, 0x297a2d39); return a + (b - a) * (((t ^ (t >>> 15)) >>> 0) / 4294967296) }
-  /** Кладёт след: середина, поворот, полуоси в клетках и высота в точке (−1…1 по обеим осям). */
-  const stamp = (rx: number, ry: number, height: (x: number, y: number, d: number) => number) => {
-    const cx = rnd(0, SIZE), cy = rnd(0, SIZE), a = rnd(0, Math.PI * 2), c = Math.cos(a), s = Math.sin(a), r = Math.ceil(Math.max(rx, ry) * px)
+  /** Кладёт след: полуоси в клетках, высота в точке (−1…1 по обеим осям), место и поворот можно задать. */
+  const stamp = (rx: number, ry: number, height: (x: number, y: number, d: number) => number, cx = rnd(0, SIZE), cy = rnd(0, SIZE), a = rnd(0, Math.PI * 2)) => {
+    const c = Math.cos(a), s = Math.sin(a), r = Math.ceil(Math.max(rx, ry) * px)
     for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
       const x = (i * c + j * s) / (rx * px), y = (j * c - i * s) / (ry * px), d = x * x + y * y
       if (d < 1) h[((Math.round(cy + j) + SIZE * 9) % SIZE) * SIZE + ((Math.round(cx + i) + SIZE * 9) % SIZE)]! += height(x, y, d)
     }
   }
-  // Широкие вмятины от ладони, мазки стеки, отпечатки пальцев.
-  for (let i = 0; i < 26; i++) { const k = rnd(-0.03, 0.02); stamp(rnd(0.14, 0.3), rnd(0.14, 0.3), (_x, _y, d) => k * (1 - d) ** 2) }
-  for (let i = 0; i < 70; i++) { const k = rnd(0.004, 0.011), n = rnd(2, 4); stamp(rnd(0.12, 0.3), rnd(0.03, 0.06), (x, y, d) => -k * (1 - d) * (0.6 + 0.4 * Math.cos(y * n * 3)) * (1 - x * 0.5)) }
-  for (let i = 0; i < 15; i++) {
-    const rx = rnd(0.13, 0.17), ry = rnd(0.18, 0.25), bend = rnd(0.25, 0.6), lines = rnd(4.2, 5.2), k = rnd(0.0032, 0.0052)
-    stamp(rx, ry, (x, y, d) => { const e = Math.min(1, (1 - d) * 2.2); return e * (k * Math.sin(Math.PI * 2 * lines * Math.hypot(x, y * 0.62 + bend * x * x + 0.35)) - 0.007) })
+  /** Куда ведёт рука: соседние мазки идут почти в одну сторону. */
+  const flow = (x: number, y: number) => { const u = (x / SIZE) * Math.PI * 2, v = (y / SIZE) * Math.PI * 2; return 1.5 * Math.sin(u + 1.3 * Math.sin(v)) + 1.2 * Math.cos(v - 0.9 * Math.sin(u + 2)) }
+  // Вмятины от ладони, короткие мазки пальцем, редкие следы стеки и отпечатки.
+  for (let i = 0; i < 26; i++) { const k = rnd(-0.026, 0.018); stamp(rnd(0.14, 0.3), rnd(0.14, 0.3), (_x, _y, d) => k * (1 - d) ** 2) }
+  for (let i = 0; i < 520; i++) { const x = rnd(0, SIZE), y = rnd(0, SIZE), k = rnd(0.0012, 0.0036) * (rnd() < 0.3 ? -1 : 1), bow = rnd(-0.5, 0.5); stamp(rnd(0.05, 0.13), rnd(0.014, 0.03), (u, v, d) => k * (1 - d) * (1 - (v + bow * u * u) ** 2), x, y, flow(x, y) + rnd(-0.4, 0.4)) }
+  for (let i = 0; i < 16; i++) { const k = rnd(0.004, 0.008); stamp(rnd(0.12, 0.26), rnd(0.02, 0.035), (x, _y, d) => -k * (1 - d) * (1 - x * 0.5)) }
+  for (let i = 0; i < 11; i++) {
+    // Видны только дуги: середина завитка почти всегда за краем пальца.
+    const rx = rnd(0.11, 0.15), ry = rnd(0.15, 0.21), bend = rnd(0.2, 0.5), lines = rnd(4.4, 5.4), k = rnd(0.0016, 0.0028), far = rnd(0.5, 1.6), broken = rnd(2, 5)
+    stamp(rx, ry, (x, y, d) => { const e = Math.min(1, (1 - d) * 1.6); return e * (k * Math.sin(Math.PI * 2 * lines * Math.hypot(x, y * 0.62 + bend * x * x + far)) * (0.65 + 0.35 * Math.sin(x * broken + y * 3)) - 0.005) })
   }
   const data = new Uint8Array(SIZE * SIZE * 4), at = (x: number, y: number) => h[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]!
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
@@ -97,7 +101,7 @@ const FRAGMENT_RELIEF = /* glsl */`
 const FRAGMENT_LIGHT = /* glsl */`
 #include <lights_fragment_end>
 {
-	float up = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ).y * 0.5 + 0.5, edge = pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 3.0 );
+	float up = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ).y * 0.5 + 0.5, edge = pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 2.4 );
 	vec3 rich = diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 1e-3 );
 	// В тени цвет густеет, а не сереет.
 	reflectedLight.indirectDiffuse *= mix( clayBounce, claySky, up ) * mix( vec3( 1.0 ), rich, 0.3 );

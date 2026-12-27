@@ -11,9 +11,9 @@ export interface BiteTime { open: number; snap: number; chew: number; gulp: numb
 
 const FRAME = 1 / 12
 /** Насколько лицо повёрнуто от ленты к игроку. Вместе с поворотом голова чуть склоняется: пасть остаётся под глазами, как на образце. */
-const FACE = 58, LEAN = 17
+const FACE = 46, LEAN = 16
 /** Расстояние от середины глаза до зрачка, как в модели. */
-const EYE = 0.253
+const EYE = 0.294
 /** Верх дороги: на нём стоят кварталы и лежит зверь. */
 const GROUND = -0.5
 const { clamp, lerp, smoothstep, degToRad: rad } = THREE.MathUtils
@@ -25,7 +25,7 @@ const during = (t: number, a: number, b: number, soft = 0.25) => smoothstep(t, a
 
 /** Обычная поза. Любое настроение пишет только то, чем оно от неё отличается. Углы в градусах, расстояния в клетках. */
 const REST = {
-  // Рот: доли форм из модели, остаток до единицы это раскрытая пасть.
+  // Рот: доли форм из модели, остаток до единицы это раскрытая пасть. Надутые щёки и сдвиг челюсти слеплены поверх закрытого рта, поэтому для них shut уменьшаем на столько же, можно ниже нуля.
   shut: 0, wide: 0, oh: 0, sad: 0, puffL: 0, puffR: 0, grind: 0,
   // Язык: lick на верхней губе, out высунут, ball спрятан. sweep ведёт его от угла к углу.
   lick: 0, out: 0, ball: 0, sweep: 0,
@@ -119,6 +119,7 @@ interface Crumb { p: THREE.Vector3; v: THREE.Vector3; turn: THREE.Euler; size: n
 interface Rest { p: THREE.Vector3; q: THREE.Quaternion }
 
 const SIDES = [['L', 1], ['R', -1]] as const
+const LIGHT = new Set<Mood>(['wait', 'follow', 'drool', 'worry'])
 const TUBE = [1, 2, 3, 4, 5]
 /** Насколько толстеет каждый сегмент у ворот: у шеи меньше, иначе она накрывает голову капюшоном. */
 const PLUMP = [0.15, 0.3, 0.32, 0.32, 0.28]
@@ -145,6 +146,8 @@ export class Beast {
   private jelly = 0
   private bump = -9
   private crawling = 0
+  /** Сколько ещё длится вылет из ворот. */
+  private pop = 0
   private blink = 4.4
   private readonly goal = new THREE.Vector3()
   private looking = false
@@ -173,7 +176,7 @@ export class Beast {
     this.crumbMesh.castShadow = true
     this.root.add(this.crumbMesh)
     // Лежит на дороге у начала ленты, чуть ближе к игроку. Тело вдоль ленты, лицо повёрнуто к игроку.
-    this.root.position.set(MOUTH.x - 0.95, GROUND, MOUTH.z + 0.6)
+    this.root.position.set(MOUTH.x - 0.85, GROUND, MOUTH.z + 0.6)
     this.root.rotation.y = rad(84)
     stage.scene.add(this.root)
     this.root.updateMatrixWorld(true)
@@ -195,10 +198,11 @@ export class Beast {
   mood(mood: Mood) {
     if (mood === this.feeling) return
     // Из ворот вылетает с хлопком.
-    if (this.feeling === 'squeeze') this.jelly = 1.6
+    if (this.feeling === 'squeeze') { this.jelly = 1.6; this.pop = 0.75 }
+    // Под курсором настроение меняется часто: там хватает одного кадра, и только если прежнее успело сыграть.
+    this.hold = this.pop > 0 ? 0 : LIGHT.has(mood) ? (this.since > 0.4 ? 1 : 0) : 2
     this.feeling = mood
     this.since = 0
-    this.hold = 2
   }
 
   /** 0 в начале забега, 1 у ворот: сегменты толще, ножки едва достают до земли. */
@@ -210,14 +214,14 @@ export class Beast {
     return new Promise((done) => { this.stage.animate((dt) => { t += dt; this.crawling = t < seconds ? 1 : 0; if (t < seconds) return; done(); return false }) })
   }
 
-  /** Раскрыл пасть, квартал въехал и сплющился, жуёт, глотнул. Длины этапов в секундах задаёт журнал. Обещание исполняется после глотка. */
+  /** Раскрыл пасть, квартал въехал и сплющился, жуёт, глотнул. Длины этапов в секундах задаёт журнал. Обещание исполняется после глотка, квартал к этому времени убран из сцены. */
   bite(food: THREE.Object3D, time: BiteTime): Promise<void> {
     this.meal?.done()
     return new Promise((ok) => {
       const total = time.open + time.snap + time.chew + time.gulp
       const meal: Meal = { food, time, t: 0, total, place: food.position.clone(), size: food.scale.clone(), colors: tints(food), stop: () => {}, done: () => {
         if (this.meal !== meal) return
-        meal.stop(); this.meal = null; food.visible = false; this.beat = 0; this.jelly = Math.max(this.jelly, 0.8); this.bump = -9; ok()
+        meal.stop(); this.meal = null; food.visible = false; food.removeFromParent(); this.beat = 0; this.jelly = Math.max(this.jelly, 0.8); this.bump = -9; ok()
       } }
       this.meal = meal
       this.beat = 0
@@ -251,6 +255,11 @@ export class Beast {
   /** Двигает числа позы к цели. Возвращает, насколько сдвинулась голова или лапы. */
   private pose(): number {
     const to: Pose = { ...REST, ...(this.meal ? this.chew(this.meal) : MOODS[this.feeling](this.since)) }, was = { ...this.now }
+    if (!this.meal && this.pop > 0) {
+      const fly = hump(this.pop, 0, 0.75)
+      this.pop -= FRAME
+      Object.assign(to, { oh: 0.9 * fly, shut: to.shut * (1 - fly), wink: 0, big: 0.3 * fly, pupil: -0.15 * fly, brow: 1.2 * fly, frown: 0, hz: 0.5 * fly, hop: 0.35 * fly, long: 0.55 * fly, wing: 40 * fly, flutter: 1, lid: 0, under: 0 })
+    }
     if (!this.meal && !to.wink) this.wink(to)
     for (const k of KEYS) {
       const [pull, keep] = this.meal ? QUICK : (PACE[k] ?? SOFT)
@@ -275,9 +284,11 @@ export class Beast {
     const { open, snap, chew, gulp } = m.time
     let t = m.t
     if (t < open) {
-      // Прицелился, присел, раскрыл пасть шире головы.
-      const k = t / open, rise = smoothstep(k, 0.3, 0.85), dip = hump(k, -0.1, 0.42)
-      return { shut: 0.75 * dip, wide: 1.04 * rise, turn: lerp(FACE, 20, rise), nod: lerp(16, 9, rise) - 8 * dip, hy: -0.12 * dip + 0.34 * rise, hz: -0.1 * dip - 0.18 * rise, sag: 0.4 * dip, brow: 0.4 + 1.1 * rise, big: 0.16 * rise, free: 1 - 0.5 * rise, gx: -5 * rise, wing: 30 * rise, Rup: 0.05 * rise, Rswing: 10 * rise, Rout: 0.16 * rise, Lfore: -0.62 * rise, Lout: 0.3 * rise, long: 0.05 * rise }
+      // Замер на два кадра и прицелился глазами, присел, раскрыл пасть шире головы.
+      const still = Math.min(2 * FRAME, open * 0.3)
+      if (t < still - 1e-4) return { ...this.now, wink: 0, free: 1, big: 0.1 }
+      const k = (t - still) / (open - still), rise = smoothstep(k, 0.22, 0.85), dip = hump(k, -0.2, 0.4)
+      return { shut: 0.8 * dip, wide: 1.04 * rise, turn: lerp(FACE, 20, rise), nod: lerp(16, 9, rise) - 8 * dip, hy: -0.14 * dip + 0.34 * rise, hz: -0.12 * dip - 0.18 * rise, sag: 0.5 * dip, brow: 0.4 + 1.1 * rise, big: 0.16 * rise, free: 1 - 0.5 * rise, gx: -5 * rise, wing: 30 * rise, Rup: 0.05 * rise, Rswing: 10 * rise, Rout: 0.16 * rise, Lfore: -0.62 * rise, Lout: 0.3 * rise, long: 0.05 * rise }
     }
     t -= open
     if (t < snap) {
@@ -293,7 +304,7 @@ export class Beast {
       const bites = Math.max(1, Math.round(chew / 0.42)), u = (t / chew) * bites, n = Math.floor(u), side = n % 2 ? 1 : -1, w = Math.sin(Math.PI * (u - n)), was = Math.floor(((t - FRAME) / chew) * bites)
       if (n !== was) { this.spill(m, 5, 1.5); this.jelly = Math.max(this.jelly, 0.5) }
       const L = side > 0 ? 1.05 * w : 0.22, R = side > 0 ? 0.22 : 1.05 * w
-      return { puffL: L, puffR: R, grind: 0.3 * side * w, shut: Math.max(0, 1 - L - R - 0.3 * side * w), wink: 1, brow: 0.35 + 0.4 * w, turn: 34, nod: 9 + 5 * w, tilt: 6 * side * w, squash: 0.13 * (1 - w) - 0.05 * w, hy: 0.06 * w, hz: 0.12, reach: 0.25, Rup: 0.05 * w, Rout: 0.08, Lfore: -0.3, Lout: 0.2, wing: 10 + 8 * w, wag: 14 * side, sag: 0.25 * (1 - w) }
+      return { puffL: L, puffR: R, grind: 0.3 * side * w, shut: 1 - L - R - 0.3 * side * w, wink: 1, brow: 0.35 + 0.4 * w, turn: 34, nod: 9 + 5 * w, tilt: 6 * side * w, squash: 0.13 * (1 - w) - 0.05 * w, hy: 0.06 * w, hz: 0.12, reach: 0.25, Rup: 0.05 * w, Rout: 0.08, Lfore: -0.3, Lout: 0.2, wing: 10 + 8 * w, wag: 14 * side, sag: 0.25 * (1 - w) }
     }
     t -= chew
     // Глоток: вытянул шею, бугор покатился к хвосту.
@@ -359,20 +370,20 @@ export class Beast {
     for (const i of TUBE) {
       const seg = this.part('seg' + i), base = this.rest.get('seg' + i)!, wave = this.crawling * Math.sin(this.life * 9 + i * 1.25), up = Math.max(0, wave), swell = 0.2 * bell(this.bump - i, 0.75)
       yaw += [0, 3, 4, 5, 5][i - 1]! + p.curl * [24, 44, 48, 50, 50][i - 1]!
-      const gap = (before - base.p.z) * (1 + p.long * 0.5 - p.sag * 0.05 + 0.05 * this.plump) + 0.07 * wave
+      const gap = (before - base.p.z) * (1 + p.long * 0.5 - p.sag * 0.05 + 0.05 * this.plump) - 0.17 * wave
       at.sub(step.set(Math.sin(rad(yaw)), 0, Math.cos(rad(yaw))).multiplyScalar(gap))
       before = base.p.z
       const fat = plump(i), wide = fat * (1 + 0.012 * breath * (1 - i * 0.08) + swell + 0.05 * p.sag - 0.17 * p.thin + 0.04 * sway(i)), tall = fat * (1 + 0.016 * breath + swell - 0.09 * p.sag - 0.12 * p.thin - 0.05 * sway(i))
-      seg.scale.set(wide, tall, 1 + 0.06 * p.long + 0.3 * swell + 0.05 * up + 0.08 * this.plump)
+      seg.scale.set(wide, tall, 1 + 0.06 * p.long + 0.3 * swell + 0.08 * up + 0.08 * this.plump)
       // Передние сегменты тянутся за головой, задние остаются на месте.
       const drag = [0.52, 0.26, 0.1, 0.03, 0][i - 1]!
-      seg.position.set(at.x + pull.x * drag + shiver * 0.018 * (i % 2 ? 1 : -1), base.p.y * tall + p.hop * (1 - i * 0.05) + 0.1 * up + Math.max(0, pull.y) * drag * 0.6, at.z + pull.z * drag)
+      seg.position.set(at.x + pull.x * drag + shiver * 0.018 * (i % 2 ? 1 : -1), base.p.y * tall + p.hop * (1 - i * 0.05) + 0.2 * up + Math.max(0, pull.y) * drag * 0.6, at.z + pull.z * drag)
       seg.rotation.set(0, rad(yaw), rad(1.6 * sway(i + 2) + shiver * 0.8))
       if (i === 5) last.copy(seg.position)
       for (const [s, k] of i > 1 ? SIDES : []) {
         const leg = this.part(`leg${i - 1}${s}`), b = this.rest.get(`leg${i - 1}${s}`)!, out = b.p.x * lerp(1, 1.18, this.plump) * (1 + 0.05 * p.sag)
         // Толстеет: живот ложится на землю, ножки растопыриваются и едва её достают.
-        leg.position.set(out, b.p.y + 0.12 * this.plump + p.hop + 0.1 * up, b.p.z - base.p.z).applyAxisAngle(Y, rad(yaw)).add(step.set(at.x, 0, at.z))
+        leg.position.set(out, b.p.y + 0.12 * this.plump + p.hop + 0.2 * up, b.p.z - base.p.z).applyAxisAngle(Y, rad(yaw)).add(step.set(at.x, 0, at.z))
         leg.rotation.set(rad(26 * wave * k), rad(yaw), rad(k * (24 * this.plump + 16 * p.hop + 10 * p.sag)))
       }
     }
@@ -391,7 +402,7 @@ export class Beast {
 
   private head(p: Pose, breath: number, sway: (i: number) => number, shiver: number) {
     const head = this.part('head'), base = this.rest.get('head')!, gaze = this.gaze(p)
-    head.position.set(p.hx, base.p.y + 0.1 * this.plump + p.hy + p.hop + 0.016 * breath - 0.06 * p.sag, p.hz).add(tmp.set(0, 0, 0.03 * this.crawling * Math.sin(this.life * 9)))
+    head.position.set(p.hx, base.p.y + 0.1 * this.plump + p.hy + p.hop + 0.016 * breath - 0.06 * p.sag, p.hz).add(tmp.set(0, 0.06 * this.crawling * Math.max(0, Math.sin(this.life * 9)), 0.13 * this.crawling * Math.sin(this.life * 9)))
     head.rotation.set(-rad(p.nod + gaze.y * 0.22 * p.free + 0.8 * breath), -rad(p.turn - gaze.x * 0.2 * p.free), rad(p.tilt - (LEAN * p.turn) / FACE + 1.5 * sway(0) + shiver * 1.2))
     const q = p.squash + 0.05 * sway(1) + 0.02 * p.sag, big = 1 + 0.09 * this.plump
     head.scale.set(big * (1 + q * 0.5), big * (1 - q), big * (1 + q * 0.5))
@@ -405,8 +416,9 @@ export class Beast {
 
   /** Куда смотрят глаза: углы от лица к цели, вправо и вверх. */
   private gaze(p: Pose): { x: number; y: number } {
-    if (this.looking) tmp.copy(this.goal)
-    else if (this.feeling === 'worry' && !this.meal) blockAt(1, tmp).add(up05)
+    if (this.meal) tmp.copy(this.meal.place).add(up05)
+    else if (this.looking) tmp.copy(this.goal)
+    else if (this.feeling === 'worry') blockAt(1, tmp).add(up05)
     else blockAt(0, tmp).add(up05)
     this.root.worldToLocal(tmp).sub(new THREE.Vector3(p.hx, 1.95 + p.hy, p.hz + 0.5))
     const yaw = THREE.MathUtils.radToDeg(Math.atan2(tmp.x, tmp.z)) + p.turn, pitch = THREE.MathUtils.radToDeg(Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z))) - p.nod
@@ -417,7 +429,7 @@ export class Beast {
   private mouth(p: Pose) {
     const w: Record<string, number> = { shut: p.shut, wide: p.wide, oh: p.oh, sad: p.sad, puffL: p.puffL, puffR: p.puffR, grind: p.grind }
     for (const name of ['skull', 'jaw']) blend(this.part(name) as THREE.Mesh, w)
-    const sum = Object.values(w).reduce((a, b) => a + b, 0) - p.wide
+    const sum = Object.values(w).reduce((a, b) => a + b, 0) - p.wide + p.oh * 0.8
     blend(this.part('tongue') as THREE.Mesh, { lick: p.lick, out: p.out, ball: clamp(p.ball + smoothstep(sum, 0.45, 0.85) * (1 - p.lick) * (1 - p.out), 0, 1) })
     this.part('tongue').rotation.z = rad(p.sweep)
     for (const [name, row] of Object.entries(this.spots)) {
@@ -460,12 +472,14 @@ export class Beast {
     const s1 = this.part('seg1'), b1 = this.rest.get('seg1')!, s2 = this.part('seg2')
     for (const [s, k] of SIDES) {
       const paw = this.part('paw' + s), b = this.rest.get('paw' + s)!, up = p[`${s}up`], fore = p[`${s}fore`], out = p[`${s}out`], swing = p[`${s}swing`], yaw = p[`${s}yaw`], walk = this.crawling * Math.sin(this.life * 9 + 0.6)
-      paw.position.set(b.p.x * lerp(1, 1.14, this.plump) + k * out, b.p.y + 0.05 * this.plump + up + p.hop + 0.12 * Math.max(0, walk * k), b.p.z - b1.p.z + fore + 0.16 * walk * k + (k < 0 ? -0.5 : 0.05)).applyAxisAngle(Y, s1.rotation.y)
+      paw.position.set(b.p.x * lerp(1, 1.14, this.plump) + k * out, b.p.y + 0.05 * this.plump + up + p.hop + 0.12 * Math.max(0, walk * k), b.p.z - b1.p.z + fore + 0.16 * walk * k + (k < 0 ? -0.56 : -0.1)).applyAxisAngle(Y, s1.rotation.y)
         .add(tmp.set(s1.position.x, 0, s1.position.z))
+      paw.scale.setScalar(0.92)
       paw.rotation.set(rad(swing + 10 * walk * k), s1.rotation.y + rad(k * yaw), rad(k * (6 * this.plump + 5 * p.sag)))
       const wing = this.part('wing' + s), w = this.rest.get('wing' + s)!, shake = p.flutter * (Math.round(this.life / FRAME) % 2 ? 9 : -9)
-      wing.position.set(w.p.x, (w.p.y - this.rest.get('seg2')!.p.y) * (1 + PLUMP[1]! * this.plump), w.p.z - this.rest.get('seg2')!.p.z).applyAxisAngle(Y, s2.rotation.y).add(s2.position)
-      wing.rotation.set(rad(-4 - p.wing * 0.3), s2.rotation.y + rad(k * (14 + p.wing * 0.2)), rad(-k * (3 + p.wing * 0.7 + shake + 2 * breath)), 'YXZ')
+      wing.position.set(w.p.x, (w.p.y - this.rest.get('seg2')!.p.y) * (1 + PLUMP[1]! * this.plump), w.p.z - this.rest.get('seg2')!.p.z + 0.16).applyAxisAngle(Y, s2.rotation.y).add(s2.position)
+      wing.scale.setScalar(1.06)
+      wing.rotation.set(rad(-4 - p.wing * 0.3), s2.rotation.y + rad(k * (14 + p.wing * 0.2)), rad(-k * (-4 + p.wing * 0.7 + shake + 2 * breath)), 'YXZ')
     }
   }
 

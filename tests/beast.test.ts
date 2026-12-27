@@ -69,6 +69,7 @@ test('укус длится ровно столько, сколько велел
   assert.equal(food.visible, false)
   c.run(0.1); await end
   assert.ok(done)
+  assert.equal(food.parent, null, 'съеденный квартал убран из сцены')
 })
 
 test('новый укус сразу заканчивает прежний: показ можно пропустить', async () => {
