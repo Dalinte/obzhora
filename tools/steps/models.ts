@@ -1,7 +1,7 @@
 // Доказательства по моделям и миру: листы витрины, кадры игры, вечер, финал, уровни зданий, призрак под курсором.
 //   ONLY=twin,run1 WHO=models npm run quick -- --size 1920x1080 --wait 50 --steps tools/steps/models.ts
 //   sheet,world,place листы моделей; run1,run2 игра как есть; twin город как на образце; pairs забег 3, по два здания; long семь кварталов;
-//   dusk вечер; final ворота; levels уровни; fresh,better призрак нового здания и улучшения; labels забег 3 с лентой «Не наелся»: печатает, какие подписи задевают друг друга.
+//   dusk вечер; final ворота; levels уровни; fresh,better призрак нового здания и улучшения; labels забег 3 с лентой «Не наелся», шесть и семь кварталов: печатает, какие подписи задевают друг друга.
 // Все сразу в 45 секунд быстрой очереди не укладываются, снимай по два-три. На другом размере экрана к имени снимка добавится его ширина.
 import type { Page } from 'playwright-core'
 
@@ -9,7 +9,7 @@ import type { Page } from 'playwright-core'
 const TOWNS = {
   twin: [2, 'fishery@potato,bakery@apple,oven@honey,butcher@mushroom,cheesery@mushroom,-@potato'], pairs: [3, 'bakery+butcher,mill+dairy,fishery+oven,cheesery:3+cellar,onions+smokehouse,-'],
   long: [2, 'bakery@apple,butcher@honey,cellar@potato,fishery@berry,oven@mushroom,cheesery@honey,-@potato'], levels: [2, 'bakery:2,butcher:3,cheesery:3,fishery:2,oven:3,cellar:2'], levels2: [2, 'smokehouse:3,dairy:2,onions:2,mill:3,dairy,mill'],
-  labels: [3, 'cheesery=5+fishery=12,fishery=12+cheesery=5,bakery+smokehouse,oven:2+mill,butcher=14+cellar,onions+smokehouse:2'], dusk: [2, 'bakery,butcher:2,oven,fishery,mill,-'], fresh: [2, 'oven,bakery,-,butcher,-,-'], better: [2, 'oven,bakery,-,butcher,-,-'],
+  labels: [3, 'cheesery=5+fishery=12,fishery=12+cheesery=5,bakery+smokehouse,oven:2+mill,butcher=14+cellar,onions+smokehouse:2'], labels7: [3, 'cheesery=5+fishery=12,fishery=12+cheesery=5,bakery+smokehouse,oven:2+mill,butcher=14+cellar,onions+smokehouse:2,fishery=12+cellar:3'], dusk: [2, 'bakery,butcher:2,oven,fishery,mill,-'], fresh: [2, 'oven,bakery,-,butcher,-,-'], better: [2, 'oven,bakery,-,butcher,-,-'],
 } as const
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
@@ -41,15 +41,15 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await sheet('place', 'set=world&bare=1&only=cliff0,cliff1,cliff2,tree,cloud,rock0,rock1,rock2,fence,bush,fall,cobble0,cobble1,cobble2&cols=5&step=1.6&deep=6.6')
   for (const run of [1, 2]) if (wanted(`run${run}`)) { await play(`?run=${run}&round=3&rush=14&seed=${run === 1 ? 7 : 5}`); await snap(`run${run}`) }
   for (const name of ['twin', 'pairs', 'long'] as const) if (wanted(name)) { await town(name); await snap(name) }
-  if (wanted('labels')) {
-    await town('labels')
+  for (const name of ['labels', 'labels7'] as const) if (wanted('labels')) {
+    await town(name)
     console.log(await page.evaluate(async () => {
-      const g = (window as any).game; g.play.hud.note('Не наелся', 'bad'); await new Promise((ok) => setTimeout(ok, 400))
+      const g = (window as any).game; g.play.hud.note('Не наелся: нужно ещё 12', 'warn'); await new Promise((ok) => setTimeout(ok, 400))
       const all = [...document.querySelectorAll<HTMLElement>('.pill, .sign, .note, .tray em')].map((e) => [e.textContent!.trim() || e.className, e.getBoundingClientRect()] as const).filter(([, r]) => r.width > 0), out: string[] = []
       all.forEach(([a, p], i) => all.slice(i + 1).forEach(([b, q]) => { const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 1 && y > 1) out.push(`«${a}» и «${b}» на ${Math.round(x)} × ${Math.round(y)}`) }))
       return out.length ? `Задевают друг друга: ${out.join('; ')}` : 'Подписи не задевают друг друга и ленту'
     }))
-    await snap('labels')
+    await snap(name)
   }
   for (const name of ['levels', 'levels2'] as const) if (wanted('levels')) { await town(name); await bare(); await snap(name) }
   if (wanted('dusk')) { await town('dusk'); await bare(); await page.evaluate(async () => { const g = (window as any).game; void g.field.night(true, 0.4); g.beast.mood('doze'); await g.stage.advance(1.8, 1 / 24) }); await snap('dusk') }
