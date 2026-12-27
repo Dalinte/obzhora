@@ -1,5 +1,5 @@
 // Проверяет действия игрока, которых нет в сценарии auto: CASE=undo,drag,keys,reload npm run quick -- --query "?rush=14&seed=7&run=2" --steps tools/steps/check.ts
-// Случаи: undo, drag, keys, reload, replay (нужен ?round=3), gift, speed, double.
+// Случаи: undo, drag, keys, reload, replay (нужен ?round=3), gift, double, speed. double тратит ход впустую, поэтому gift ставь раньше него, а speed после: кнопка открывается за обедом.
 import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
