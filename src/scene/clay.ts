@@ -1,0 +1,133 @@
+// Пластилин: один материал на всю игру. Цвет берёт из вершин, рельеф из маленькой плитки, которую сам лепит при запуске.
+import * as THREE from 'three'
+
+/** Сколько клеток сцены занимает плитка рельефа и сколько в ней точек. */
+const SPAN = 2.1, SIZE = 256
+/** Общие ручки: меняются сразу у всего пластилина. */
+export const clayLook = {
+  /** Глубина отпечатков и следов стеки. */
+  relief: { value: 0.55 },
+  /** Свет от тёплой земли снизу и от неба сверху. */
+  bounce: { value: new THREE.Color(1.12, 0.86, 0.6) },
+  sky: { value: new THREE.Color(0.98, 1.0, 1.02) },
+  /** Тонкие края чуть просвечивают на солнце. */
+  rim: { value: new THREE.Color(0.55, 0.42, 0.24) },
+}
+
+/** Плитка без швов: в красном и зелёном наклон поверхности, в синем высота. */
+let tile: THREE.DataTexture | null = null
+function relief(): THREE.DataTexture {
+  if (tile) return tile
+  const h = new Float32Array(SIZE * SIZE), px = SIZE / SPAN
+  let seed = 20261227
+  const rnd = (a = 0, b = 1) => { seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0; let t = seed ^ (seed >>> 12); t = Math.imul(t, 0x297a2d39); return a + (b - a) * (((t ^ (t >>> 15)) >>> 0) / 4294967296) }
+  /** Кладёт след: середина, поворот, полуоси в клетках и высота в точке (−1…1 по обеим осям). */
+  const stamp = (rx: number, ry: number, height: (x: number, y: number, d: number) => number) => {
+    const cx = rnd(0, SIZE), cy = rnd(0, SIZE), a = rnd(0, Math.PI * 2), c = Math.cos(a), s = Math.sin(a), r = Math.ceil(Math.max(rx, ry) * px)
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const x = (i * c + j * s) / (rx * px), y = (j * c - i * s) / (ry * px), d = x * x + y * y
+      if (d < 1) h[((Math.round(cy + j) + SIZE * 9) % SIZE) * SIZE + ((Math.round(cx + i) + SIZE * 9) % SIZE)]! += height(x, y, d)
+    }
+  }
+  // Широкие вмятины от ладони, мазки стеки, отпечатки пальцев.
+  for (let i = 0; i < 26; i++) { const k = rnd(-0.03, 0.02); stamp(rnd(0.14, 0.3), rnd(0.14, 0.3), (_x, _y, d) => k * (1 - d) ** 2) }
+  for (let i = 0; i < 70; i++) { const k = rnd(0.004, 0.011), n = rnd(2, 4); stamp(rnd(0.12, 0.3), rnd(0.03, 0.06), (x, y, d) => -k * (1 - d) * (0.6 + 0.4 * Math.cos(y * n * 3)) * (1 - x * 0.5)) }
+  for (let i = 0; i < 15; i++) {
+    const rx = rnd(0.13, 0.17), ry = rnd(0.18, 0.25), bend = rnd(0.25, 0.6), lines = rnd(4.2, 5.2), k = rnd(0.0032, 0.0052)
+    stamp(rx, ry, (x, y, d) => { const e = Math.min(1, (1 - d) * 2.2); return e * (k * Math.sin(Math.PI * 2 * lines * Math.hypot(x, y * 0.62 + bend * x * x + 0.35)) - 0.007) })
+  }
+  const data = new Uint8Array(SIZE * SIZE * 4), at = (x: number, y: number) => h[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]!
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+    const i = (y * SIZE + x) * 4, dx = (at(x + 1, y) - at(x - 1, y)) * px * 0.5, dy = (at(x, y + 1) - at(x, y - 1)) * px * 0.5
+    data[i] = 128 + Math.max(-127, Math.min(127, dx * 110)); data[i + 1] = 128 + Math.max(-127, Math.min(127, dy * 110)); data[i + 2] = 128 + Math.max(-127, Math.min(127, at(x, y) * 3200)); data[i + 3] = 255
+  }
+  tile = new THREE.DataTexture(data, SIZE, SIZE)
+  tile.wrapS = tile.wrapT = THREE.RepeatWrapping
+  tile.magFilter = THREE.LinearFilter
+  tile.minFilter = THREE.LinearMipmapLinearFilter
+  tile.generateMipmaps = true
+  tile.anisotropy = 4
+  tile.needsUpdate = true
+  return tile
+}
+
+const VERTEX_HEAD = /* glsl */`
+varying vec3 vClay;
+varying vec3 vClayNormal;
+void main() {`
+const VERTEX = /* glsl */`
+#include <begin_vertex>
+// Рельеф лежит на заготовке, а не в пространстве: форма гнётся, отпечатки едут вместе с ней.
+vClay = position;
+vClayNormal = normal;
+#ifdef USE_INSTANCING
+vClay += instanceMatrix[ 3 ].xyz * 0.77;
+#endif`
+const FRAGMENT_HEAD = /* glsl */`
+#include <lights_physical_pars_fragment>
+uniform sampler2D clayMap;
+uniform float clayRelief;
+uniform vec3 clayBounce, claySky, clayRim;
+uniform mat3 normalMatrix;
+varying vec3 vClay;
+varying vec3 vClayNormal;
+// Свет чуть заходит за край тени: пластилин рассеивает его внутри.
+void RE_Direct_Clay( const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r ) {
+	RE_Direct_Physical( light, p, n, v, cn, m, r );
+	float k = dot( n, light.direction ), soft = saturate( ( k + 0.5 ) / 1.5 );
+	vec3 deep = m.diffuseContribution * m.diffuseContribution / max( max( m.diffuseContribution.r, max( m.diffuseContribution.g, m.diffuseContribution.b ) ), 1e-3 );
+	r.directDiffuse += max( 0.0, soft * soft - saturate( k ) ) * light.color * deep * RECIPROCAL_PI;
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Clay`
+const FRAGMENT_RELIEF = /* glsl */`
+#include <normal_fragment_maps>
+{
+	vec3 w = pow( abs( normalize( vClayNormal ) ), vec3( 5.0 ) );
+	w /= w.x + w.y + w.z;
+	vec3 at = vClay * ${(1 / SPAN).toFixed(4)};
+	vec3 a = texture2D( clayMap, at.zy ).xyz * 2.0 - 1.0, b = texture2D( clayMap, at.xz + 0.37 ).xyz * 2.0 - 1.0, c = texture2D( clayMap, at.xy + 0.71 ).xyz * 2.0 - 1.0;
+	vec3 slope = normalMatrix * ( vec3( 0.0, a.y, a.x ) * w.x + vec3( b.x, 0.0, b.y ) * w.y + vec3( c.xy, 0.0 ) * w.z );
+	normal = normalize( normal - clayRelief * faceDirection * ( slope - normal * dot( normal, slope ) ) );
+	diffuseColor.rgb *= 1.0 + 0.10 * dot( vec3( a.z, b.z, c.z ), w );
+	#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+	roughnessFactor = mix( 0.28, roughnessFactor, vColor.a );
+	#endif
+}`
+const FRAGMENT_LIGHT = /* glsl */`
+#include <lights_fragment_end>
+{
+	float up = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ).y * 0.5 + 0.5, edge = pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 3.0 );
+	vec3 rich = diffuseColor.rgb / max( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 1e-3 );
+	// В тени цвет густеет, а не сереет.
+	reflectedLight.indirectDiffuse *= mix( clayBounce, claySky, up ) * mix( vec3( 1.0 ), rich, 0.3 );
+	reflectedLight.indirectDiffuse += diffuseColor.rgb * clayRim * edge * ( 0.25 + 0.75 * up );
+}`
+
+const done = new WeakSet<THREE.Material>()
+/** Превращает материал модели (matte из любого .glb) в пластилин. Второй вызов ничего не меняет. */
+export function clay<M extends THREE.Material>(material: M): M {
+  if (done.has(material) || !(material instanceof THREE.MeshStandardMaterial)) return material
+  done.add(material)
+  material.onBeforeCompile = (s) => {
+    s.uniforms.clayMap = { value: relief() }
+    s.uniforms.clayRelief = clayLook.relief
+    s.uniforms.clayBounce = clayLook.bounce
+    s.uniforms.claySky = clayLook.sky
+    s.uniforms.clayRim = clayLook.rim
+    s.vertexShader = s.vertexShader.replace('void main() {', VERTEX_HEAD).replace('#include <begin_vertex>', VERTEX)
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', FRAGMENT_HEAD)
+      .replace('#include <normal_fragment_maps>', FRAGMENT_RELIEF)
+      .replace('#include <lights_fragment_end>', FRAGMENT_LIGHT)
+  }
+  material.customProgramCacheKey = () => 'clay'
+  material.needsUpdate = true
+  return material
+}
+
+/** Покрывает пластилином всё матовое в предмете. Металл, стекло и огни остаются собой. */
+export function clayAll(object: THREE.Object3D) {
+  object.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) if (m.name === 'matte') clay(m) })
+  return object
+}
