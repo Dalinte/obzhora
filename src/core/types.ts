@@ -1,10 +1,11 @@
 // Контракт ядра «Обжоры». Правила словами лежат в docs/GDD.md, содержимое в src/content.
 // Здесь только типы: ни картинки, ни звука, ни правил. Ядро отдаёт чистые функции:
-//   startRun(run, seed, profile) → State
-//   apply(state, command)        → Result      новое состояние и журнал событий
-//   forecast(state)              → Forecast    что будет, если позвонить прямо сейчас
-//   hints(state, tray)           → Hint[]      что даст здание с подноса на каждом участке
+//   startRun(id, seed, known)  → Result      новый забег и его первые события
+//   apply(state, command)      → Result      новое состояние и журнал событий
+//   forecast(state)            → Forecast    что будет, если позвонить прямо сейчас
+//   hints(state, tray)         → Hint[]      что даст здание с подноса на каждом участке
 // Одно зерно и одинаковые команды дают одинаковый забег. Все числа целые.
+import type { RngState } from './rng.ts'
 
 // ───────── Ключи ─────────
 
@@ -17,8 +18,6 @@ export type TasteId = string
 export type NewsId = string
 /** Номер квартала или дома внутри забега. Не повторяется: сцена находит по нему свою модель. */
 export type Uid = number
-/** Состояние одного потока случая, такое же, как в src/core/rng.ts общей заготовки. */
-export type RngState = [number, number, number, number]
 
 // ───────── Кирпичики эффектов ─────────
 // Здание, прибор и вкус зверя описываются одинаково: когда, на кого, кого выбрать, что дать.
@@ -38,17 +37,17 @@ export type Who =
   | 'next'    // на следующий квартал, ближе к повозке
   | 'city'    // на всю ленту
   | 'beast'   // на зверя
-/** Кого выбрать из них. Условия складываются. */
+/** Кого выбрать из них. Условия складываются. Эффект на сытость всегда называет продукты, дикие продукты или сам дом. */
 export interface Only {
-  products?: ProductId[]  // эти продукты, и в домах, и на земле
-  wild?: true             // дикие продукты
+  products?: ProductId[]  // дома с этими продуктами
+  wild?: true             // дикие продукты: они есть в каждом квартале
   size?: number           // кварталы, где вышло блюдо из стольких продуктов или больше
   course?: Course         // блюда этого вида
   taste?: TasteId         // блюда этого вкуса
 }
 /** Что даёт. Уровень дома умножает число: ×2, ×3. Эффект build не умножается, он просто срабатывает ещё раз. */
 export type Give =
-  | { satiety: number }                      // сытость: выбранным продуктам, а без only.products и only.wild прибавкой кварталу
+  | { satiety: number }                      // сытость выбранным продуктам: на поле растёт число над ними
   | { flat: number }                         // сытость поверх блюда, уже после множителя
   | { mult: number }                         // прибавка к множителю блюда
   | { product: ProductId; satiety: number }  // кладёт в квартал ещё один продукт
@@ -71,7 +70,7 @@ export interface Building {
   min?: number            // ниже этого порция не падает
   effects: Effect[]
   does: string            // карточка: что делает, одна строка
-  place: string           // карточка: куда его лучше ставить
+  place: string           // карточка: куда ставить, продолжает эти два слова
   best: string            // для нас: в каком случае оно лучшее
   plots?: 'all'           // занимает весь квартал (банкет)
 }
@@ -151,8 +150,8 @@ export interface Run {
 export interface News {
   id: NewsId
   title: string
-  text: string            // одна фраза, до восьми слов
-  building?: BuildingId   // показать это здание; участки, куда его лучше ставить, светятся
+  text: string            // что делает, одна фраза до восьми слов
+  building?: BuildingId   // показать это здание; «Куда ставить» берётся из его place, эти участки светятся
   scene: string           // какая живая сценка идёт на карточке
   size?: number           // показать не перед ходом, а когда впервые выйдет блюдо из стольких продуктов
 }
@@ -169,10 +168,9 @@ export interface House {
 }
 export interface Block {
   id: Uid
-  wild: Portion | null
+  wild: Portion           // дикий продукт есть всегда, на него ложатся прибавки печи и фермы
   plots: (House | null)[] // участки слева направо
   extra: Portion[]        // продукты, которые положили соседи
-  bonus: number           // прибавка помощников, входит в сумму до множителя
   mult: number            // прибавка к множителю, полученная от других
   lane: number            // сторона улицы, у обычного зверя всегда 0
 }
@@ -209,6 +207,7 @@ export interface State {
   crumbs: number
   tools: ToolId[]
   order: DishId | null    // заказанное блюдо, пока его не подали
+  promised: BuildingId | null  // здание для заказа: точно окажется на подносе в первые два хода раунда
   gifts: ToolId[]         // из чего выбирать, пока phase равна 'gift'
   known: DishId[]         // открытые страницы: из профиля и из этого забега
   bags: { buildings: BuildingId[]; land: ProductId[]; tools: ToolId[] }
@@ -239,22 +238,31 @@ export type Refusal = 'phase' | 'locked' | 'emptyTray' | 'noBuilds' | 'taken' | 
 export interface Result { state: State; events: Event[]; refusal?: Refusal }
 
 // ───────── Журнал ─────────
-// t: секунды от начала команды при обычной скорости. Сцена и звук делят время на скорость показа.
+// t: секунды от начала команды при обычной скорости, числа лежат в src/core/pace.ts. Быстрая скорость делит время на всех сразу.
 // События идут по возрастанию t и рассказывают всё: сцене не нужно ничего пересчитывать.
 
 export type Source = { house: Uid } | { tool: ToolId } | { taste: TasteId }
+/** Слагаемое квартала: дикий продукт или дом. У помощника продукта нет, в сумму он не входит. */
+export interface Part { product: ProductId; house: Uid | null; satiety: number }
+/** Счёт квартала: слагаемые, сумма, блюдо, множитель, прибавка поверх блюда и итог. */
+export interface Count { parts: Part[]; sum: number; dish: DishId | null; mult: number; flat: number; satiety: number }
+
 export type Event = { t: number } & (
   // стройка
   | { e: 'placed'; tray: number; block: Uid; plot: number; house: House }
   | { e: 'upgraded'; tray: number; block: Uid; house: House }
   | { e: 'moved'; house: Uid; block: Uid; plot: number; crumbs: number }
   | { e: 'refreshed'; trays: (BuildingId | null)[]; crumbs: number }
-  // сработал эффект: by дал block (или дому house в нём) сытость; минус означает, что рыба теряет свежесть
-  | { e: 'gave'; by: Source; block: Uid; house?: Uid; satiety: number }
-  | { e: 'plate'; plate: Plate }                             // табличка над кварталом изменилась
-  // обед
+  // by прибавил сытость дому house, а без house дикому продукту квартала; now: сколько стало. Минус: рыба теряет свежесть
+  | { e: 'gave'; by: Source; block: Uid; house: Uid | null; satiety: number; now: number }
+  // обед: каждое слагаемое видно отдельно
   | { e: 'bell' }
-  | { e: 'bite'; block: Uid; parts: Portion[]; bonus: number; dish: DishId | null; mult: number; flat: number; satiety: number; belly: number }
+  | { e: 'open'; block: Uid }                                // раскрыл пасть, квартал дрожит
+  | { e: 'bite'; block: Uid; count: Count; chew: number }    // квартал во рту; chew: сколько секунд жевать до глотка
+  | { e: 'part'; block: Uid; part: Part; sum: number }       // очередное слагаемое, сумма стала sum
+  | { e: 'times'; block: Uid; dish: DishId; mult: number; sum: number }  // блюдо умножило сумму
+  | { e: 'flat'; block: Uid; add: number; sum: number }      // прибавка поверх блюда
+  | { e: 'fed'; block: Uid; satiety: number; belly: number } // глоток: число упало в живот
   | { e: 'page'; dish: DishId }                              // блюдо съедено впервые, страница раскрасилась
   | { e: 'crumbs'; add: number; crumbs: number }
   | { e: 'served'; dish: DishId }                            // подан заказ
@@ -281,19 +289,19 @@ export type Event = { t: number } & (
 // ───────── Прогноз ─────────
 // Считает то же ядро, поэтому числа на экране не врут.
 
-/** Табличка над кварталом. */
-export interface Plate {
+/** Табличка над кварталом: счёт на миг, когда до него дойдёт очередь. По наведению раскрываются слагаемые. */
+export interface Plate extends Count {
   block: Uid
-  dish: DishId | null
-  mult: number
-  satiety: number         // столько квартал даст, когда до него дойдёт очередь
   dinners: number         // через сколько обедов: 0 означает этот
 }
+/** Как изменится число за ближайшую работу: стрелка рядом с ним. */
+export interface Step { block: Uid; house: Uid | null; satiety: number }
 export interface Forecast {
   bites: Uid[]            // кого съест в этот обед, по порядку: на них следы зубов
   belly: number           // сколько будет в животе сразу после обеда
   caught: boolean         // голодный зверь дойдёт до повозки
   plates: Plate[]
+  steps: Step[]           // только те числа, которые изменятся
 }
 export interface Hint {
   tray: number

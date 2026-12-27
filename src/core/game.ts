@@ -1,0 +1,230 @@
+// Забег: команда превращает состояние в новое состояние и журнал. Ни картинки, ни часов, ни Math.random.
+import { DISHES, RUNS } from '../content/index.ts'
+import { PACE } from './pace.ts'
+import { int, makeRng, pick, shuffle } from './rng.ts'
+import { bite, build, buildingOf, copy, plan, serve, spot, steps, toolOf, work, type Gain, type Scales } from './rules.ts'
+import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Land, Refusal, Result, RoundDef, Run, State, TurnDef } from './types.ts'
+
+export const VERSION = 1
+export const runOf = (id: number): Run => { const r = RUNS.find((x) => x.id === id); if (!r) throw new Error(`Нет забега ${id}`); return r }
+export const roundOf = (s: State): RoundDef => runOf(s.run).rounds[s.round]!
+export const turnOf = (s: State): TurnDef => roundOf(s).turns[s.turn]!
+export const lastTurn = (s: State) => s.turn === roundOf(s).turns.length - 1
+export const lastRound = (s: State) => s.round === runOf(s.run).rounds.length - 1
+export const scales = (s: State): Scales => ({ rules: s.rules, tools: s.tools, order: s.order })
+
+/** Журнал сам ведёт время: say пишет событие сейчас, wait двигает часы. */
+class Log {
+  readonly events: Event[] = []
+  private t = 0
+  say(e: Event extends infer E ? (E extends Event ? Omit<E, 't'> : never) : never) { this.events.push({ t: +this.t.toFixed(2), ...e } as Event) }
+  wait(seconds: number) { this.t += seconds }
+  gains(list: readonly Gain[]) { for (const g of list) this.say({ e: 'gave', by: g.by, block: g.block.id, house: g.house?.id ?? null, satiety: g.satiety, now: g.house ? g.house.satiety : g.block.wild.satiety }) }
+}
+
+// ───────── Случай ─────────
+
+const fill = (s: State, stream: 'trays' | 'land', bag: Record<string, number>) => shuffle(s.rng[stream], Object.entries(bag).flatMap(([id, n]) => Array<string>(n).fill(id)))
+/** Мешок зданий раунда: из начала забега и всё, что добавили раунды до нынешнего. */
+const pool = (s: State): Record<BuildingId, number> => Object.assign({}, runOf(s.run).bag, ...runOf(s.run).rounds.slice(0, s.round + 1).map((r) => r.add ?? {}))
+/** Достаёт из мешка n разных зданий, кроме названных. Подходящих не осталось: мешок собирают заново. */
+function draw(s: State, n: number, not: readonly string[] = []): BuildingId[] {
+  const out: BuildingId[] = [], ok = (k: string) => !out.includes(k) && !not.includes(k)
+  while (out.length < n) {
+    if (!s.bags.buildings.some(ok)) s.bags.buildings = fill(s, 'trays', pool(s))
+    const at = s.bags.buildings.findIndex(ok)
+    if (at < 0) break
+    out.push(...s.bags.buildings.splice(at, 1))
+  }
+  return out
+}
+function ground(s: State): Land { if (!s.bags.land.length) s.bags.land = fill(s, 'land', runOf(s.run).land); return { wild: s.bags.land.shift()! } }
+function block(s: State, land: Land): Block {
+  const b: Block = { id: s.nextId++, wild: { product: land.wild, satiety: s.rules.wild }, plots: Array(s.rules.plots).fill(null), extra: [], mult: 0, lane: 0 }
+  if (land.house) build([b], 0, 0, land.house, s.nextId++)
+  return b
+}
+
+// ───────── Ход ─────────
+
+/** Начало раунда: открываются системы, пополняется мешок, зверь заказывает блюдо. */
+function openRound(s: State, log: Log) {
+  const r = roundOf(s)
+  s.open.push(...(r.open ?? []).filter((x) => !s.open.includes(x)))
+  if (r.add) s.bags.buildings = fill(s, 'trays', pool(s))
+  s.crumbs += r.crumbs ?? 0
+  s.order = s.promised = null
+  if (!r.order) return
+  // Заказ всегда выполним: дикий продукт растёт во втором, третьем или четвёртом квартале, нужное здание есть в мешке, самого блюда на ленте ещё нет.
+  const bag = Object.keys(pool(s)), maker = (needs: readonly string[]) => bag.find((k) => needs.includes(buildingOf(k).product ?? ''))
+  const can = DISHES.filter((d) => d.needs.length === 2 && maker(d.needs) && s.blocks.slice(1, 4).some((b) => b.plots.includes(null) && d.needs.includes(b.wild.product)) && !s.blocks.some((b) => serve(b)?.id === d.id))
+  if (!can.length) return
+  const d = pick(s.rng.order, can)
+  s.order = d.id; s.promised = maker(d.needs)!
+  log.say({ e: 'order', dish: d.id })
+}
+/** Новый ход: подносы из сценария или из мешка. */
+function deal(s: State, log: Log) {
+  const turn = turnOf(s), n = s.rules.trays, trays: (BuildingId | null)[] = turn.trays ? [...turn.trays] : draw(s, n)
+  if (turn.with && !trays.includes(turn.with)) trays[0] = turn.with
+  if (s.promised && s.turn < 2) {
+    if (trays.includes(s.promised)) s.promised = null
+    else if (!turn.trays && (s.turn === 1 || int(s.rng.order, 0, 1))) { trays[trays.length - 1] = s.promised; s.promised = null }
+  }
+  s.builds = Math.min(s.rules.builds, trays.length)
+  while (trays.length < n) trays.push(null)
+  s.trays = trays
+  log.say({ e: 'turn', round: s.round, turn: s.turn, trays: [...trays], ...(turn.news ? { news: turn.news } : {}) })
+}
+function eat(s: State, log: Log): 'fed' | 'served' | 'caught' {
+  let served = false
+  const beast = s.beast
+  log.say({ e: 'bell' }); log.wait(PACE.bell)
+  for (;;) {
+    const b = s.blocks[0]
+    if (!b) { log.say({ e: 'caught', need: beast.hunger - beast.belly }); s.phase = 'lost'; return 'caught' }
+    log.say({ e: 'open', block: b.id }); log.wait(PACE.open)
+    const { count: c, gains } = bite(s.blocks, scales(s)), dish = c.dish, known = dish === null || s.known.includes(dish)
+    const chew = PACE.snap + c.parts.length * PACE.part + (dish ? PACE.times : 0) + (c.flat ? PACE.flat : 0) + PACE.gulp
+    log.say({ e: 'bite', block: b.id, count: c, chew }); log.wait(PACE.snap)
+    let sum = 0
+    for (const part of c.parts) { sum += part.satiety; log.say({ e: 'part', block: b.id, part, sum }); log.wait(PACE.part) }
+    if (dish) { sum *= c.mult; log.say({ e: 'times', block: b.id, dish, mult: c.mult, sum }); log.wait(PACE.times) }
+    if (c.flat) { sum += c.flat; log.say({ e: 'flat', block: b.id, add: c.flat, sum }); log.wait(PACE.flat) }
+    log.wait(PACE.gulp)
+    beast.belly += c.satiety
+    log.say({ e: 'fed', block: b.id, satiety: c.satiety, belly: beast.belly }); log.gains(gains); log.wait(PACE.fly)
+    if (dish && !known) { s.known.push(dish); log.say({ e: 'page', dish }); log.wait(PACE.page) }
+    if (dish && s.open.includes('crumbs')) { s.crumbs += s.rules.crumbs; log.say({ e: 'crumbs', add: s.rules.crumbs, crumbs: s.crumbs }) }
+    if (dish && dish === s.order) { s.order = null; served = true; log.say({ e: 'served', dish }) }
+    if (beast.belly >= beast.hunger) break
+    log.say({ e: 'hungry', need: beast.hunger - beast.belly }); log.wait(PACE.hungry)
+  }
+  log.say({ e: 'full', belly: beast.belly }); log.wait(PACE.full)
+  beast.belly -= beast.hunger
+  log.say({ e: 'digested', hunger: beast.hunger, belly: beast.belly }); log.wait(PACE.digest)
+  return served ? 'served' : 'fed'
+}
+/** Дорога и работа, потом новый ход или привал. */
+function onward(s: State, log: Log) {
+  const b = block(s, turnOf(s).land ?? ground(s))
+  s.blocks.push(b); log.say({ e: 'road', block: structuredClone(b) }); log.wait(PACE.road)
+  const gains = work(s.blocks, scales(s)), kinds = new Map<string, Gain[]>(), kind = new Map(s.blocks.flatMap((x) => x.plots.flatMap((h) => (h ? [[h.id, h.kind] as const] : []))))
+  // Одинаковые дома срабатывают разом: за показом можно уследить, даже когда помощников много.
+  for (const g of gains) { const k = 'house' in g.by ? kind.get(g.by.house)! : 'tool' in g.by ? g.by.tool : g.by.taste; kinds.set(k, [...(kinds.get(k) ?? []), g]) }
+  for (const list of kinds.values()) { log.gains(list); log.wait(PACE.work) }
+  if (lastTurn(s)) camp(s, log)
+  else { s.turn++; deal(s, log) }
+}
+function camp(s: State, log: Log) {
+  s.round++; s.turn = 0; s.builds = 0; s.trays = Array(s.rules.trays).fill(null); s.order = s.promised = null
+  const r = roundOf(s), beast = s.beast
+  beast.hunger = r.hunger; s.phase = 'camp'
+  if (r.start) { beast.belly = r.hunger; s.blocks = r.start.map((l) => block(s, l)); log.say({ e: 'gates', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(s.blocks) }); return }
+  const fresh: Block[] = []
+  beast.belly = Math.max(beast.belly, r.hunger)
+  while (s.blocks.length + fresh.length < s.rules.length) fresh.push(block(s, ground(s)))
+  s.blocks.push(...fresh)
+  log.say({ e: 'camp', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(fresh) })
+}
+
+// ───────── Команды ─────────
+
+/** Новый забег. known: страницы, которые игрок уже раскрасил. */
+export function startRun(id: number, seed: string, known: readonly DishId[] = []): Result {
+  const run = runOf(id), r = run.rounds[0]!, log = new Log()
+  const s: State = {
+    v: VERSION, run: id, seed, phase: 'build', round: 0, turn: 0, rules: { ...run.rules }, open: [], blocks: [],
+    beast: { id: run.beast, belly: 0, hunger: r.hunger, sleep: 0, tastes: {}, menu: [], mark: null },
+    trays: [], builds: 0, crumbs: 0, tools: [], order: null, promised: null, gifts: [], known: [...known], bags: { buildings: [], land: [], tools: [] },
+    rng: { trays: makeRng(seed, 'trays'), land: makeRng(seed, 'land'), order: makeRng(seed, 'order'), gifts: makeRng(seed, 'gifts') }, nextId: 1,
+  }
+  s.blocks = r.start!.map((l) => block(s, l))
+  openRound(s, log); deal(s, log)
+  return { state: s, events: log.events }
+}
+
+export function apply(state: State, command: Command): Result {
+  const no = (refusal: Refusal): Result => ({ state, events: [], refusal }), s = structuredClone(state), log = new Log(), done = (): Result => ({ state: s, events: log.events })
+  switch (command.do) {
+    case 'place': {
+      if (s.phase !== 'build') return no('phase')
+      const kind = s.trays[command.tray], i = s.blocks.findIndex((b) => b.id === command.block)
+      if (!kind) return no('emptyTray')
+      if (!s.builds) return no('noBuilds')
+      const only = turnOf(s).only
+      if (i < 0 || (only !== undefined && only !== i)) return no('notHere')
+      const at = spot(s.blocks[i]!, kind, s.rules.levels), there = s.blocks[i]!.plots[command.plot]
+      if (!at) return no(there?.kind === kind ? 'maxLevel' : 'taken')
+      if (at.upgrade && !s.open.includes('upgrade')) return no('taken')
+      if (at.upgrade ? command.plot !== at.plot : there !== null) return no('taken')
+      const { house, gains } = build(s.blocks, i, command.plot, kind, s.nextId++), shown = structuredClone(house)
+      s.trays[command.tray] = null; s.builds--
+      log.say(at.upgrade ? { e: 'upgraded', tray: command.tray, block: command.block, house: shown } : { e: 'placed', tray: command.tray, block: command.block, plot: command.plot, house: shown })
+      if (gains.length) { log.wait(PACE.build); log.gains(gains) }
+      return done()
+    }
+    case 'ring': {
+      if (s.phase !== 'build') return no('phase')
+      const end = eat(s, log)
+      if (end === 'caught') return done()
+      if (lastTurn(s) && lastRound(s)) { s.phase = 'won'; log.say({ e: 'won' }); return done() }
+      const left = runOf(s.run).tools.filter((t) => !s.tools.includes(t))
+      if (end === 'served' && left.length) { s.gifts = shuffle(s.rng.gifts, left).slice(0, s.rules.gifts); s.phase = 'gift'; log.say({ e: 'gifts', tools: [...s.gifts] }) }
+      else onward(s, log)
+      return done()
+    }
+    case 'gift': {
+      if (s.phase !== 'gift') return no('phase')
+      const id = s.gifts[command.pick]
+      if (!id) return no('notHere')
+      s.tools.push(id); s.gifts = []; s.phase = 'build'
+      log.say({ e: 'gift', tool: id }); log.wait(PACE.work)
+      const add = toolOf(id).rules ?? {}
+      for (const k of Object.keys(add) as (keyof typeof add)[]) s.rules[k] += add[k]!
+      if (add.wild) { for (const b of s.blocks) b.wild.satiety += add.wild; log.gains(s.blocks.map((b) => ({ by: { tool: id }, block: b, house: null, satiety: add.wild! }))); log.wait(PACE.work) }
+      for (let n = 0; n < (add.length ?? 0); n++) { const b = block(s, ground(s)); s.blocks.push(b); log.say({ e: 'road', block: structuredClone(b) }); log.wait(PACE.road) }
+      onward(s, log)
+      return done()
+    }
+    case 'go': {
+      if (s.phase !== 'camp') return no('phase')
+      s.phase = 'build'; openRound(s, log); deal(s, log)
+      return done()
+    }
+    case 'refresh': {
+      if (s.phase !== 'build') return no('phase')
+      if (!s.open.includes('crumbs')) return no('locked')
+      const full = s.trays.flatMap((k, i) => (k ? [i] : []))
+      if (!full.length) return no('emptyTray')
+      if (s.crumbs < s.rules.refresh) return no('noCrumbs')
+      s.crumbs -= s.rules.refresh
+      const next = draw(s, full.length, s.trays.filter((k): k is string => !!k))
+      full.forEach((i, n) => { s.trays[i] = next[n] ?? s.trays[i]! })
+      log.say({ e: 'refreshed', trays: [...s.trays], crumbs: s.crumbs })
+      return done()
+    }
+    case 'move': return no('locked')
+  }
+}
+
+// ───────── Прогноз ─────────
+
+const look = (s: State, blocks: readonly Block[]): Forecast => { const p = plan(blocks, s.beast.belly, s.beast.hunger, scales(s)); return { bites: p.bites, belly: p.belly, caught: p.caught, plates: p.plates, steps: steps(blocks, scales(s)) } }
+export const forecast = (s: State): Forecast => look(s, s.blocks)
+const total = (f: Forecast) => f.plates.reduce((n, p) => n + p.satiety, 0)
+
+/** Что даст здание с подноса в каждом квартале, куда его можно поставить. */
+export function hints(s: State, tray: number): Hint[] {
+  const kind = s.trays[tray]
+  if (!kind || !s.builds || s.phase !== 'build') return []
+  const now = total(forecast(s)), only = turnOf(s).only
+  return s.blocks.flatMap((b, i) => {
+    const at = spot(b, kind, s.rules.levels)
+    if (!at || (only !== undefined && only !== i) || (at.upgrade && !s.open.includes('upgrade'))) return []
+    const blocks = copy(s.blocks), was = serve(b, s.order)?.id ?? null
+    build(blocks, i, at.plot, kind, s.nextId)
+    const after = look(s, blocks), dish = serve(blocks[i]!, s.order)?.id ?? null
+    return [{ tray, block: b.id, plot: at.plot, gain: total(after) - now, dish: dish === was ? null : dish, upgrade: at.upgrade, after }]
+  })
+}
