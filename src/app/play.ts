@@ -91,7 +91,7 @@ export class Play {
   private fresh(state: State, hello = false) {
     this.save = { v: 1, now: state, undo: [], starts: Object.assign([], { [state.round]: structuredClone(state) }), played: [], dealt: [...state.trays], pages: [] }; const city = hello && state.run > 1; this.open(city); if (!city) return
     const n = RUNS.find((r) => r.id === state.run)!.rounds.length
-    this.busy = true; void this.toast(h('b', null, 'Новый город'), h('small', null, `До ворот ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`), state.run === 2 && h('small', null, 'Улицу больше не меняют'), state.run === 2 ? 2.4 : 1.6).then(() => { this.busy = false; this.sync(); this.newTurn() })
+    this.busy = true; void this.toast(h('b', null, 'Новый город'), h('small', null, `До ворот ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`), state.run === 2 && h('small', null, 'Кварталы останутся с тобой до ворот'), state.run === 2 ? 2.4 : 1.6).then(() => { this.busy = false; this.sync(); this.newTurn() })
   }
   private open(quiet = false) { const s = this.state; this.busy = false; this.hand = null; this.signs.el.classList.remove('away'); this.hud.el.classList.remove('away'); void this.p.field.night(false, 0); this.p.sound.place(s.phase === 'lost' || s.phase === 'won' ? s.phase : 'town'); this.p.field.set(s.blocks); void this.p.field.room(s.rules.length, 0); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') { if (!quiet) this.newTurn() } else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else if (s.phase === 'lost') { this.think(); void this.ending() } else { this.busy = true; void this.finale().then(() => { this.busy = false; void this.ending() }) } }
   private keep() { keep(this.save, this.profile) }
@@ -248,7 +248,7 @@ export class Play {
     // В учебном забеге каждый раунд с нуля: видно, куда делся остаток.
     if (e.anew && before.beast.belly) this.hud.belly(0, 0, before.beast.hunger, { seconds: 0.7 })
     await field.feast(MOUTH); this.feel('full'); const at = this.hud.bellyPoint(); void this.signs.fly({ x: at.x + 150, y: at.y + 170 }, at, [`+${e.hunger}`], 'sat', 0.8); await this.pause(0.6); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); this.feel('doze')
-    if (e.anew) { this.hud.note('В обучении у каждого раунда своя улица'); this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
+    if (e.anew) { this.hud.note('В обучении у каждого раунда свои кварталы'); this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
     else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true }) }
     this.hud.note(null); this.feel('wait'); sound.place('town'); await field.night(false)
   }
