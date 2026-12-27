@@ -21,7 +21,7 @@ const paper = (...kids: Parameters<typeof h>[2][]) => h('div', { class: 'shade' 
 const btn = (text: string, go: () => void, plain = false) => h('button', { class: `btn ${plain ? 'plain' : ''}`, type: 'button', onclick: go }, text)
 
 export function giftScreen(screens: Screens, tools: readonly string[], take: (i: number) => void, dish: DishId | null = null) {
-  const el = paper(h('h2', null, 'Подарок за заказ'), dish && h('div', { class: 'served' }, h('i', null, dishPic(dish, true), mark(true)), h('b', null, dishName(dish))), h('p', null, 'Возьми один прибор, он поможет до конца забега.'), h('div', { class: 'gifts' }, tools.map((id, i) => { const t = toolOf(id); return h('button', { class: 'giftcard', type: 'button', onclick: () => { screens.close(el); take(i) } }, h('i', null, toolPic(id)), h('b', null, t.name), h('span', null, t.does)) })))
+  const el = paper(h('h2', null, 'Подарок за заказ'), dish && h('div', { class: 'served' }, h('i', null, dishPic(dish, true), mark(true)), h('b', null, dishName(dish))), h('p', null, 'Возьми один прибор, он поможет до самых ворот.'), h('div', { class: 'gifts' }, tools.map((id, i) => { const t = toolOf(id); return h('button', { class: 'giftcard', type: 'button', onclick: () => { screens.close(el); take(i) } }, h('i', null, toolPic(id)), h('b', null, t.name), h('span', null, t.does)) })))
   screens.show(el, { closable: false })
 }
 
@@ -56,7 +56,7 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
   }))
   const close = (go: () => void) => () => { screens.clear(); go() }, when = m && (m.before.round === s.round ? `Раунд решился на ${m.turn + 1}-м ходу.` : `Не хватило ${need}, но решилось всё раньше: раунд ${m.before.round + 1}, ход ${m.turn + 1}.`)
   screens.show(paper(h('h2', null, 'Обжора догнал повозку'), m ? [h('p', null, when), strip, h('p', null, mistakeText(m))] : [h('p', null, `Не хватило ${need}, и запаса уже не было.`), h('p', null, 'Копи впрок: сыр ставь вдали от пасти, печь рядом с блюдами.')],
-    h('div', { class: 'row-btn' }, btn(s.run === 1 ? 'Переиграть раунд' : `Переиграть с раунда ${round + 1}`, close(again)), btn('Новый забег', close(fresh), true))), { closable: false, enter: close(again) })
+    h('div', { class: 'row-btn' }, btn(s.run === 1 ? 'Переиграть раунд' : `Переиграть с раунда ${round + 1}`, close(again)), btn(s.run === 1 ? 'Начать город заново' : 'Новый город', close(fresh), true))), { closable: false, enter: close(again) })
 }
 const CITY = ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый', 'Шестой']
 /** run: какой город пройден. more: следующий уже построен. */
@@ -83,7 +83,7 @@ export function menuScreen(screens: Screens, o: { restart: () => void; reset: ()
     box.replaceChildren(h('h2', null, 'Настройки'), sound,
       h('div', { class: 'row-btn' }, settings.fast && ([1, 2] as const).map((v) => h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.speed === v), onclick: () => { set({ speed: v }); draw() } }, `${speedName[v]} скорость`)), h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.hints), onclick: () => { set({ hints: !settings.hints }); draw() } }, settings.hints ? 'Подсказки включены' : 'Подсказки выключены')),
       h('div', { class: 'keys' }, KEYS.map(([k, what]) => [h('span', null, k.map((x) => h('kbd', null, x))), h('span', null, what)])),
-      h('div', { class: 'row-btn' }, btn('Начать забег заново', () => { screens.clear(); o.restart() }, true), btn('Начать игру с начала', () => { screens.clear(); o.reset() }, true), btn('Продолжить', () => screens.close(el))))
+      h('div', { class: 'row-btn' }, btn('Начать город заново', () => { screens.clear(); o.restart() }, true), btn('Начать игру с начала', () => { screens.clear(); o.reset() }, true), btn('Продолжить', () => screens.close(el))))
   }
   draw(); screens.show(el)
 }
