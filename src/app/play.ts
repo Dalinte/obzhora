@@ -2,9 +2,9 @@
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
 import { apply, ends, forecast, hints, lastRound, startRun } from '../core/game.ts'
-import { lessonStart, mistake, skipTo, type Played } from '../core/lessons.ts'
+import { lessonStart, mistake, skipTo } from '../core/lessons.ts'
 import { PACE } from '../core/pace.ts'
-import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Plate, Profile, State, Uid } from '../core/types.ts'
+import type { Block, Command, Event, Forecast, Hint, Plate, Profile, RunSave, State, Uid } from '../core/types.ts'
 import type { Beast } from '../scene/beast.ts'
 import { Field, type Shine } from '../scene/field.ts'
 import { dishOnTongue } from '../scene/thumbs.ts'
@@ -25,9 +25,7 @@ import { hintsFor, type Spots } from './lessons.ts'
 import { slot } from './save.ts'
 import { set, settings, tempo } from './settings.ts'
 
-/** now: нынешнее состояние, start: начало раунда, played: ходы раунда для разбора ошибки, dealt: подносы в начале хода, pages: страницы этого забега. */
-interface Save { v: 1; now: State; undo: State[]; start: State; played: Played[]; dealt: (BuildingId | null)[]; pages: DishId[] }
-const saves = slot<Save>('run', 1), profiles = slot<Profile>('profile', 1)
+const saves = slot<RunSave>('run', 1), profiles = slot<Profile>('profile', 1)
 export const readSave = () => saves.load()
 export const readProfile = (): Profile => profiles.load() ?? { v: 1, run: 1, pages: [], news: [], met: [] }
 
@@ -38,7 +36,7 @@ export class Play {
   readonly hud: Hud
   readonly signs: Signs
   private profile = readProfile()
-  private save!: Save
+  private save!: RunSave
   private hand: number | null = null
   private over: Uid | null = null
   private busy = false
@@ -110,7 +108,8 @@ export class Play {
   private paint() {
     const s = this.state, build = s.phase === 'build' && !this.busy, hint = this.over !== null ? this.hintMap?.get(this.over) ?? null : null, f = hint?.after ?? this.now
     this.signs.update({ blocks: this.shown, forecast: this.now, known: s.known, hints: this.hintMap, over: hint ? this.over : null, quiet: this.busy })
-    this.p.field.marks(build ? f.bites : []); this.p.field.shine(new Map(build && this.hintMap ? [...this.hintMap].map(([id, x]): [Uid, Shine] => [id, x.upgrade ? 'upgrade' : x.dish ? 'dish' : 'free']) : []))
+    this.p.field.marks(build ? f.bites : []); const list = this.hintMap ? [...this.hintMap.values()] : [], top = list.some((x) => x.dish || x.upgrade) ? null : list.reduce<Hint | null>((a, x) => (x.gain > (a?.gain ?? 0) ? x : a), null)
+    this.p.field.shine(new Map(build ? list.map((x): [Uid, Shine] => [x.block, x.upgrade ? 'upgrade' : x.dish || x === top ? 'dish' : 'free']) : []))
     this.p.field.shadow(hint && this.hand !== null ? { block: hint.block, plot: hint.plot, kind: s.trays[this.hand]!, upgrade: hint.upgrade } : null)
     if (this.busy) { this.hud.bell({ on: false, ready: false, danger: false }); return }
     this.hud.belly(s.beast.belly, f.belly, s.beast.hunger, { caught: build && f.caught })
@@ -242,7 +241,7 @@ export class Play {
     this.p.beast.fat(this.fatness())
   }
   private async camp() {
-    const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), built && h('small', null, 'Жители уже построили тут дома'), 1.8); await this.act({ do: 'go' })
+    const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), built && h('small', null, 'Жители уже построили тут дома'), built ? 2.4 : 1.8); await this.act({ do: 'go' })
   }
   private gift() { giftScreen(this.p.screens, this.state.gifts, (pick) => void this.act({ do: 'gift', pick })) }
   private ending() {

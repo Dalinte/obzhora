@@ -214,8 +214,18 @@ export interface State {
   rng: Record<Stream, RngState>
   nextId: Uid
 }
+/** Ход раунда: каким он был до стройки и каким игрок оставил его перед звонком. По ним игра находит ошибку урока. */
+export interface Played { before: State; ready: State }
 /** Отмена и повтор раунда возвращают прежнее состояние, ядро о них не знает. Звонок и новые подносы очищают undo. */
-export interface RunSave { v: 1; now: State; undo: State[]; camp: State }
+export interface RunSave {
+  v: 1
+  now: State
+  undo: State[]
+  start: State                      // начало раунда: сюда возвращает «Переиграть раунд»
+  played: Played[]
+  dealt: (BuildingId | null)[]      // подносы в начале хода: пустой не спутать с закрытым
+  pages: DishId[]                   // страницы, открытые в этом забеге
+}
 export interface Profile {
   v: 1
   run: number             // какой забег следующий

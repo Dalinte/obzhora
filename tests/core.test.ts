@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BUILDINGS, DISHES, NEWS, PRODUCTS, RUNS, TOOLS } from '../src/content/index.ts'
 import { apply, ends, forecast, hints, lastRound, lastTurn, roundOf, scales, startRun } from '../src/core/game.ts'
-import { lessonStart, mistake, solve, type Played } from '../src/core/lessons.ts'
+import { lessonStart, mistake, solve } from '../src/core/lessons.ts'
 import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import { build, buildingOf, copy, count, plan, spot, steps, work, type Scales } from '../src/core/rules.ts'
-import type { Block, Command, State } from '../src/core/types.ts'
+import type { Block, Command, Played, State } from '../src/core/types.ts'
 import { lesson } from '../tools/lessons.ts'
 
 const S: Scales = { rules: RUNS[1]!.rules, tools: [], order: null }

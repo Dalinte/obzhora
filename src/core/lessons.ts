@@ -2,7 +2,7 @@
 // Им проверяют сценарий (tools/lessons.ts) и по нему же игра показывает, на каком ходу была ошибка.
 import { build, copy, dinner, plan, serve, spot, work, type Scales } from './rules.ts'
 import { apply, hints, roundOf, scales, startRun } from './game.ts'
-import type { Block, BuildingId, DishId, State, TurnDef } from './types.ts'
+import type { Block, BuildingId, DishId, Played, State, TurnDef } from './types.ts'
 
 export interface Move { tray: number; kind: BuildingId; at: number; plot: number; upgrade: boolean; dish: DishId | null }
 /** win: доля побед случайной игры; can: раунд ещё проходится; extra: лишние укусы в лучшей игре. */
@@ -59,8 +59,6 @@ export function solve(s: State, built = false, banned: Ban = () => false): Answe
   return step(copy(s.blocks), s.beast.belly, s.turn, built)
 }
 
-/** Ход раунда: каким он был до стройки и каким игрок оставил его перед звонком. */
-export interface Played { before: State; ready: State }
 export interface Mistake {
   turn: number                                         // с нуля
   before: State
