@@ -49,7 +49,7 @@ const HELPERS: Run = {
     { hunger: 24, add: { oven: 2 }, turns: [{ trays: ['oven'], news: 'oven' }, {}, {}, {}] },
     { hunger: 28, open: ['order'], order: true, turns: [{ news: 'order' }, {}, {}, {}] },
     { hunger: 33, add: { cellar: 2 }, order: true, turns: [{ with: 'cellar', news: 'cellar' }, {}, {}, {}] },
-    { hunger: 38, add: { smokehouse: 2 }, order: true, turns: [{ with: 'smokehouse', news: 'smokehouse' }, {}, {}, {}] },
+    { hunger: 40, add: { smokehouse: 2 }, order: true, turns: [{ with: 'smokehouse', news: 'smokehouse' }, {}, {}, {}] },
   ],
 }
 
@@ -62,8 +62,8 @@ const FEASTS: Run = {
     { hunger: 36, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
     { hunger: 73, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
     { hunger: 90, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
-    { hunger: 99, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
-    { hunger: 104, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
+    { hunger: 94, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
+    { hunger: 108, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
   ],
 }
 

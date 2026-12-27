@@ -211,7 +211,7 @@ export class Play {
     const last = events.at(-1); this.shown = structuredClone(before.blocks); const plates = [...this.now.plates]; let belly = before.beast.belly, landed: Promise<unknown> = Promise.resolve()
     const redraw = () => this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true })
     if (events.some((e) => e.e === 'bell')) {
-      this.hud.road(before, true); this.hud.bell({ on: false, ready: false, danger: false }); this.hud.undo(false); this.hud.note(null); field.marks([]); field.shine(new Map())
+      this.hud.road(before, true); this.hud.bell({ on: false, ready: false, danger: false }); this.hud.undo(false); this.hud.note(null); field.marks([]); field.shine(new Map()); redraw() // звонили пробелом, а мышь осталась над подносом: прибавки убираем
       // Учебный город игрок смотрит в обычном темпе, со второго показ можно ускорить. Говорим об этом, пока показ идёт.
       if (before.run > 1 && !settings.fast) { set({ fast: true }); this.hud.speed(true, settings.speed === 2); this.p.guide.add({ id: 'speed', text: 'Показ можно ускорить.', live: true, until: 'speed', at: () => (this.p.screens.open || !this.busy ? null : placeOf('.side .round:last-child', 'left')) }) } }
     const from = (id: Uid) => { const b = this.shown.find((x) => x.plots.some((q) => q?.id === id)); return b ? { block: b.id, el: this.signs.pillEl(b.id, id) } : null }
