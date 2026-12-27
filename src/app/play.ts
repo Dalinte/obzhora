@@ -123,8 +123,11 @@ export class Play {
     this.hud.belly(s.beast.belly, f.belly, s.beast.hunger, { caught: build && f.caught })
     // В учебном забеге хватает зубов и живота. Во втором колпаки краснеют, когда игрок уже видел карточку о них.
     if (build && s.run > 1 && this.p.news.has('hungry')) this.hud.holes(s.turn, f.ahead)
-    this.hud.bell({ on: build, ready: build && this.hand === null && (!s.builds || !this.useful || this.enough), danger: build && f.caught })
-    if (build && f.caught && (this.hand === null || hint)) this.hud.note(`Зверь догонит повозку: не хватает ${s.beast.hunger - f.belly}`, 'bad'); else if (performance.now() - this.warned > 2500) this.hud.note(null)
+    this.hud.bell({ on: build, ready: build && this.hand === null && ((!s.builds && !(this.useful && payable(s))) || !this.useful || this.enough), danger: build && f.caught })
+    if (build && f.caught && (this.hand === null || hint)) this.hud.note(`Зверь догонит повозку: не хватает ${s.beast.hunger - f.belly}`, 'bad')
+    // Беду видно за ход: одного красного колпака новичок не заметил. Говорим после стройки, когда ещё можно вернуть здание или докупить: в начале хода это висело бы через раз.
+    else if (build && s.run > 1 && !s.builds && f.ahead[1] === 0 && (this.hand === null || hint)) this.hud.note('Следующим обедом зверь догонит повозку', 'warn')
+    else if (performance.now() - this.warned > 2500) this.hud.note(null)
     if (!build) return
     this.p.sound.place(this.now.caught ? 'danger' : 'town')
     this.feel(hint?.dish ? 'drool' : this.hand !== null ? 'follow' : f.bites.length > 1 ? 'worry' : 'wait'); this.p.beast.look(hint ? blockAt(this.shown.findIndex((b) => b.id === hint.block)).add(new THREE.Vector3(0, 0.6, 0.4)) : null)
@@ -264,7 +267,7 @@ export class Play {
     this.p.beast.fat(this.fatness())
   }
   private async camp() {
-    const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), built && h('small', null, 'Жители уже кое-что построили'), built ? 2.4 : 1.8); await this.act({ do: 'go' })
+    const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Теперь на каждый обед нужно ${s.beast.hunger}`), built && h('small', null, 'Жители уже кое-что построили'), built ? 2.4 : 1.8); await this.act({ do: 'go' })
   }
   /** Блюдо, за которое сейчас дают подарок. После перезагрузки его уже не вспомнить, экран обойдётся без него. */
   private served: DishId | null = null

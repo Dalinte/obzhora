@@ -59,11 +59,11 @@ const FEASTS: Run = {
   land: { apple: 1, mushroom: 2, honey: 1, potato: 2, berry: 1 }, bag: { bakery: 2, butcher: 2, cheesery: 1, fishery: 2, oven: 1, cellar: 1, smokehouse: 1 },
   tools: ['spoon', 'cloth', 'salt', 'grater', 'ice'],
   rounds: [
-    { hunger: 34, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
-    { hunger: 61, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
-    { hunger: 83, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
-    { hunger: 100, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
-    { hunger: 115, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
+    { hunger: 36, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
+    { hunger: 70, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
+    { hunger: 84, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
+    { hunger: 94, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
+    { hunger: 102, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
   ],
 }
 
