@@ -66,6 +66,7 @@ export interface Mistake {
   right: Move
   eaten: number | null                                 // на каком ходу раунда съели неудачный дом
   built: number                                        // сколько зданий игрок всё же поставил в этот ход
+  plan: { kind: BuildingId; at: number; plot: number; upgrade: boolean; gain: number }[]  // все здания верного хода, которых игрок не поставил, и прибавка каждого по очереди
   gains: { made: number; right: number } | null        // прибавки сделанного и верного хода, какими их видел игрок; null: сделанный обещал не меньше, и числа ошибку не объяснят
 }
 /** Прибавки двух построек из одного и того же начала хода. */
@@ -84,7 +85,7 @@ export function mistake(played: readonly Played[]): Mistake | null {
     const at = ready.blocks.findIndex((b, i) => JSON.stringify(b.plots) !== JSON.stringify(before.blocks[i]!.plots)), kind = at < 0 ? null : ready.trays.length ? before.trays.find((k, i) => k && ready.trays[i] === null) ?? null : null
     const id = at < 0 ? -1 : ready.blocks[at]!.id, gone = played.findIndex((p, i) => i > n && !p.before.blocks.some((b) => b.id === id))
     const wrong = kind ? { kind, at, dish: serve(ready.blocks[at]!, before.order) !== null } : null
-    return { turn: before.turn, before, wrong, right, eaten: at < 0 ? null : gone < 0 ? played.at(-1)!.before.turn : played[gone]!.before.turn - 1, built: wrong ? 1 : 0, gains: gainsOf(before, wrong, right) }
+    return { turn: before.turn, before, wrong, right, eaten: at < 0 ? null : gone < 0 ? played.at(-1)!.before.turn : played[gone]!.before.turn - 1, built: wrong ? 1 : 0, gains: gainsOf(before, wrong, right), plan: [{ kind: right.kind, at: right.at, plot: right.plot, upgrade: right.upgrade, gain: 0 }] }
   }
   return null
 }

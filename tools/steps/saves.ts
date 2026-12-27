@@ -16,7 +16,8 @@ async function check(page: Page, shot: (name: string) => Promise<void>, dir: str
     await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.menu .btn'); const word = await page.locator('.menu .btn').innerText(); await start(page)
     let s = await look(page); for (let i = 0; i < 160 && (s!.busy || (s!.phase === 'lost' && !(await page.locator('.shade.on').count()))); i++) { await page.waitForTimeout(50); s = await look(page) }
     await page.waitForTimeout(450); await shot(`сохранение-${name}`)
-    if (!was) { say(name, word === 'Продолжить' && s!.id === '2.1.1', `${word}, ${s!.id}`); continue }
+    // Город пройден: начинается следующий.
+    if (!was) { say(name, word === 'Продолжить' && s!.id === `${Number(name[0]) + 1}.1.1`, `${word}, ${s!.id}`); continue }
     // Привал уже шёл, когда игру закрыли: он доигрывается сам, и начинается ход.
     say(name, word === 'Продолжить' && s!.id === `${was.run}.${was.round + 1}.${was.turn + 1}` && (was.phase === 'camp' ? s!.phase === 'build' : s!.phase === was.phase), `${word}, ${s!.id} ${s!.phase}, в животе ${s!.belly}, ${s!.houses}`)
   }

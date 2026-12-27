@@ -29,7 +29,7 @@ import { dropSave, keep, readProfile, readSave } from './saves.ts'
 import { set, settings, tempo } from './settings.ts'
 
 /** Сколько городов готово. Дальше игра честно говорит, что следующий строится. */
-export const CITIES = 2
+export const CITIES = 3
 
 /** Табличка только что открывшегося квартала. */
 const bare = (b: Block): Plate => ({ block: b.id, dinners: 0, parts: [], sum: 0, dish: null, mult: 1, flat: 0, satiety: b.wild.satiety, now: b.wild.satiety, never: false })
@@ -260,7 +260,7 @@ export class Play {
     if (e.anew && before.beast.belly) this.hud.belly(0, 0, before.beast.hunger, { seconds: 0.7 })
     await field.feast(MOUTH); this.feel('full'); const at = this.hud.bellyPoint(); void this.signs.fly({ x: at.x + 150, y: at.y + 170 }, at, [`+${e.hunger}`], 'sat', 0.8); await this.pause(0.6); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); this.feel('doze')
     if (e.anew) { this.hud.note('В обучении у каждого раунда свои кварталы'); this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
-    else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true }) }
+    else { if (e.blocks.length) this.hud.note(`За ночь город вырос до полного: +${e.blocks.length} ${plural(e.blocks.length, 'квартал', 'квартала', 'кварталов')}`); for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, order: null, run: before.run, hints: null, over: null, quiet: true }) } }
     this.hud.note(null); this.feel('wait'); sound.place('town'); await field.night(false)
   }
   /** Победа: повозка проехала ворота, зверь пополз следом, застрял и уснул. */

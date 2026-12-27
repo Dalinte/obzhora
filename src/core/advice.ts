@@ -42,10 +42,10 @@ export function review(played: readonly Played[]): Mistake | null {
   for (const move of played.slice(-BACK).reverse()) {
     const { before, ready } = move, way = rescue(before, lost); if (!way) continue
     // За ход ставят и два здания, и три. Советуем то, чего игрок не сделал, и сравниваем с тем, чего в верном пути нет.
-    const plan = way.plan.map((h) => ({ tray: h.tray, kind: before.trays[h.tray]!, at: before.blocks.findIndex((b) => b.id === h.block), plot: h.plot, upgrade: h.upgrade, dish: h.dish })), did = built(move)
+    const plan = way.plan.map((h) => ({ tray: h.tray, kind: before.trays[h.tray]!, at: before.blocks.findIndex((b) => b.id === h.block), plot: h.plot, upgrade: h.upgrade, dish: h.dish, gain: h.gain })), did = built(move)
     const same = (a: { kind: BuildingId; at: number }) => (b: { kind: BuildingId; at: number }) => a.kind === b.kind && a.at === b.at, right = plan.find((x) => !did.some(same(x))), bad = did.find((x) => !plan.some(same(x))); if (!right) continue
     const id = bad && ready.blocks[bad.at]!.id, gone = played.find((p) => order(p.before) > order(before) && !p.before.blocks.some((b) => b.id === id)), wrong = bad ? { ...bad, dish: !!forecast(ready).plates[bad.at]!.dish } : null
-    return { turn: before.turn, before, wrong, right, eaten: bad ? (gone ?? played.at(-1)!).before.turn : null, built: did.length, gains: gainsOf(before, wrong, right) }
+    return { turn: before.turn, before, wrong, right, eaten: bad ? (gone ?? played.at(-1)!).before.turn : null, built: did.length, gains: gainsOf(before, wrong, right), plan: plan.filter((x) => !did.some(same(x))) }
   }
   return null
 }

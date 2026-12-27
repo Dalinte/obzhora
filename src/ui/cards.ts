@@ -33,6 +33,8 @@ const HELP: Record<string, string> = { oven: 'принесла бы печь', c
 /** Совет одной фразой: что случилось и что сделать. */
 export function mistakeText(m: Mistake): string {
   const nth = ['первом', 'втором', 'третьем', 'четвёртом', 'пятом'], land = (at: number) => m.before.blocks[at]!.wild.product, food = (kind: string) => buildingOf(kind).product, { right, wrong } = m, house = HOUSE[right.kind] ?? buildingOf(right.kind).name, [, to] = WILD[land(right.at)] ?? ['', '']
+  // Спасли бы только несколько зданий сразу: одно, даже лучшее, игрока не убедит.
+  if (m.plan.length > 1) { const n = m.plan.length; return `${m.built ? 'Сытнее было иначе' : 'Ты ничего не построил'}: вместе эти ${n} ${plural(n, 'здание', 'здания', 'зданий')} дали бы +${m.plan.reduce((sum, x) => sum + x.gain, 0)}.` }
   if (!wrong) return m.built ? `За этот ход можно было взять ещё одно здание. Поставь ${house} к ${to}.` : `На ${nth[m.turn]} ходу ты ничего не построил. Поставь сюда ${house}.`
   // Оба хода в одном квартале: на картинке стоит верное здание, а сделанное называет фраза.
   const gave = (kind: string) => `${buildingOf(kind).name.toLowerCase()} ${kind === 'cellar' || kind === 'onions' ? 'дал' : 'дала'}`
@@ -51,9 +53,11 @@ export function mistakeText(m: Mistake): string {
 export function lostScreen(screens: Screens, s: State, need: number, m: Mistake | null, pics: Pics, round: number, again: () => void, fresh: () => void) {
   // Числа под крестом и галочкой те же, что стояли на табличках: по ним видно, чего стоил ход.
   const strip = m && h('div', { class: 'mini' }, h('span', { class: 'face' }, beastPic()), m.before.blocks.map((b, i) => {
-    const good = m.right.at === i, bad = !good && m.wrong?.at === i, put = good ? m.right.kind : bad ? m.wrong!.kind : null, n = m.gains && (good ? m.gains.right : bad ? m.gains.made : null)
-    const kinds = b.plots.map((x) => x?.kind ?? null), free = put && !(good && m.right.upgrade) ? kinds.indexOf(null) : -1; if (put && free >= 0) kinds[free] = put
-    return h('span', { class: `cell ${good ? 'good' : bad ? 'bad' : ''}` }, put && mark(good), h('span', null, productPic(b.wild.product)), h('span', { class: `homes ${kinds.length > 1 ? 'two' : ''}` }, kinds.map((k, at) => (k ? h('img', { class: at === free ? 'put' : '', src: pics.get(k) ?? '', alt: '' }) : h('span', { class: 'gap' })))), n !== null && h('b', null, `+${n}`))
+    // Верных зданий бывает несколько: каждое встаёт на своё место, под кварталом общая прибавка.
+    const set = m.plan.filter((x) => x.at === i), good = set.length > 0, bad = !good && m.wrong?.at === i, many = m.plan.length > 1, kinds = b.plots.map((x) => x?.kind ?? null), put = new Set<number>()
+    for (const x of good ? set : bad ? [{ ...m.wrong!, upgrade: false }] : []) { const free = kinds.indexOf(null); if (!x.upgrade && free >= 0) { kinds[free] = x.kind; put.add(free) } else put.add(kinds.indexOf(x.kind)) }
+    const n = many ? (good ? set.reduce((sum, x) => sum + x.gain, 0) : null) : m.gains && (good ? m.gains.right : bad ? m.gains.made : null)
+    return h('span', { class: `cell ${good ? 'good' : bad ? 'bad' : ''}` }, (good || bad) && mark(good), h('span', null, productPic(b.wild.product)), h('span', { class: `homes ${kinds.length > 1 ? 'two' : ''}` }, kinds.map((k, at) => (k ? h('img', { class: put.has(at) ? 'put' : '', src: pics.get(k) ?? '', alt: '' }) : h('span', { class: 'gap' })))), n !== null && h('b', null, `+${n}`))
   }))
   const close = (go: () => void) => () => { screens.clear(); go() }, when = m && (m.before.round === s.round ? `Раунд решился на ${m.turn + 1}-м ходу.` : `Не хватило ${need}, но решилось всё раньше: раунд ${m.before.round + 1}, ход ${m.turn + 1}.`)
   screens.show(paper(h('h2', null, 'Обжора догнал повозку'), m ? [h('p', null, when), strip, h('p', null, mistakeText(m))] : [h('p', null, `Не хватило ${need}, и запаса уже не было.`), h('p', null, 'Копи впрок: сыр ставь вдали от пасти, печь рядом с блюдами.')],
