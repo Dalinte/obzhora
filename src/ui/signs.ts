@@ -1,0 +1,91 @@
+// Таблички над кварталами, числа над домами и дикими продуктами, счёт обеда и летящие числа.
+import type { Vector3 } from 'three'
+import { tempo } from '../app/settings.ts'
+import { buildingOf } from '../core/rules.ts'
+import type { Block, Count, DishId, Forecast, Hint, Uid } from '../core/types.ts'
+import { DISHES } from '../content/index.ts'
+import type { Field } from '../scene/field.ts'
+import type { Stage } from '../scene/stage.ts'
+import { h } from './dom.ts'
+import { arrow, leg, scheme } from './hud.ts'
+import { dishPic, productPic } from './icons.ts'
+import { hideTip, showTip } from './tip.ts'
+import { placeOf } from './place.ts'
+
+export interface SignsView { blocks: readonly Block[]; forecast: Forecast; known: readonly DishId[]; hints: ReadonlyMap<Uid, Hint> | null; over: Uid | null; quiet: boolean }
+interface Sign { el: HTMLElement; wild: HTMLElement; houses: Map<Uid, HTMLElement> }
+export const dishName = (id: DishId) => DISHES.find((d) => d.id === id)?.name ?? id
+
+/** Счёт квартала по слагаемым: яблоки 10 + хлеб 5 = 15, ×2 = 30. */
+export function sumLine(c: Count) {
+  return h('div', { class: 'sum' }, c.parts.flatMap((p, i) => [i ? h('span', null, '+') : null, h('b', null, h('i', null, productPic(p.product)), String(p.satiety))]), c.mult > 1 && [h('span', null, '='), h('b', null, String(c.sum)), h('b', { class: 'times' }, `×${c.mult}`)], c.flat > 0 && h('b', { class: 'plus' }, `+${c.flat}`), h('span', null, '='), h('b', { class: 'total' }, String(c.satiety), leg()))
+}
+
+export class Signs {
+  readonly el = h('div', { class: 'signs' })
+  /** Игрок щёлкнул по табличке: она говорит о своём квартале. */
+  onPick: (id: Uid) => void = () => {}
+  onOver: (id: Uid | null) => void = () => {}
+  private readonly list = new Map<Uid, Sign>()
+  private view: SignsView | null = null
+  /** Чей счёт сейчас раскрыт. */
+  private told: Uid | null = null
+  private readonly stage: Stage
+  private readonly field: Field
+  constructor(root: HTMLElement, stage: Stage, field: Field) { this.stage = stage; this.field = field; root.prepend(this.el); stage.onFrame(() => this.place()) }
+
+  update(v: SignsView) {
+    this.view = v
+    // Числа изменились: раскрытый счёт уже неправда. Он вернётся, когда мышь шевельнётся.
+    if (this.told !== null) { this.told = null; hideTip() }
+    for (const [id, s] of this.list) if (!v.blocks.some((b) => b.id === id)) { this.kill(id, s) }
+    const over = v.over !== null ? v.hints?.get(v.over) ?? null : null, plates = (over?.after ?? v.forecast).plates, stepsNow = (over?.after ?? v.forecast).steps
+    v.blocks.forEach((b) => {
+      let s = this.list.get(b.id)
+      if (!s) {
+        s = { el: h('div', { class: 'sign', 'data-keep': '2', 'data-block': b.id }), wild: h('div', { class: 'pill wild' }), houses: new Map() }
+        s.el.addEventListener('pointerenter', () => this.onOver(b.id)); s.el.addEventListener('pointermove', () => { if (!this.view?.hints && !this.view?.quiet && this.told !== b.id) { this.told = b.id; this.explain(b.id) } }); s.el.addEventListener('pointerleave', () => { this.told = null; this.onOver(null); hideTip(s!.el) }); s.el.addEventListener('click', () => this.onPick(b.id))
+        this.list.set(b.id, s); this.el.append(s.el, s.wild)
+      }
+      const p = plates.find((q) => q.block === b.id), hint = v.hints?.get(b.id), hand = !!v.hints && !over, step = (house: Uid | null) => stepsNow.find((x) => x.block === b.id && x.house === house)?.satiety ?? 0
+      const dish = hand && hint ? hint.dish : p?.dish ?? null, mult = hand && hint ? hint.after.plates.find((q) => q.block === b.id)?.mult ?? 1 : p?.mult ?? 1
+      s.el.className = `sign ${hand ? (hint ? 'gain' : 'idle') : ''} ${dish ? 'tasty' : ''} ${v.over === b.id ? 'over' : ''} ${hint?.upgrade && hand ? 'better' : ''}`
+      s.el.replaceChildren(...[dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), h('b', null, `×${mult}`)), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, h('i', null, '⬆️')), h('span', { class: 'n' }, hand && hint ? `+${hint.gain}` : String(p?.satiety ?? 0), leg())].filter((x): x is HTMLElement => !!x))
+      s.wild.replaceChildren(String(b.wild.satiety), leg(), ...[arrow(step(null))].filter((x) => x !== null))
+      const live = new Set(b.plots.flatMap((x) => (x ? [x.id] : [])))
+      for (const [id, el] of s.houses) if (!live.has(id)) { el.remove(); s.houses.delete(id) }
+      for (const x of b.plots) if (x) {
+        let el = s.houses.get(x.id); if (!el) { s.houses.set(x.id, el = h('div', { class: 'pill' })); this.el.append(el) }
+        el.replaceChildren(...(buildingOf(x.kind).product ? [String(x.satiety), leg(), arrow(step(x.id))] : [scheme(x.kind)]).filter((q): q is HTMLElement => q !== null), ...(x.level > 1 ? [h('sup', null, '★'.repeat(x.level - 1))] : []))
+      }
+    })
+    this.el.classList.toggle('quiet', v.quiet); this.place()
+  }
+  /** Число над домом или диким продуктом выросло прямо на глазах. */
+  set(block: Uid, house: Uid | null, now: number) { const s = this.list.get(block), el = house === null ? s?.wild : s?.houses.get(house); if (!el?.firstChild) return; el.firstChild.textContent = String(now); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump') }
+  signEl(id: Uid) { return this.list.get(id)?.el ?? null }
+  pillEl(block: Uid, house: Uid | null) { const s = this.list.get(block); return (house === null ? s?.wild : s?.houses.get(house)) ?? null }
+  remove(id: Uid) { const s = this.list.get(id); if (s) this.kill(id, s) }
+  private kill(id: Uid, s: Sign) { s.el.remove(); s.wild.remove(); for (const e of s.houses.values()) e.remove(); this.list.delete(id) }
+  private explain(id: Uid) { const p = this.view?.forecast.plates.find((q) => q.block === id), el = this.signEl(id), at = placeOf(el, 'bottom'); if (!p || !el || !at) return; const name = p.dish && this.view!.known.includes(p.dish) ? dishName(p.dish) : p.dish ? 'Незнакомое блюдо' : undefined; showTip({ title: name, body: () => sumLine(p), foot: p.dinners ? `Через ${p.dinners} ${p.dinners === 1 ? 'обед' : p.dinners < 5 ? 'обеда' : 'обедов'}` : 'В этот обед' }, at, el) }
+  private put(el: HTMLElement, p: Vector3 | null) { if (!p) { el.style.visibility = 'hidden'; return } const at = this.stage.project(p); el.style.visibility = ''
+    // Именно translate, а не transform: рост при наведении (scale) тогда не умножает сдвиг, и табличка не убегает из-под мыши.
+    el.style.translate = `calc(${at.x.toFixed(1)}px - 50%) calc(${at.y.toFixed(1)}px - ${el.classList.contains('sign') ? 100 : 50}%)` }
+  private place() { for (const [id, s] of this.list) { this.put(s.el, this.field.point(id, 'sign')); this.put(s.wild, this.field.point(id, 'wild')); for (const [house, el] of s.houses) this.put(el, this.field.point(id, house)) } }
+
+  // ── показ ──
+  private box: HTMLElement | null = null
+  /** Большая табличка счёта у пасти: слагаемые появляются по одному. */
+  counter(at: { x: number; y: number }) { this.box?.remove(); this.box = h('div', { class: 'counter', 'data-keep': '3', style: { left: `${at.x}px`, top: `${at.y}px` } }, h('div', { class: 'row' }), h('div', { class: 'big' })); this.el.append(this.box) }
+  private say(n: number | string) { const big = this.box?.querySelector('.big'); if (!big) return; big.replaceChildren(String(n), leg()); big.classList.remove('bump'); void (big as HTMLElement).offsetWidth; big.classList.add('bump') }
+  part(product: string, n: number, sum: number) { const row = this.box?.querySelector('.row'); row?.append(...(row.childElementCount ? [h('span', null, '+')] : []), h('b', { class: 'pop' }, h('i', null, productPic(product)), String(n))); this.say(sum) }
+  times(dish: DishId, known: boolean, mult: number, sum: number) { this.box?.querySelector('.row')?.append(h('b', { class: 'pop times' }, h('i', null, dishPic(dish, known)), `×${mult}`)); this.box?.classList.add('tasty'); this.say(sum) }
+  flat(n: number, sum: number) { this.box?.querySelector('.row')?.append(h('b', { class: 'pop plus' }, `+${n}`)); this.say(sum) }
+  /** Итог улетает в живот. */
+  async toBelly(to: { x: number; y: number }, n: number, seconds: number) { const b = this.box; if (!b) return; this.box = null; const r = b.querySelector('.big')!.getBoundingClientRect(); b.classList.add('gone'); setTimeout(() => b.remove(), 200); await this.fly({ x: r.x + r.width / 2, y: r.y + r.height / 2 }, to, [String(n), leg()], 'sat', seconds) }
+  fly(from: { x: number; y: number }, to: { x: number; y: number }, kids: (Node | string)[], cls = '', seconds = 0.6): Promise<void> {
+    const el = h('div', { class: `fly ${cls}` }, ...kids); this.el.append(el); const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 60 }, t = (p: { x: number; y: number }, s: number) => `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s})`
+    return el.animate([{ transform: t(from, 1.15) }, { transform: t(mid, 1.25), offset: 0.45 }, { transform: t(to, 0.8) }], { duration: (seconds * 1000) / tempo(), easing: 'ease-in-out' }).finished.then(() => el.remove(), () => el.remove())
+  }
+  center(el: Element | null): { x: number; y: number } | null { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }
+}

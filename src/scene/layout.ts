@@ -12,7 +12,7 @@ export const blockAt = (i: number, out = new THREE.Vector3()) => out.set(i * STE
 export const MOUTH = new THREE.Vector3(-1.45, 1.05, 0.35)
 
 /** Ширина, которая обязана поместиться в кадр: зверь, семь кварталов и повозка. */
-const WIDE = 20.6, CENTER = new THREE.Vector3(5.05, 1.15, 0), TILT = 33, FOV = 24
+const WIDE = 20.6, CENTER = new THREE.Vector3(5.05, 0.42, 0), TILT = 33, FOV = 24
 /** Ставит камеру так, чтобы на любом экране слева был зверь, справа повозка. Подписи и стол занимают верх и низ кадра. */
 export function frame(camera: THREE.PerspectiveCamera) {
   const half = THREE.MathUtils.degToRad(FOV / 2), aspect = Math.max(1.6, camera.aspect), far = WIDE / 2 / (Math.tan(half) * aspect), a = THREE.MathUtils.degToRad(TILT)

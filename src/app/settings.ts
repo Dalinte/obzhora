@@ -15,9 +15,12 @@ export interface Settings {
 }
 export const speedName: Record<Speed, string> = { 1: 'Обычная', 2: 'Быстрая' }
 /** Во сколько раз показ быстрее времени в журнале. Журнал пишем под «Обычную»: на дело одного здания около секунды, чтобы было видно, кто что сделал и куда это попало. */
-const TEMPO: Record<Speed, number> = { 1: 1, 2: 2 }
+const TEMPO: Record<Speed, number> = { 1: 1, 2: 2.5 }
 /** Скорость показа сейчас. Её сам берёт Timeline. */
-export const tempo = () => TEMPO[settings.fast ? settings.speed : 1]
+export const tempo = () => rush * TEMPO[settings.fast ? settings.speed : 1]
+
+/** Для проверок в рабочей сборке: ?rush=6 проигрывает показ вшестеро быстрее. */
+const rush = import.meta.env?.MODE === 'work' ? Number(new URLSearchParams(location.search).get('rush')) || 1 : 1
 
 const KEY = own('settings')
 const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, fast: false, calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, hints: true }

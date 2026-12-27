@@ -1,20 +1,13 @@
-// Первый запуск примера из src/main.ts: меню, карточка «Новое», подсказка обучения и подсказка с улучшением.
-//   npm run quick -- --steps tools/steps/first.ts
+// Первые ходы забега 1: npm run quick -- --steps tools/steps/first.ts
 import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
-  await shot('first-menu')
-  await page.getByRole('button', { name: 'Начать игру' }).click()
-  await page.locator('.news.on').waitFor()
-  // Полсекунды новая карточка не слушает нажатий.
-  await page.waitForTimeout(900)
-  await shot('first-news')
-  await page.keyboard.press('Space')
-  await page.locator('.hint.on').waitFor()
-  await page.waitForTimeout(400)
-  await shot('first-hint')
-  await page.getByRole('button', { name: 'Дом' }).hover()
-  await page.locator('.tips.on').waitFor()
-  await page.waitForTimeout(300)
-  await shot('first-tip')
+  const calm = async () => { await page.waitForFunction(() => { const g = (window as any).game; return g?.play && !g.play.playing }, undefined, { timeout: 30000 }) }
+  await shot('1-menu')
+  await page.locator('.menu .btn').click()
+  await page.locator('.news.on').waitFor(); await page.waitForTimeout(900); await shot('2-goal')
+  await page.keyboard.press('Space'); await page.locator('.hint.on').waitFor(); await page.waitForTimeout(500); await shot('3-first')
+  await page.keyboard.press('Space'); await page.waitForTimeout(1900); await shot('4-bite')
+  await calm(); await page.waitForTimeout(700); await shot('5-turn2')
+  await page.keyboard.press('Digit1'); await page.waitForTimeout(500); await shot('6-hand')
 }
