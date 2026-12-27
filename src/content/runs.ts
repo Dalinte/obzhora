@@ -48,8 +48,8 @@ const HELPERS: Run = {
     { hunger: 20, open: ['upgrade'], start: [land('potato'), BREAD, M, land('honey'), MEAT, A], turns: [{ trays: ['fishery'], news: 'fish' }, { news: 'hungry' }, {}, {}] },
     { hunger: 24, add: { oven: 2 }, turns: [{ trays: ['oven'], news: 'oven' }, {}, {}, {}] },
     { hunger: 28, open: ['order'], order: true, turns: [{ news: 'order' }, {}, {}, {}] },
-    { hunger: 32, add: { cellar: 2 }, order: true, turns: [{ with: 'cellar', news: 'cellar' }, {}, {}, {}] },
-    { hunger: 37, add: { smokehouse: 2 }, order: true, turns: [{ with: 'smokehouse', news: 'smokehouse' }, {}, {}, {}] },
+    { hunger: 33, add: { cellar: 2 }, order: true, turns: [{ with: 'cellar', news: 'cellar' }, {}, {}, {}] },
+    { hunger: 38, add: { smokehouse: 2 }, order: true, turns: [{ with: 'smokehouse', news: 'smokehouse' }, {}, {}, {}] },
   ],
 }
 
@@ -60,10 +60,10 @@ const FEASTS: Run = {
   tools: ['spoon', 'cloth', 'salt', 'grater', 'ice'],
   rounds: [
     { hunger: 36, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
-    { hunger: 70, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
-    { hunger: 84, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
-    { hunger: 92, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
-    { hunger: 96, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
+    { hunger: 73, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
+    { hunger: 90, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
+    { hunger: 99, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
+    { hunger: 104, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
   ],
 }
 
