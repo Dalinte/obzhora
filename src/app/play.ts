@@ -1,7 +1,7 @@
 // Ведёт забег на экране: принимает щелчки, шлёт команды ядру, проигрывает журнал и сохраняет игру.
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
-import { apply, ends, forecast, hints, startRun } from '../core/game.ts'
+import { apply, ends, forecast, hints, payable, startRun } from '../core/game.ts'
 import { review } from '../core/advice.ts'
 import { lessonStart, skipTo, type Mistake } from '../core/lessons.ts'
 import { PACE } from '../core/pace.ts'
@@ -141,12 +141,12 @@ export class Play {
   private grab(i: number, press = false) {
     const s = this.state; if (this.busy || s.phase !== 'build' || !s.trays[i]) return
     if (this.idle) return
-    if (!s.builds) { this.say(s.rules.builds > 1 ? 'За ход можно поставить два здания' : 'За ход можно поставить одно здание'); return }
+    if (!s.builds && !payable(s)) { this.say(s.open.includes('crumbs') ? `Нужно ${s.rules.extra} крошки` : s.rules.builds > 1 ? 'За ход можно поставить два здания' : 'За ход можно поставить одно здание'); return }
     if (this.hand === i) { this.release(); return }
     hideTip(); this.pressed = press; this.hand = i; this.over = null; this.hintMap = new Map(hints(s, i).map((x) => [x.block, x])); this.p.guide.did('grab'); this.trays(); this.paint()
   }
   /** Мышь над подносом: таблички показывают прибавки, щёлкать не надо. */
-  private peek(i: number | null) { if (this.busy || this.hand !== null) return; const s = this.state, list = i !== null && s.phase === 'build' && s.builds && s.trays[i] ? hints(s, i) : []; this.hintMap = list.length ? new Map(list.map((x) => [x.block, x])) : null; this.paint() }
+  private peek(i: number | null) { if (this.busy || this.hand !== null) return; const s = this.state, list = i !== null && s.phase === 'build' && s.trays[i] ? hints(s, i) : []; this.hintMap = list.length ? new Map(list.map((x) => [x.block, x])) : null; this.paint() }
   private release() { this.hand = null; this.over = null; this.hintMap = null; this.trays(); this.paint() }
   private hover(id: Uid | null) { if (this.busy || this.hand === null || this.over === id) return; this.over = this.hintMap?.has(id ?? -1) ? id : null; if (this.hintMap) this.paint() }
   private drop(id: Uid) {
