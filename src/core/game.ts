@@ -174,7 +174,8 @@ export function apply(state: State, command: Command): Result {
       if (end === 'caught') return done()
       if (lastTurn(s) && lastRound(s)) { s.phase = 'won'; log.say({ e: 'won' }); return done() }
       const left = runOf(s.run).tools.filter((t) => !s.tools.includes(t))
-      if (end === 'served' && left.length) { s.gifts = shuffle(s.rng.gifts, left).slice(0, s.rules.gifts); s.phase = 'gift'; log.say({ e: 'gifts', tools: [...s.gifts] }) }
+      // От чего игрок отказался, то ждёт в конце очереди: одна и та же вещь в каждом подарке скучна.
+      if (end === 'served' && left.length) { const later = s.bags.tools; s.gifts = [...shuffle(s.rng.gifts, left.filter((t) => !later.includes(t))), ...later.filter((t) => left.includes(t))].slice(0, s.rules.gifts); s.phase = 'gift'; log.say({ e: 'gifts', tools: [...s.gifts] }) }
       else onward(s, log)
       return done()
     }
@@ -182,6 +183,7 @@ export function apply(state: State, command: Command): Result {
       if (s.phase !== 'gift') return no('phase')
       const id = s.gifts[command.pick]
       if (!id) return no('notHere')
+      const refused = s.gifts.filter((t) => t !== id); s.bags.tools = [...s.bags.tools.filter((t) => !s.gifts.includes(t)), ...refused]
       s.tools.push(id); s.gifts = []; s.phase = 'build'
       log.say({ e: 'gift', tool: id }); log.wait(PACE.work)
       const add = toolOf(id).rules ?? {}

@@ -58,11 +58,13 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
   screens.show(paper(h('h2', null, 'Обжора догнал повозку'), m ? [h('p', null, when), strip, h('p', null, mistakeText(m))] : [h('p', null, `Не хватило ${need}, и запаса уже не было.`), h('p', null, 'Копи впрок: сыр ставь вдали от пасти, печь рядом с блюдами.')],
     h('div', { class: 'row-btn' }, btn(s.run === 1 ? 'Переиграть раунд' : `Переиграть с раунда ${round + 1}`, close(again)), btn(s.run === 1 ? 'Начать город заново' : 'Новый город', close(fresh), true))), { closable: false, enter: close(again) })
 }
+/** Заголовок у каждого города свой: одинаковый экран во второй раз уже не радует. */
+const WON = ['Победа! Обжора застрял в воротах', 'Снова застрял! Второй город спасён', 'Объелся и застрял! Третий город спасён']
 const CITY = ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый', 'Шестой']
 /** run: какой город пройден. more: следующий уже построен. */
 export function wonScreen(screens: Screens, run: number, more: boolean, pages: readonly DishId[], next: () => void, again: () => void) {
   const go = () => { screens.clear(); (more ? next : again)() }
-  const el = paper(h('h2', null, 'Победа! Обжора застрял в воротах'), pages.length > 0 ? [h('p', null, `Новых блюд в книге: ${pages.length}`), h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), dishName(d))))] : h('p', null, 'Город спасён.'), !more && h('p', null, `${CITY[run]} город ещё строится. ${CITY[run - 1]} каждый раз новый.`), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : `Сыграть ${CITY[run - 1]!.toLowerCase()} ещё раз`, go)))
+  const el = paper(h('h2', null, WON[run - 1] ?? WON[0]!), pages.length > 0 ? [h('p', null, `Новых блюд в книге: ${pages.length}`), h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), dishName(d))))] : h('p', null, 'Город спасён.'), !more && h('p', null, `${CITY[run]} город ещё строится. ${CITY[run - 1]} каждый раз новый.`), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : `Сыграть ${CITY[run - 1]!.toLowerCase()} ещё раз`, go)))
   // Зверь спит в воротах прямо за экраном, поэтому листок стоит справа, а морду видно целиком.
   el.classList.add('side-card'); screens.show(el, { closable: false, enter: go })
 }

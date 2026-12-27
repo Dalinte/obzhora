@@ -20,6 +20,9 @@ export function scheme(kind: BuildingId, level = 1): HTMLElement | null {
   return h('span', { class: 'scheme' }, h('b', null, on), e.when === 'turn' ? arrow(n) : h('b', { class: 'plus' }, `+${n}`), h('span', null, { around: 'рядом', next: 'следующему', city: 'всем', block: 'тут', self: '', beast: '' }[e.who]))
 }
 
+/** Сколько каждый ход добавляют продукту взятые приборы: тёрка сыру, лёд рыбе. Без этого поднос спорил бы с полем. */
+const helped = (product: string, tools: readonly string[]) => tools.flatMap((t) => toolOf(t).effects).reduce((n, e) => n + (e.when === 'turn' && e.who === 'city' && e.only?.products?.includes(product) && 'satiety' in e.give ? e.give.satiety : 0), 0)
+
 /** Высоты в рисунке живота: дно и место, куда доходит полный живот. Чуть выше плеч: уровень заходит в горлышко, и чертам просторнее. */
 const FLOOR = GUT.floor, CEIL = GUT.ceil - 36, TALL = GUT.height
 export class Hud {
@@ -102,7 +105,7 @@ export class Hud {
     // Ленты молчат, пока здание в руке: выбор сделан, а подсказке под кварталом нужно место.
     const price = marks.price ?? null, rest = !s.builds && !price?.enough
     this.traysEl.replaceChildren(...dealt.map((was, i) => {
-      const kind = s.phase === 'build' ? s.trays[i] ?? null : null, b = kind ? buildingOf(kind) : null, grow = b?.effects.find((e) => e.when === 'turn' && e.who === 'self'), n = grow && 'satiety' in grow.give ? grow.give.satiety : 0
+      const kind = s.phase === 'build' ? s.trays[i] ?? null : null, b = kind ? buildingOf(kind) : null, grow = b?.effects.find((e) => e.when === 'turn' && e.who === 'self'), n = (grow && 'satiety' in grow.give ? grow.give.satiety : 0) + (b?.product ? helped(b.product, s.tools) : 0)
       if (!b) return h('div', { class: `tray ${was && s.phase === 'build' ? 'taken' : 'shut'}` }, prop(was && s.phase === 'build' ? 'tray-open' : 'tray-shut'))
       return h('button', { class: `tray ${hand === i ? 'held' : ''} ${rest ? 'rest' : ''}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': rest ? 'true' : null, onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
         prop('tray-open'), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), hand === null && (marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение')), price && h('span', { class: `price ${price.enough ? '' : 'poor'}` }, icon('crumb'), String(price.cost)),

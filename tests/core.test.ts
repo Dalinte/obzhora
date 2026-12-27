@@ -125,6 +125,13 @@ test('крошки покупают лишнюю постройку, когда 
   const poor = { ...s, crumbs: 1 }; assert.deepEqual(hints(poor, 0), []); assert.equal(apply(poor, { do: 'place', tray: 0, block: h[0]!.block, plot: h[0]!.plot }).refusal, 'noCrumbs')
   const early = { ...s, open: s.open.filter((x) => x !== 'crumbs') }; assert.equal(apply(early, { do: 'place', tray: 0, block: h[0]!.block, plot: h[0]!.plot }).refusal, 'noBuilds')
 })
+test('от чего отказался, то в следующем подарке не предлагают, пока есть другое', () => {
+  for (const seed of ['раз', 'два', 'три', 'четыре']) {
+    let s = startRun(2, seed).state; const seen: string[][] = []; Object.assign(s, { phase: 'gift', gifts: ['spoon', 'cloth'] })
+    for (let n = 0; n < 3; n++) { s = must(s, { do: 'gift', pick: 0 }).state; s.order = 'charlotte'; s.blocks = strip('apple+bakery apple apple apple'); s.beast.belly = 90; s.round = 1; s.turn = 0; s = must(s, { do: 'ring' }).state; if (s.phase !== 'gift') break; seen.push([...s.gifts]) }
+    assert.equal(seen[0]!.includes('cloth'), false); assert.equal(seen[1]!.some((t) => seen[0]!.slice(1).includes(t)), false, 'отвергнутое в прошлый раз ждёт'); assert.ok(seen[1]!.includes('cloth'), 'а отвергнутое раньше вернулось')
+  }
+})
 test('подарок действует сразу: ложка на то, что уже растёт, скатерть открывает квартал', () => {
   const s = startRun(2, 'дары').state; Object.assign(s, { phase: 'gift', gifts: ['spoon', 'cloth'] })
   const wild = s.blocks.map((b) => b.wild.satiety), a = must(s, { do: 'gift', pick: 0 }).state; assert.deepEqual(a.blocks.slice(0, 6).map((b) => b.wild.satiety), wild.map((n) => n + 2)); assert.equal(a.blocks.at(-1)!.wild.satiety, 4)
