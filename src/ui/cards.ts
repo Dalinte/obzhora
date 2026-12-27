@@ -21,8 +21,9 @@ const counter = (list: readonly (number | string)[], ms = 3200) => { const el = 
 /** Дом едет к пасти, и число над ним меняется. */
 const travel = (pics: Pics, kind: string, numbers: number[]) => { const house = loop(h('span', { style: { position: 'absolute', display: 'grid', 'place-items': 'center' } }, pic(pics, kind), counter(numbers)), numbers.map((_, i) => ({ transform: `translateX(${(numbers.length - 1 - i) * 50 - 58}cqh)`, offset: i / numbers.length })).concat([{ transform: `translateX(${-58}cqh)`, offset: 1 }])); return h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), cell(), cell(), cell(), cell(), h('div', { style: { position: 'absolute', left: '50%', top: '18%' } }, house)) }
 /** Помощник посередине, по бокам то, что от него растёт: число меняется по шагам, и каждый раз видно прибавку. */
-const helper = (pics: Pics, kind: string, sides: readonly [string, readonly number[]][], add: string) => {
-  const side = ([what, list]: readonly [string, readonly number[]]) => cell(pics.has(what) ? pic(pics, what) : h('span', { class: 'big' }, productPic(what)), counter(list), loop(h('em', null, add), list.flatMap((_, i): Keyframe[] => i ? [{ opacity: 0, translate: '0 6cqh', offset: i / list.length }, { opacity: 1, translate: '0 0', offset: (i + 0.25) / list.length }, { opacity: 0, translate: '0 -8cqh', offset: (i + 0.95) / list.length }] : [{ opacity: 0, offset: 0 }])))
+const helper = (pics: Pics, kind: string, sides: readonly [string, readonly number[], string?][], add: string) => {
+  // Третьим словом назван дом, который стоит в том же квартале: растёт дикий продукт, а рядом видно блюдо.
+  const side = ([what, list, house]: readonly [string, readonly number[], string?]) => h('span', { class: `c ${house ? 'pair' : ''}` }, pic(pics, what), house && pic(pics, house), counter(list), loop(h('em', null, add), list.flatMap((_, i): Keyframe[] => i ? [{ opacity: 0, translate: '0 6cqh', offset: i / list.length }, { opacity: 1, translate: '0 0', offset: (i + 0.25) / list.length }, { opacity: 0, translate: '0 -8cqh', offset: (i + 0.95) / list.length }] : [{ opacity: 0, offset: 0 }])))
   return h('div', { class: 'show' }, side(sides[0]!), cell(pic(pics, kind)), side(sides[1]!))
 }
 const SCENES: Record<NewsId, (pics: Pics) => Node> = {
@@ -31,7 +32,7 @@ const SCENES: Record<NewsId, (pics: Pics) => Node> = {
   cheese: (p) => travel(p, 'cheesery', [1, 3, 5, 7]),
   upgrade: (p) => h('div', { class: 'show' }, cell(pic(p, 'butcher'), h('small', null, '7')), '+', cell(pic(p, 'butcher'), h('small', null, '7')), '=', loop(cell(pic(p, 'butcher'), h('small', null, '14')), [{ scale: 0.8 }, { scale: 1.25, offset: 0.4 }, { scale: 1.15 }]), h('b', null, '★')),
   fish: (p) => travel(p, 'fishery', [12, 9, 6, 3]),
-  oven: (p) => helper(p, 'oven', [['apple', [2, 4, 6, 8]], ['mushroom', [2, 4, 6, 8]]], '+2'),
+  oven: (p) => helper(p, 'oven', [['apple', [2, 4, 6, 8], 'bakery'], ['mushroom', [2, 4, 6, 8], 'butcher']], '+2'),
   order: () => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), '💭', h('span', { class: 'big' }, '🥧'), '▸', loop(h('span', { class: 'big' }, '🎁'), [{ scale: 0.4, opacity: 0 }, { scale: 1.25, opacity: 1, offset: 0.5 }, { scale: 1 }])),
   cellar: (p) => helper(p, 'cellar', [['cheesery', [1, 8, 15, 22]], ['fishery', [12, 14, 16, 18]]], '+5'),
   smokehouse: (p) => helper(p, 'smokehouse', [['butcher', [7, 22]], ['fishery', [12, 27]]], '+15'),
@@ -58,9 +59,10 @@ export function mistakeText(m: Mistake): string {
   if (!m.wrong) return `На ${nth[m.turn]} ходу ты ничего не построил. Поставь сюда ${house}.`
   if (m.right.upgrade && m.wrong.kind === m.right.kind) return `Поставь ${house} поверх такой же: она станет вдвое сытнее.`
   if (m.wrong.kind === 'cheesery' && m.right.kind === 'cheesery') return m.right.at > m.wrong.at ? `Сыр съели на ${nth[m.eaten ?? m.turn]} ходу, он не успел созреть. Поставь его подальше.` : 'До этого сыра зверь не дошёл. Поставь его поближе.'
+  if (m.right.upgrade) return `Сытнее было улучшить ${house}: поставь такую же поверх.`
   const kind = m.wrong.kind, was = WILD[land(m.wrong.at)], now = WILD[land(m.right.at)]
   if (m.right.dish && kind === m.right.kind && land(m.wrong.at) === land(m.right.at)) return m.right.at < m.wrong.at ? `Зверю не хватило еды раньше. Поставь ${house} ближе к пасти.` : `Поставь ${house} подальше: ближний квартал и так накормит.`
-  if (m.right.dish && was && now) return kind === m.right.kind ? `${food(kind)} с ${was[0]} блюда не даёт. Поставь ${house} к ${now[1]}.` : `Блюдо сытнее вдвое. Поставь ${house} к ${now[1]}.`
+  if (m.right.dish && was && now) return m.wrong.dish ? `Сытнее было поставить ${house} к ${now[1]}.` : kind === m.right.kind ? `${food(kind)} с ${was[0]} блюда не даёт. Поставь ${house} к ${now[1]}.` : `Блюдо сытнее вдвое. Поставь ${house} к ${now[1]}.`
   return `Здесь сытнее поставить ${house}.`
 }
 export function lostScreen(screens: Screens, s: State, need: number, m: Mistake | null, pics: Pics, again: () => void, fresh: () => void) {

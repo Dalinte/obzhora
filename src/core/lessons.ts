@@ -62,7 +62,7 @@ export function solve(s: State, built = false, banned: Ban = () => false): Answe
 export interface Mistake {
   turn: number                                         // с нуля
   before: State
-  wrong: { kind: BuildingId; at: number } | null       // null: игрок ничего не построил
+  wrong: { kind: BuildingId; at: number; dish: boolean } | null  // null: игрок ничего не построил; dish: блюдо там всё же вышло
   right: Move
   eaten: number | null                                 // на каком ходу раунда съели неудачный дом
 }
@@ -76,7 +76,7 @@ export function mistake(played: readonly Played[]): Mistake | null {
     if (!right) return null
     const at = ready.blocks.findIndex((b, i) => JSON.stringify(b.plots) !== JSON.stringify(before.blocks[i]!.plots)), kind = at < 0 ? null : ready.trays.length ? before.trays.find((k, i) => k && ready.trays[i] === null) ?? null : null
     const id = at < 0 ? -1 : ready.blocks[at]!.id, gone = played.findIndex((p, i) => i > n && !p.before.blocks.some((b) => b.id === id))
-    return { turn: before.turn, before, wrong: kind ? { kind, at } : null, right, eaten: at < 0 ? null : gone < 0 ? played.at(-1)!.before.turn : played[gone]!.before.turn - 1 }
+    return { turn: before.turn, before, wrong: kind ? { kind, at, dish: serve(ready.blocks[at]!, before.order) !== null } : null, right, eaten: at < 0 ? null : gone < 0 ? played.at(-1)!.before.turn : played[gone]!.before.turn - 1 }
   }
   return null
 }

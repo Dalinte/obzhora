@@ -27,6 +27,7 @@ export interface Spots {
   belly: At
   order: At
 }
+// Над подносами места на одну строку, поэтому фразы о них короче тридцати знаков: иначе листок закроет кварталы.
 /** Подсказки этого хода. Показанные не вернутся, поэтому звать можно каждый ход. */
 export function hintsFor(s: State, at: Spots): Step[] {
   const id = `${s.run}.${s.round + 1}.${s.turn + 1}`, step = (n: string, text: string, where: At, until?: string): Step => ({ id: `${id}.${n}`, text, at: where, until })
@@ -35,16 +36,16 @@ export function hintsFor(s: State, at: Spots): Step[] {
   if (s.run === 1 && s.round > 0 && s.round < 3) sum.push({ id: 'enough', text: 'Последний ход раунда, и еды хватает. Звони.', at: at.enough, until: 'ring' })
   switch (id) {
     case '1.1.1': return [step('ring', 'Обжора проголодался. Позвони к обеду.', at.bell, 'ring')]
-    case '1.1.2': return [step('take', 'Диких яблок ему мало. Возьми мясную лавку.', at.tray(0), 'grab'), step('put', 'Поставь её у пасти: этот квартал он съест сейчас.', at.block(0), 'placed'), step('ring', 'Теперь хватит одного квартала. Звони.', at.bell, 'ring')]
-    case '1.1.3': return [step('teeth', 'Белые зубы показывают, что он съест. Накорми его снова.', at.tray(0), 'grab'), step('where', 'Выбери место сам. Чем меньше зубов, тем длиннее город.', at.row, 'placed')]
-    case '1.2.1': return [step('look', 'Возьми пекарню и посмотри, где у неё число больше.', at.tray(0), 'grab'), step('put', 'Вопрос означает новое блюдо. Ставь сюда.', at.good, 'placed'), step('ring', 'Звони: узнаем, что получилось.', at.bell, 'ring')]
-    case '1.2.2': return [step('two', 'Взять можно одно здание. Примерь оба и сравни числа.', at.trays, 'grab'), step('glow', 'Жёлтым светятся кварталы, где выйдет блюдо.', at.good, 'placed'), ...sum]
+    case '1.1.2': return [step('take', 'Яблок ему мало. Возьми лавку.', at.tray(0), 'grab'), step('put', 'Поставь её у пасти: этот квартал он съест сейчас.', at.block(0), 'placed'), step('ring', 'Теперь хватит одного квартала. Звони.', at.bell, 'ring')]
+    case '1.1.3': return [step('teeth', 'Зубы показывают, что он съест.', at.tray(0), 'grab'), step('where', 'Выбери место сам. Чем меньше зубов, тем длиннее город.', at.row, 'placed')]
+    case '1.2.1': return [step('look', 'Возьми пекарню и сравни числа.', at.tray(0), 'grab'), step('put', 'Вопрос означает новое блюдо. Ставь сюда.', at.good, 'placed'), step('ring', 'Звони: узнаем, что получилось.', at.bell, 'ring')]
+    case '1.2.2': return [step('two', 'Выбери одно: сравни прибавки.', at.trays, 'grab'), step('glow', 'Жёлтым светятся кварталы, где выйдет блюдо.', at.good, 'placed'), ...sum]
     case '1.3.1': return [step('far', 'Чем дальше от пасти, тем больше у сыра времени.', at.block(4), 'placed')]
-    case '1.3.2': return [step('feed', 'Сыр зреет сам. Сейчас накорми зверя.', at.trays, 'grab'), step('wide', 'Это прибавка всему городу. Наведи и посмотри, кому она достанется.', at.wide, 'placed'), ...sum]
+    case '1.3.2': return [step('feed', 'Сыр зреет сам. Накорми зверя.', at.trays, 'grab'), step('wide', 'Это прибавка всему городу. Наведи и посмотри, кому она достанется.', at.wide, 'placed'), ...sum]
     case '1.4.1': return [step('up', 'Зелёным светится дом, который можно улучшить.', at.better, 'placed')]
     case '1.4.4': return [step('last', 'Последний ход, и повозка у ворот. Звони.', at.enough, 'ring')]
-    case '2.1.1': return [step('stay', 'Теперь город остаётся с тобой до самых ворот.', at.city)]
-    case '2.1.2': return [step('luck', 'Теперь здания случайные. Наведи мышь на поднос и сравни прибавки.', at.trays, 'grab')]
+    case '2.1.1': return [step('stay', 'Теперь город остаётся с тобой до самых ворот.', at.city, 'placed')]
+    case '2.1.2': return [step('luck', 'Наведи мышь и сравни здания.', at.trays, 'grab')]
     case '2.2.1': return [step('safe', 'Зверь сыт и съест один квартал. Строй на потом.', at.belly)]
     case '2.3.1': return [step('order', 'Собери это блюдо так, чтобы его съели до привала.', at.order)]
     default: return sum
