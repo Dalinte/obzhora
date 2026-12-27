@@ -62,8 +62,8 @@ const FEASTS: Run = {
     { hunger: 36, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
     { hunger: 70, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
     { hunger: 84, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
-    { hunger: 94, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
-    { hunger: 102, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
+    { hunger: 92, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
+    { hunger: 96, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
   ],
 }
 

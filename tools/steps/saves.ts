@@ -36,10 +36,11 @@ async function harvest(page: Page, out: string) {
     if (s.phase === 'lost' || s.phase === 'won') { if (!(await shown('.shade.on'))) continue; await dump(`${s.id}-${s.phase}`); if (s.phase === 'lost' || (await page.locator('.shade.on .btn').first().innerText()).includes('ещё раз')) break; await page.waitForTimeout(500); await page.locator('.shade.on .btn').first().click(); await page.waitForTimeout(300); continue }
     if (s.open) continue
     await dump(s.id)
-    const put = await page.evaluate(() => { const p = (window as any).game.play, s = p.state; let best: any = null; if (s.builds) s.trays.forEach((k: string | null, i: number) => { if (!k) return; p.grab(i); if (p.hintMap) for (const x of p.hintMap.values()) if (x.gain > (best?.gain ?? -1)) best = x; p.release() }); if (best) { p.grab(best.tray); p.drop(best.block) } return !!best })
-    if (put) { for (let k = 0; k < 200 && (await look(page))!.busy; k++) await page.waitForTimeout(25); await dump(`${s.id}-placed`) }
-    if (await shown('.news.on')) continue
-    if (!(await look(page))!.builds || !put) { await page.evaluate(() => (window as any).game.play.ring()); await page.waitForTimeout(40) }
+    // Ставит всё, что прибавляет: обычные постройки, потом за крошки. Нечего ставить, значит звонит.
+    const put = await page.evaluate(() => { const p = (window as any).game.play, s = p.state, can = s.builds || (s.open.includes('crumbs') && s.crumbs >= s.rules.extra); let best: any = null; if (can) s.trays.forEach((k: string | null, i: number) => { if (!k) return; p.grab(i); if (p.hintMap) for (const x of p.hintMap.values()) if (x.gain > (best?.gain ?? (s.builds ? -1 : 0))) best = x; p.release() }); if (best) { p.grab(best.tray); p.drop(best.block) } return !!best })
+    if (put) { for (let k = 0; k < 200 && (await look(page))!.busy; k++) await page.waitForTimeout(25); await dump(`${s.id}-placed`); continue }
+    await page.waitForTimeout(60); if (await shown('.news.on')) continue
+    await page.evaluate(() => (window as any).game.play.ring()); await page.waitForTimeout(40)
   }
   console.log('сохранений', have.size, [...have].join(' '))
 }
