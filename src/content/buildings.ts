@@ -31,8 +31,8 @@ export const BUILDINGS: Building[] = [
     best: 'Рядом два сыра: каждый растёт на 7 за ход. Рыба с ним перестаёт портиться.' },
   { id: 'smokehouse', name: 'Коптильня', satiety: 0,
     effects: [{ when: 'build', who: 'around', only: { products: ['meat', 'fish'] }, give: { satiety: 15 } }],
-    does: 'Сразу +15 мясу и рыбе рядом.', place: 'Рядом с мясом или рыбой.',
-    best: 'Обед близко и ждать некогда: это единственный помощник, который срабатывает сразу.' },
+    does: 'Мясо и рыба рядом сытнее на 15.', place: 'Рядом с мясом или рыбой.',
+    best: 'Обед близко: прибавка приходит сразу, и тем, кто встанет рядом потом, тоже.' },
   // забег 3
   { id: 'dairy', name: 'Молочная ферма', product: 'milk', satiety: 3,
     effects: [{ when: 'eaten', who: 'next', only: { wild: true }, give: { satiety: 5 } }],

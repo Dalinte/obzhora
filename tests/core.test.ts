@@ -53,6 +53,15 @@ test('одинаковые помощники не складываются, д�
   const up = strip('apple+oven honey apple+oven'); build(up, 2, 0, 'oven', 0); work(up, S); assert.deepEqual(up.map((b) => b.wild.satiety), [4, 6, 6])
   const mix = strip('mushroom+cheesery+oven honey+cellar', 2); work(mix, S); assert.deepEqual([mix[0]!.wild.satiety, mix[0]!.plots[0]!.satiety], [4, 8])
 })
+test('коптильня один раз даёт +15 каждому мясу и рыбе рядом, порядок построек не важен', () => {
+  const first = strip('mushroom apple potato mushroom'), later = strip('mushroom apple potato mushroom')
+  build(first, 1, 0, 'smokehouse', 90); const { gains } = build(first, 0, 0, 'butcher', 91); build(first, 2, 0, 'fishery', 92); build(first, 3, 0, 'butcher', 93)
+  build(later, 0, 0, 'butcher', 91); build(later, 2, 0, 'fishery', 92); build(later, 3, 0, 'butcher', 93); build(later, 1, 0, 'smokehouse', 90)
+  const sat = (c: Block[]) => c.map((b) => b.plots[0]!.satiety); assert.deepEqual(sat(first), [22, 0, 27, 7]); assert.deepEqual(sat(first), sat(later))
+  assert.deepEqual(gains.map((g) => [g.by, g.satiety]), [[{ house: 90 }, 15]], 'прибавка летит от коптильни')
+  build(first, 1, 0, 'smokehouse', 0); assert.deepEqual(sat(first), [37, 0, 42, 7], 'второй уровень добавляет ещё столько же'); build(first, 0, 0, 'butcher', 0); assert.equal(sat(first)[0], 44, 'улучшение лавки второй раз не коптят')
+  const bread = strip('apple mushroom'); build(bread, 0, 0, 'smokehouse', 80); build(bread, 1, 0, 'bakery', 81); assert.equal(bread[1]!.plots[0]!.satiety, 5)
+})
 test('коптильня срабатывает сразу и на улучшении ещё раз', () => {
   const city = strip('mushroom+butcher apple potato+fishery'); build(city, 1, 0, 'smokehouse', 0)
   assert.deepEqual([city[0]!.plots[0]!.satiety, city[2]!.plots[0]!.satiety], [22, 27]); build(city, 1, 0, 'smokehouse', 0); assert.equal(city[0]!.plots[0]!.satiety, 37)

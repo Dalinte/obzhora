@@ -16,7 +16,7 @@ export const arrow = (n: number) => (n ? h('i', { class: n > 0 ? 'up' : 'dn' }, 
 /** Помощник вместо своей сытости показывает, кому, сколько и где прибавит. Стрелка та же, что у чисел: растёт каждый ход. */
 export function scheme(kind: BuildingId, level = 1): HTMLElement | null {
   const e = buildingOf(kind).effects[0]; if (!e || !('satiety' in e.give) || e.who === 'self') return null
-  const n = e.give.satiety * (e.when === 'build' ? 1 : level), on = e.only?.products?.length ? e.only.products.map(productPic) : icon('wild')
+  const n = e.give.satiety * level, on = e.only?.products?.length ? e.only.products.map(productPic) : icon('wild')
   return h('span', { class: 'scheme' }, h('b', null, on), e.when === 'turn' ? arrow(n) : h('b', { class: 'plus' }, `+${n}`), h('span', null, { around: 'рядом', next: 'следующему', city: 'всем', block: 'тут', self: '', beast: '' }[e.who]))
 }
 

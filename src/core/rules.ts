@@ -96,10 +96,12 @@ export function spot(b: Block, kind: BuildingId, levels: number): { plot: number
   const free = b.plots.indexOf(null)
   return free >= 0 ? { plot: free, upgrade: false } : null
 }
+/** Помощник, который срабатывает сразу, помогает каждому соседу один раз: и тем, кто уже стоит, и тем, кто встанет рядом потом. Это прибавка новичку от тех, кто его уже ждёт. */
+const welcome = (blocks: readonly Block[], i: number, h: House): Gain[] => { const product = buildingOf(h.kind).product; return !product ? [] : [i - 1, i, i + 1].flatMap((j) => (blocks[j]?.plots ?? []).flatMap((n) => (n && n !== h ? buildingOf(n.kind).effects.filter((e) => e.when === 'build' && e.who === 'around' && e.only?.products?.includes(product)).map((e) => ({ by: { house: n.id }, block: blocks[i]!, house: h, satiety: satietyOf(e) * n.level })) : []))) }
 export function build(blocks: Block[], i: number, plot: number, kind: BuildingId, id: Uid): { house: House; gains: Gain[] } {
-  const b = blocks[i]!, k = buildingOf(kind); let house = b.plots[plot]
+  const b = blocks[i]!, k = buildingOf(kind), fresh = !b.plots[plot]; let house = b.plots[plot]
   if (house) { house.level++; house.satiety += k.satiety } else b.plots[plot] = house = { id, kind, level: 1, satiety: k.satiety, stood: 0 }
-  const h = house, gains = k.effects.filter((e) => e.when === 'build').flatMap((e) => apart(blocks, i, h, e, 1))
+  const h = house, gains = [...k.effects.filter((e) => e.when === 'build').flatMap((e) => apart(blocks, i, h, e, 1)), ...(fresh ? welcome(blocks, i, h) : [])]
   put(gains)
   return { house, gains }
 }
