@@ -54,7 +54,7 @@ export class Play {
   private readonly p: Parts
   constructor(parts: Parts) {
     this.p = parts; const { root, stage, field, screens } = parts
-    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), peek: (i) => this.peek(i), ring: () => this.ring(), undo: () => this.undo(), book: () => bookScreen(screens, this.profile.pages), menu: () => this.menu(), speed: () => { parts.guide.did('speed'); set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) }, refresh: () => this.refresh() }, parts.pics)
+    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), peek: (i) => this.peek(i), ring: () => this.ring(), undo: () => this.undo(), book: () => bookScreen(screens, this.profile.pages), menu: () => this.menu(), speed: () => { parts.guide.did('speed'); set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) }, refresh: () => {} }, parts.pics)
     this.signs = new Signs(root, stage, field); dishOnTongue('unknown')
     this.signs.onPick = (id) => this.drop(id); this.signs.onOver = (id) => this.hover(id); this.signs.onTold = () => parts.guide.did('sum')
     const c = stage.canvas
@@ -99,7 +99,7 @@ export class Play {
   /** Ставит на экран всё как есть в состоянии. */
   private sync() {
     const s = this.state; this.now = forecast(s); this.shown = structuredClone(s.blocks); this.useful = s.trays.some((k, i) => k && hints(s, i).length)
-    this.hud.road(s, this.busy); this.hud.order(s.order, !s.order || s.known.includes(s.order)); this.hud.tools(s.tools); this.hud.crumbs(s.open.includes('crumbs'), s.crumbs, s.rules.refresh); this.hud.speed(settings.fast, settings.speed === 2); this.hud.undo(!this.busy && this.save.undo.length > 0)
+    this.hud.road(s, this.busy); this.hud.order(s.order, !s.order || s.known.includes(s.order)); this.hud.tools(s.tools); this.hud.crumbs(s.open.includes('crumbs'), s.crumbs, s.rules.extra); this.hud.speed(settings.fast, settings.speed === 2); this.hud.undo(!this.busy && this.save.undo.length > 0)
     this.trays(); this.paint()
   }
   private trays() {
@@ -157,7 +157,6 @@ export class Play {
     this.save.undo.push(this.state); void this.act({ do: 'place', tray, block: id, plot: hint.plot }).then(() => { if (hint.dish) this.p.news.add(newsCard('dish', this.p.pics)) }); this.p.guide.did('placed')
   }
   private undo() { if (this.busy) return; const was = this.save.undo.pop(); if (!was) return; this.save.now = was; this.hand = null; this.hintMap = null; this.over = null; this.p.field.set(was.blocks); this.sync(); this.keep() }
-  private refresh() { if (this.busy || this.state.phase !== 'build') return; const r = apply(this.state, { do: 'refresh' }); if (r.refusal) { this.say('Не хватает крошек'); return } this.save.now = r.state; this.save.undo = []; this.save.dealt = [...r.state.trays]; this.release(); this.sync(); this.keep() }
   private say(text: string) { this.warned = performance.now(); this.hud.note(text, 'warn', 2400) }
   private ring() {
     const s = this.state; if (this.busy || s.phase !== 'build' || this.p.screens.open) return
@@ -213,7 +212,7 @@ export class Play {
       case 'fed': waits.push(this.signs.toBelly(this.hud.bellyPoint(), e.satiety, PACE.fly * 0.9).then(() => { belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.3 }) })); waits.push(field.slide()); void beast.crawl(0.5); break
       case 'page': void this.toast(h('small', null, 'Новая страница книги'), h('i', null, dishPic(e.dish, true)), h('b', null, dishName(e.dish)), PACE.page - 0.1); beast.mood('amazed'); break
       case 'served': this.hud.orderEl.classList.add('done'); this.hud.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, icon('gift')))); break
-      case 'crumbs': this.hud.crumbs(true, e.crumbs, this.state.rules.refresh); break
+      case 'crumbs': this.hud.crumbs(true, e.crumbs, this.state.rules.extra); break
       case 'hungry': beast.mood('hungry'); this.hud.note(`Не наелся: нужно ещё ${e.need}`, 'warn', 1500 / tempo()); break
       case 'full': beast.mood('full'); this.p.guide.did('full'); break
       case 'digested': { const at = this.hud.bellyPoint(); waits.push(this.signs.fly({ x: at.x, y: at.y - 20 }, { x: at.x, y: at.y + 70 }, [`−${e.hunger}`], 'less', 0.9)) } belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: PACE.digest * 0.8 }); break

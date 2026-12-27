@@ -146,6 +146,8 @@ export function startRun(id: number, seed: string, known: readonly DishId[] = []
   return { state: s, events: log.events }
 }
 
+/** Обычные постройки кончились, но хватает крошек на лишнюю. */
+export const payable = (s: State) => !s.builds && s.open.includes('crumbs') && s.crumbs >= s.rules.extra
 export function apply(state: State, command: Command): Result {
   const no = (refusal: Refusal): Result => ({ state, events: [], refusal }), s = structuredClone(state), log = new Log(), done = (): Result => ({ state: s, events: log.events })
   switch (command.do) {
@@ -153,7 +155,7 @@ export function apply(state: State, command: Command): Result {
       if (s.phase !== 'build') return no('phase')
       const kind = s.trays[command.tray], i = s.blocks.findIndex((b) => b.id === command.block)
       if (!kind) return no('emptyTray')
-      if (!s.builds) return no('noBuilds')
+      const pay = payable(s); if (!s.builds && !pay) return no(s.open.includes('crumbs') ? 'noCrumbs' : 'noBuilds')
       const only = turnOf(s).only
       if (i < 0 || (only !== undefined && only !== i)) return no('notHere')
       const at = spot(s.blocks[i]!, kind, s.rules.levels), there = s.blocks[i]!.plots[command.plot]
@@ -161,7 +163,7 @@ export function apply(state: State, command: Command): Result {
       if (at.upgrade && !s.open.includes('upgrade')) return no('taken')
       if (at.upgrade ? command.plot !== at.plot : there !== null) return no('taken')
       const { house, gains } = build(s.blocks, i, command.plot, kind, s.nextId++), shown = structuredClone(house)
-      s.trays[command.tray] = null; s.builds--
+      s.trays[command.tray] = null; if (pay) { s.crumbs -= s.rules.extra; log.say({ e: 'crumbs', add: -s.rules.extra, crumbs: s.crumbs }) } else s.builds--
       log.say(at.upgrade ? { e: 'upgraded', tray: command.tray, block: command.block, house: shown } : { e: 'placed', tray: command.tray, block: command.block, plot: command.plot, house: shown })
       if (gains.length) { log.wait(PACE.build); log.gains(gains) }
       return done()
@@ -194,18 +196,6 @@ export function apply(state: State, command: Command): Result {
       s.phase = 'build'; openRound(s, log); deal(s, log)
       return done()
     }
-    case 'refresh': {
-      if (s.phase !== 'build') return no('phase')
-      if (!s.open.includes('crumbs')) return no('locked')
-      const full = s.trays.flatMap((k, i) => (k ? [i] : []))
-      if (!full.length) return no('emptyTray')
-      if (s.crumbs < s.rules.refresh) return no('noCrumbs')
-      s.crumbs -= s.rules.refresh
-      const next = draw(s, full.length, s.trays.filter((k): k is string => !!k))
-      full.forEach((i, n) => { s.trays[i] = next[n] ?? s.trays[i]! })
-      log.say({ e: 'refreshed', trays: [...s.trays], crumbs: s.crumbs })
-      return done()
-    }
     case 'move': return no('locked')
   }
 }
@@ -234,7 +224,7 @@ const total = (f: Forecast) => f.plates.reduce((n, p) => n + p.satiety, 0)
 /** Что даст здание с подноса в каждом квартале, куда его можно поставить. */
 export function hints(s: State, tray: number): Hint[] {
   const kind = s.trays[tray]
-  if (!kind || !s.builds || s.phase !== 'build') return []
+  if (!kind || (!s.builds && !payable(s)) || s.phase !== 'build') return []
   // В последний ход считается только то, что зверь съест сейчас: остальное пропадёт вместе с лентой, туда дом и не предлагаем.
   const f = forecast(s), last = ends(s), only = turnOf(s).only
   const now = total(f), was0 = new Map(f.plates.map((p) => [p.block, p.now]))

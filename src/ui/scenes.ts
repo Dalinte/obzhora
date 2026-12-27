@@ -3,17 +3,18 @@
 import type { DishId, NewsId } from '../core/types.ts'
 import { h } from './dom.ts'
 import { beastPic, caughtPic, dishPic, icon, stuckPic } from './icons.ts'
+import './scenes.css'
 
 export type Pics = Map<string, string>
 /** Клетка улицы: что растёт, что построено, сколько даёт. bitten: в зубах, stars: улучшена, gone: уже съедена. */
-interface Tile { wild?: string; house?: string; n?: number; bitten?: boolean; stars?: number; gone?: boolean }
+interface Tile { wild?: string; house?: string; more?: string; n?: number; bitten?: boolean; stars?: number; gone?: boolean }
 /** Кадр половины: улица и то, что из неё вышло. */
 interface Frame { tiles: Tile[]; sum?: string }
 interface Half { title: string; frames: Frame[]; beast?: boolean; head?: () => Node }
 
 const STEP = 620
-const tile = (pics: Pics, t: Tile) => h('span', { class: `tl ${t.bitten ? 'bitten' : ''} ${t.gone ? 'gone' : ''} ${t.wild && t.house ? 'both' : ''}` },
-  t.wild && h('img', { class: 'w', src: pics.get(t.wild) ?? '', alt: '' }), t.house && h('img', { class: 'b', src: pics.get(t.house) ?? '', alt: '' }), t.stars && h('sup', null, '★'.repeat(t.stars)), t.n !== undefined && h('b', null, String(t.n)))
+const tile = (pics: Pics, t: Tile) => h('span', { class: `tl ${t.bitten ? 'bitten' : ''} ${t.gone ? 'gone' : ''} ${t.wild && t.house ? 'both' : ''} ${t.more ? 'trio' : ''}` },
+  t.wild && h('img', { class: 'w', src: pics.get(t.wild) ?? '', alt: '' }), t.house && h('img', { class: 'b', src: pics.get(t.house) ?? '', alt: '' }), t.more && h('img', { class: 'm', src: pics.get(t.more) ?? '', alt: '' }), t.stars && h('sup', null, '★'.repeat(t.stars)), t.n !== undefined && h('b', null, String(t.n)))
 
 function half(pics: Pics, x: Half, good: boolean) {
   const row = h('span', { class: 'row' }), el = h('div', { class: `half ${good ? 'good' : 'bad'}` }, h('em', null, good ? '✓' : '✕'), h('span', { class: 'top' }, x.head?.(), x.beast && beastPic(), row), h('b', { class: 'cap' }, x.title))
@@ -52,4 +53,10 @@ export const SCENES: Record<NewsId, (pics: Pics, dish: DishId | null) => Node> =
   order: (_, dish) => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), h('span', { class: 'think' }, dishPic(dish, true)), '▸', h('span', { class: 'big' }, icon('gift'))),
   cellar: (p) => pair(p, { title: 'Рядом с хлебом и мясом', frames: beside('cellar', { house: 'bakery' }, { house: 'butcher' }, [5, 5, 5], [7, 7, 7]) }, { title: 'Рядом с сыром и рыбой', frames: beside('cellar', { house: 'cheesery' }, { house: 'fishery' }, [1, 8, 15], [12, 14, 16]) }),
   smokehouse: (p) => pair(p, { title: 'Рядом с хлебом и сыром', frames: beside('smokehouse', { house: 'bakery' }, { house: 'cheesery' }, [5, 5], [1, 1]) }, { title: 'Рядом с мясом и рыбой', frames: beside('smokehouse', { house: 'butcher' }, { house: 'fishery' }, [7, 22], [12, 27]) }),
+  // забег 3
+  plots: (p) => pair(p, { title: 'Одно здание', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher' }], sum: '×2 = 18' }] }, { title: 'Два здания', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }], sum: '×4 = 40' }] }),
+  crumbs: (p) => h('div', { class: 'show buy' }, h('span', { class: 'big' }, icon('crumb')), h('b', null, '2'), '▸', h('span', { class: 'tl' }, h('img', { class: 'b', src: p.get('oven') ?? '', alt: '' }))),
+  milk: (p) => pair(p, { title: 'Дальше пусто', frames: [{ tiles: [{ house: 'dairy' }, { wild: 'apple', n: 2 }] }, { tiles: [{ house: 'dairy', bitten: true }, { wild: 'apple', n: 7 }] }] }, { title: 'Дальше блюдо', frames: [{ tiles: [{ house: 'dairy' }, { wild: 'apple', house: 'bakery', n: 14 }] }, { tiles: [{ house: 'dairy', bitten: true }, { wild: 'apple', house: 'bakery', n: 24 }] }] }),
+  onion: (p) => pair(p, { title: 'В пустой квартал', frames: [{ tiles: [{ wild: 'potato', n: 2 }] }, { tiles: [{ wild: 'potato', house: 'onions', n: 5 }] }] }, { title: 'В готовое блюдо', frames: [{ tiles: [{ wild: 'potato', house: 'fishery', n: 28 }] }, { tiles: [{ wild: 'potato', house: 'fishery', more: 'onions', n: 68 }] }] }),
+  mill: (p) => pair(p, { title: 'Пекарня одна', frames: [5, 8, 11].map((n) => ({ tiles: [{ house: 'bakery', n }, { house: 'mill' }] })) }, { title: 'Пекарен много', frames: [5, 8, 11].map((n) => ({ tiles: [{ house: 'bakery', n }, { house: 'mill' }, { house: 'bakery', n }] })) }),
 }

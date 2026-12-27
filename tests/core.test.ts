@@ -119,6 +119,12 @@ test('заказ выполним: нужное здание приходит в
   for (let seed = 1; seed <= 25; seed++) { let from: string | null = null; wander(2, seed, (s) => { if (s.turn === 0) { from = s.promised; if (s.order) orders++ } if (s.turn === 1 && from) assert.equal(s.promised, null) }) }
   assert.ok(orders > 20)
 })
+test('крошки покупают лишнюю постройку, когда обычные кончились', () => {
+  const s = startRun(3, 'крошки').state; s.open.push('crumbs'); s.crumbs = 3; s.builds = 0; s.trays = ['bakery', null, null]
+  const h = hints(s, 0); assert.ok(h.length > 0, 'здание предлагают за крошки'); const r = must(s, { do: 'place', tray: 0, block: h[0]!.block, plot: h[0]!.plot }); assert.deepEqual([r.state.crumbs, r.state.builds], [1, 0]); assert.ok(r.events.some((e) => e.e === 'crumbs' && e.add === -2))
+  const poor = { ...s, crumbs: 1 }; assert.deepEqual(hints(poor, 0), []); assert.equal(apply(poor, { do: 'place', tray: 0, block: h[0]!.block, plot: h[0]!.plot }).refusal, 'noCrumbs')
+  const early = { ...s, open: s.open.filter((x) => x !== 'crumbs') }; assert.equal(apply(early, { do: 'place', tray: 0, block: h[0]!.block, plot: h[0]!.plot }).refusal, 'noBuilds')
+})
 test('подарок действует сразу: ложка на то, что уже растёт, скатерть открывает квартал', () => {
   const s = startRun(2, 'дары').state; Object.assign(s, { phase: 'gift', gifts: ['spoon', 'cloth'] })
   const wild = s.blocks.map((b) => b.wild.satiety), a = must(s, { do: 'gift', pick: 0 }).state; assert.deepEqual(a.blocks.slice(0, 6).map((b) => b.wild.satiety), wild.map((n) => n + 2)); assert.equal(a.blocks.at(-1)!.wild.satiety, 4)
@@ -126,7 +132,7 @@ test('подарок действует сразу: ложка на то, что
 })
 test('команды не по месту отвергаются и ничего не меняют', () => {
   const s = startRun(1, 'отказ').state
-  for (const c of [{ do: 'place', tray: 0, block: s.blocks[0]!.id, plot: 0 }, { do: 'go' }, { do: 'gift', pick: 0 }, { do: 'refresh' }, { do: 'move', house: 1, block: 1, plot: 0 }] as Command[]) { const r = apply(s, c); assert.ok(r.refusal, c.do); assert.equal(r.state, s); assert.deepEqual(r.events, []) }
+  for (const c of [{ do: 'place', tray: 0, block: s.blocks[0]!.id, plot: 0 }, { do: 'go' }, { do: 'gift', pick: 0 }, { do: 'move', house: 1, block: 1, plot: 0 }] as Command[]) { const r = apply(s, c); assert.ok(r.refusal, c.do); assert.equal(r.state, s); assert.deepEqual(r.events, []) }
   const t = must(s, { do: 'ring' }).state; assert.equal(apply(t, { do: 'place', tray: 0, block: t.blocks[1]!.id, plot: 0 }).refusal, 'notHere')
   const u = lessonStart(1), once = must(u, { do: 'place', tray: 0, block: u.blocks[0]!.id, plot: 0 }).state; assert.equal(apply({ ...once, builds: 1, trays: ['bakery'] }, { do: 'place', tray: 0, block: u.blocks[0]!.id, plot: 0 }).refusal, 'taken', 'улучшение ещё закрыто')
 })

@@ -18,8 +18,9 @@ export function rescue(from: State, round = from.round): { first: Hint | null; b
     const next: Line[] = []
     for (const { s, first } of lines) {
       if (s.phase === 'gift' || s.phase === 'camp') { next.push({ s: apply(s, s.phase === 'camp' ? { do: 'go' } : { do: 'gift', pick: 0 }).state, first, score: 0 }); continue }
-      const list = s.builds ? s.trays.flatMap((k, i) => (k ? hints(s, i) : [])) : []
-      if (!list.length) { const r = apply(s, { do: 'ring' }).state; if (r.phase !== 'lost') next.push({ s: r, first, score: 0 }); continue }
+      // За крошки можно взять ещё одно здание, а можно и поберечь их: пробуем оба пути.
+      const list = s.trays.flatMap((k, i) => (k ? hints(s, i) : []))
+      if (!list.length || !s.builds) { const r = apply(s, { do: 'ring' }).state; if (r.phase !== 'lost') next.push({ s: r, first, score: 0 }) }
       const worth = (h: Hint) => h.gain - h.after.ahead.reduce((n, x) => n + (x === 0 ? 6 : x - 1), 0) * s.beast.hunger * 0.6
       for (const h of list.sort((a, b) => worth(b) - worth(a)).slice(0, TRIES)) next.push({ s: apply(s, { do: 'place', tray: h.tray, block: h.block, plot: h.plot }).state, first: first ?? h, score: 0 })
     }

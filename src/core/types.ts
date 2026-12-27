@@ -114,7 +114,7 @@ export interface Rules {
   levels: number          // максимум улучшения
   wild: number            // сытость дикого продукта
   crumbs: number          // крошек за съеденное блюдо
-  refresh: number         // цена новых подносов в крошках
+  extra: number           // цена лишней постройки в крошках: когда обычные кончились, оставшееся на подносах здание тоже можно взять
   move: number            // цена перестановки дома в крошках
   gifts: number           // из скольких приборов выбирают подарок
 }
@@ -242,7 +242,6 @@ export type Command =
   | { do: 'ring' }                                           // позвонить к обеду
   | { do: 'gift'; pick: number }                             // взять подарок
   | { do: 'go'; road?: number }                              // уйти с привала; road выбирает дорогу на развилке
-  | { do: 'refresh' }                                        // новые подносы за крошки
   | { do: 'move'; house: Uid; block: Uid; plot: number }     // переставить дом за крошки
 /** Почему команда не прошла. Состояние при этом прежнее, журнал пуст. */
 export type Refusal = 'phase' | 'locked' | 'emptyTray' | 'noBuilds' | 'taken' | 'maxLevel' | 'notHere' | 'noCrumbs'
@@ -263,7 +262,6 @@ export type Event = { t: number } & (
   | { e: 'placed'; tray: number; block: Uid; plot: number; house: House }
   | { e: 'upgraded'; tray: number; block: Uid; house: House }
   | { e: 'moved'; house: Uid; block: Uid; plot: number; crumbs: number }
-  | { e: 'refreshed'; trays: (BuildingId | null)[]; crumbs: number }
   // by прибавил сытость дому house, а без house дикому продукту квартала; now: сколько стало. Минус: рыба теряет свежесть
   | { e: 'gave'; by: Source; block: Uid; house: Uid | null; satiety: number; now: number }
   // обед: каждое слагаемое видно отдельно
@@ -275,7 +273,7 @@ export type Event = { t: number } & (
   | { e: 'flat'; block: Uid; add: number; sum: number }      // прибавка поверх блюда
   | { e: 'fed'; block: Uid; satiety: number; belly: number } // глоток: число упало в живот
   | { e: 'page'; dish: DishId }                              // блюдо съедено впервые, страница раскрасилась
-  | { e: 'crumbs'; add: number; crumbs: number }
+  | { e: 'crumbs'; add: number; crumbs: number }             // блюдо роняет крошки, лишняя постройка их тратит
   | { e: 'served'; dish: DishId }                            // подан заказ
   | { e: 'hungry'; need: number }                            // не наелся и тянется к следующему кварталу
   | { e: 'full'; belly: number }

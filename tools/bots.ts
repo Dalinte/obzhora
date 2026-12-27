@@ -5,7 +5,7 @@
 //   npm run bots -- 2 choice 100           сколько ходов заставляют думать
 // Что: all, noHelpers (не берёт помощников с тех же подносов), noOrder, noCrumbs, small
 import { BUILDINGS, DISHES, PRODUCTS, RUNS, TOOLS } from '../src/content/index.ts'
-import { apply, forecast, hints, roundOf, scales, startRun } from '../src/core/game.ts'
+import { apply, forecast, hints, payable, roundOf, scales, startRun } from '../src/core/game.ts'
 import { after, moves, type Move } from '../src/core/lessons.ts'
 import { makeRng, rand, type RngState } from '../src/core/rng.ts'
 import { buildingOf, copy, count, dinner, plan, serve, work } from '../src/core/rules.ts'
@@ -67,8 +67,9 @@ export function play(bot: string, seed: number, id: number, mode = 'all', say: (
     if (s.phase === 'camp') { act({ do: 'go' }); continue }
     if (s.phase === 'gift') { const pick = bot === 'толковый' ? [...s.gifts.keys()].sort((a, b) => LIKES.indexOf(s.gifts[a]!) - LIKES.indexOf(s.gifts[b]!))[0]! : 0; say(`    подарок: ${name(s.gifts[pick]!)}`); act({ do: 'gift', pick }); continue }
     look(); said = `${s.round + 1}.${s.turn + 1} голод ${s.beast.hunger}, в животе ${s.beast.belly}${s.order ? ', заказ ' + name(s.order) : ''}\n    ${see(s, s.blocks).plates.map((p, i) => `[${name(s.blocks[i]!.wild.product)}${s.blocks[i]!.plots.map((h) => (h ? ' + ' + name(h.kind) + '★'.repeat(h.level - 1) : '')).join('')} ${p.satiety}]`).join(' ')}\n    подносы: ${s.trays.filter(Boolean).map((k) => name(k!)).join(', ')}\n    ставит `
-    while (s.builds) {
-      if (bot === 'толковый' && mode !== 'noCrumbs' && s.open.includes('crumbs') && s.crumbs >= s.rules.refresh && s.trays.some(Boolean)) { const was = see(s, s.blocks).total; if (Math.max(0, ...options().map((m) => see(s, after(s.blocks, m)).total - was)) < s.beast.hunger * .55) { act({ do: 'refresh' }); out.refresh++; look() } }
+    // Крошки тратит каждый, кто сравнивает числа: лишнее здание берёт, если оно хоть что-то прибавит.
+    while (s.builds || (mode !== 'noCrumbs' && payable(s) && s.trays.some((k, i) => k && hints(s, i).some((h) => h.gain > 0)))) {
+      if (!s.builds) out.refresh++
       const m = BOTS[bot]!(s, options(), r); if (!m) break
       act({ do: 'place', tray: m.tray, block: s.blocks[m.at]!.id, plot: m.plot }); out.took[m.kind] = (out.took[m.kind] ?? 0) + 1; out.at[m.at]!++; said += `${name(m.kind)} на ${m.at + 1}${m.upgrade ? ' (улучшение)' : ''}; `
     }
@@ -109,7 +110,7 @@ if (import.meta.main) {
     const rows: Record<string, unknown> = {}, use: Record<string, Record<string, string>> = {}
     for (const b of list) {
       const all = Array.from({ length: Number(n) }, (_, i) => play(b, i + 1, id, mode)), avg = (f: (g: (typeof all)[0]) => number) => +(all.reduce((s, g) => s + f(g), 0) / all.length).toFixed(1), at = all[0]!.at.map((_, j) => all.reduce((s, g) => s + g.at[j]!, 0)), sum = at.reduce((x, y) => x + y, 0) || 1, s: Record<string, number> = {}, k: Record<string, number> = {}
-      rows[b] = { 'побед %': Math.round(all.filter((g) => g.won).length / all.length * 100), 'гибель по раундам': RUNS.find((r) => r.id === id)!.rounds.map((_, q) => all.filter((g) => !g.won && g.round === q).length).join(' '), 'лишних укусов': avg((g) => g.extra), заказов: avg((g) => g.served), 'обновил подносы': avg((g) => g.refresh), 'самый сытный квартал': avg((g) => g.big), 'больше всего в животе': avg((g) => g.belly), 'место от пасти %': at.slice(0, 6).map((x) => Math.round(x / sum * 100)).join(' ') }
+      rows[b] = { 'побед %': Math.round(all.filter((g) => g.won).length / all.length * 100), 'гибель по раундам': RUNS.find((r) => r.id === id)!.rounds.map((_, q) => all.filter((g) => !g.won && g.round === q).length).join(' '), 'лишних укусов': avg((g) => g.extra), заказов: avg((g) => g.served), 'лишних построек': avg((g) => g.refresh), 'самый сытный квартал': avg((g) => g.big), 'больше всего в животе': avg((g) => g.belly), 'место от пасти %': at.slice(0, 6).map((x) => Math.round(x / sum * 100)).join(' ') }
       for (const g of all) { for (const x in g.seen) s[x] = (s[x] ?? 0) + g.seen[x]!; for (const x in g.took) k[x] = (k[x] ?? 0) + g.took[x]! }
       use[b] = Object.fromEntries(Object.keys(s).sort().map((x) => [x, Math.round((k[x] ?? 0) / s[x]! * 100) + '%']))
     }

@@ -2,7 +2,7 @@ import type { Land, Rules, Run } from '../core/types.ts'
 
 const land = (wild: string, house?: string): Land => (house ? { wild, house } : { wild })
 const A = land('apple'), M = land('mushroom'), BREAD = land('apple', 'bakery'), MEAT = land('mushroom', 'butcher')
-const RULES: Rules = { length: 6, plots: 1, trays: 3, builds: 1, levels: 3, wild: 2, crumbs: 0, refresh: 2, move: 3, gifts: 2 }
+const RULES: Rules = { length: 6, plots: 1, trays: 3, builds: 1, levels: 3, wild: 2, crumbs: 0, extra: 2, move: 3, gifts: 2 }
 
 /**
  * Забег 1 написан целиком: у каждого раунда своя короткая дорога и одно начало.
@@ -59,11 +59,11 @@ const FEASTS: Run = {
   land: { apple: 1, mushroom: 2, honey: 1, potato: 2, berry: 1 }, bag: { bakery: 2, butcher: 2, cheesery: 1, fishery: 2, oven: 1, cellar: 1, smokehouse: 1 },
   tools: ['spoon', 'cloth', 'salt', 'grater', 'ice'],
   rounds: [
-    { hunger: 32, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
-    { hunger: 51, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
-    { hunger: 72, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
-    { hunger: 95, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
-    { hunger: 116, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
+    { hunger: 34, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
+    { hunger: 61, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
+    { hunger: 83, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
+    { hunger: 100, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
+    { hunger: 115, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
   ],
 }
 
