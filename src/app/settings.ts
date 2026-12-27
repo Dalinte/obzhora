@@ -1,0 +1,42 @@
+// Настройки игрока. Меняются через set(), подписчики узнают сразу, значение переживает перезагрузку.
+import { own } from './save.ts'
+
+/** Скоростей показа ровно две: 1 «Обычная», 2 «Быстрая». */
+export type Speed = 1 | 2
+export interface Settings {
+  music: number
+  sfx: number
+  speed: Speed
+  /** «Быстрая» уже открыта. Игра открывает её после первых пяти-десяти раундов: set({ fast: true }). До этого переключателя скорости на экране нет. */
+  fast: boolean
+  /** Меньше движения: у страницы появляется класс calm, анимации стилей сразу стоят в конце. */
+  calm: boolean
+  hints: boolean
+}
+export const speedName: Record<Speed, string> = { 1: 'Обычная', 2: 'Быстрая' }
+/** Во сколько раз показ быстрее времени в журнале. Журнал пишем под «Обычную»: на дело одного здания около секунды, чтобы было видно, кто что сделал и куда это попало. */
+const TEMPO: Record<Speed, number> = { 1: 1, 2: 2 }
+/** Скорость показа сейчас. Её сам берёт Timeline. */
+export const tempo = () => TEMPO[settings.fast ? settings.speed : 1]
+
+const KEY = own('settings')
+const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, fast: false, calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, hints: true }
+const listeners = new Set<(s: Settings) => void>()
+
+function read(): Settings {
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>
+    return { ...defaults, ...old, speed: old.speed === 2 ? 2 : 1 }
+  } catch { return { ...defaults } }
+}
+export const settings: Settings = read()
+
+export function set(patch: Partial<Settings>) {
+  Object.assign(settings, patch)
+  try { localStorage.setItem(KEY, JSON.stringify(settings)) } catch { /* хранилище закрыто: настройки живут до перезагрузки */ }
+  for (const l of listeners) l(settings)
+}
+/** Вызывается сразу с текущими значениями и потом при каждом изменении. */
+export function onSettings(l: (s: Settings) => void) { listeners.add(l); l(settings) }
+
+onSettings((s) => globalThis.document?.documentElement.classList.toggle('calm', s.calm))

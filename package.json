@@ -1,0 +1,27 @@
+{
+  "name": "obzhora",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "build": "vite build && node tools/pack.ts dist",
+    "bots": "/srv/projects/city-builder/tools/heavy node tools/bots.ts",
+    "shot": "/srv/projects/city-builder/tools/heavy node tools/shot.ts",
+    "quick": "/srv/projects/city-builder/tools/heavy --quick node tools/shot.ts",
+    "thumbs": "/srv/projects/city-builder/tools/heavy node tools/thumbs.ts",
+    "docs": "node tools/docs.ts",
+    "deploy": "bash tools/deploy.sh"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

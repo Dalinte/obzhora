@@ -1,0 +1,78 @@
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#101218;color:#f3ead8;-webkit-font-smoothing:antialiased}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+/* Слой интерфейса пропускает мышь к сцене, сами элементы её ловят. */
+#ui{position:fixed;inset:0;pointer-events:none;user-select:none}
+#ui>*{pointer-events:auto}
+button{font:inherit;color:inherit;background:none;border:0;padding:0}
+button,[role=button],a,label,select,input[type=range],input[type=checkbox]{cursor:pointer}
+button:disabled,[aria-disabled=true]{cursor:not-allowed}
+:focus-visible{outline:3px solid #ffd76a;outline-offset:3px;border-radius:6px}
+/* Экран берёт фокус сам, рамка вокруг всего окна не нужна. */
+.screen:focus{outline:none}
+img{-webkit-user-drag:none}
+kbd{display:inline-block;margin-left:.6em;padding:.15em .55em .2em;border-radius:.35em;font-family:inherit;font-size:max(12px,.55em);font-weight:600;line-height:1.2;vertical-align:.18em;box-shadow:inset 0 0 0 1px currentColor;opacity:.65}
+/* Настройка «Меньше движения»: анимации сразу стоят в конце, бесконечные не мигают. */
+.calm *,.calm *::before,.calm *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
+
+/* Размеры интерфейса пишем в rem: 1rem это 16px на 1920×1080, меньше экран — меньше всё вместе.
+   Текст не мельче 14px: font-size: max(14px, 1.1rem). */
+html{font-size:clamp(10px,min(calc(100vw / 120),calc(100vh / 67.5)),30px)}
+body{font-family:system-ui,sans-serif;font-size:max(14px,1.1rem);line-height:1.4}
+p,h1,h2,h3{margin:0}
+
+/* Подсказки, обучение, карточка «Новое» и экраны: здесь поведение и нейтральный вид. Игра красит их переменными в своём :root:
+   --tip-bg --tip-ink --term               подсказка
+   --hint-bg --hint-ink --hint-term --spot обучение и рамка вокруг предмета
+   --news-bg --news-ink --news-ribbon --news-ribbon-ink --news-stage --news-shade  карточка «Новое»
+   --best --best-ink                       метка «Куда ставить»
+   --better --better-bg                    блок «Улучшение»
+   --ok --ok-ink                           кнопка «Понятно» */
+.tips{position:fixed;left:0;top:0;z-index:90;display:flex;gap:.6rem;align-items:flex-start;pointer-events:none;opacity:0;transition:opacity .12s}
+.tips.on{opacity:1}
+.tip{max-width:24rem;padding:.9rem 1.1rem;background:var(--tip-bg,#2a2320);color:var(--tip-ink,#f6ead2);border-radius:.6rem;box-shadow:0 .4rem 1.4rem #0008}
+.tip-title{font-weight:700;margin-bottom:.25rem;font-size:max(15px,1.25rem);line-height:1.2}
+.tip p+p{margin-top:.35rem}
+.tip-foot{margin-top:.55rem;opacity:.75;font-size:max(13px,1rem)}
+.tip-side{display:grid;gap:.4rem}.tip-term{max-width:17rem;font-size:max(13px,1rem);opacity:.96}
+.term{color:var(--term,#ffd27a);font-weight:700}
+/* Метка «Куда ставить» отделяет совет от описания. */
+.best{display:flex;align-items:baseline;gap:.55em;margin-top:.6rem}
+.best>b{flex:none;padding:.08em .6em .14em;border-radius:.4em;font-size:.88em;white-space:nowrap;color:var(--best-ink,#2a2320);background:var(--best,#ffd76a)}
+/* Улучшение живёт в своей рамке: с описанием оно сливалось в одно полотно текста. */
+.tip-better{margin-top:.75rem;padding:.55rem .8rem .65rem;border-radius:.5rem;background:var(--better-bg,#8fc45522);box-shadow:inset 0 0 0 .13rem var(--better,#a6d65a)}
+.tip-better>b{display:flex;align-items:center;gap:.45em;margin-bottom:.15rem;color:var(--better,#a6d65a)}
+.tip-better>b::before{content:"";width:.8em;height:.95em;background:currentColor;clip-path:polygon(50% 0,100% 52%,70% 52%,70% 100%,30% 100%,30% 52%,0 52%)}
+
+/* Мышь проходит сквозь подсказку обучения к игре, ловит её только кнопка. */
+.hint{position:fixed;left:0;top:0;z-index:80;max-width:27rem;padding:1rem 1.4rem;background:var(--hint-bg,#fff4d9);color:var(--hint-ink,#3a2a18);border-radius:.8rem;box-shadow:0 .5rem 1.8rem #0009;font-size:max(16px,1.45rem);line-height:1.25;text-wrap:balance;opacity:0;pointer-events:none;transition:opacity .2s}
+.hint.on{opacity:1}.hint.on button{pointer-events:auto}
+.hint .term{color:var(--hint-term,#a5561a)}
+.hint::after{content:"";position:absolute;left:var(--tail,50%);width:1.2rem;height:1.2rem;margin-left:-.6rem;background:inherit;rotate:45deg}
+.hint[data-side=top]::after{bottom:-.5rem}.hint[data-side=bottom]::after{top:-.5rem}
+.hint[data-side=left]::after,.hint[data-side=right]::after{left:-.5rem;top:var(--tail,50%);margin:-.6rem 0 0}.hint[data-side=left]::after{left:auto;right:-.5rem}
+.hint[data-side=none]::after{display:none}
+.hint-ok,.news-ok{border-radius:.5rem;font-weight:700;color:var(--ok-ink,#fff4d9);background:var(--ok,#4a3524)}
+.hint-ok:hover,.news-ok:hover{filter:brightness(1.25)}.hint-ok:active,.news-ok:active{translate:0 .1rem}
+.hint-ok{margin-top:.7rem;padding:.4rem 1.2rem}
+.spot{position:fixed;z-index:70;border-radius:.9rem;pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 1.6rem var(--spot,#ffd76a)}
+/* Пульс конечный: пока идёт бесконечная анимация, браузер собирает весь экран заново, даже когда сцена стоит. */
+.spot.on{opacity:1;animation:spot 1.4s ease-in-out 5}
+@keyframes spot{50%{opacity:.55}}
+
+.screen{position:fixed;inset:0;z-index:50;opacity:0;transition:opacity .24s}.screen.on{opacity:1}
+
+.news{display:grid;place-items:center;background:var(--news-shade,#06080dcc)}
+.news-card{position:relative;display:grid;justify-items:center;gap:1.1rem;width:41rem;max-width:calc(100vw - 4rem);padding:3.2rem 2.4rem 1.7rem;border-radius:1rem;text-align:center;color:var(--news-ink,#3a2a18);background:var(--news-bg,#fff4d9);box-shadow:0 1.2rem 3rem #000b;scale:.88;transition:scale .3s cubic-bezier(.25,1.45,.5,1)}
+.news.on .news-card{scale:1}
+.news-ribbon{position:absolute;top:0;translate:0 -50%;padding:.25em 1.3em .35em;border-radius:.3em;font-size:max(18px,1.9rem);line-height:1.1;color:var(--news-ribbon-ink,#fff);background:var(--news-ribbon,#b8432f);box-shadow:0 .25rem .6rem #0007}
+.news-title{display:flex;align-items:center;gap:1rem;font-size:max(26px,3.2rem);line-height:1.05}
+.news-icon{display:grid;place-items:center;width:4.6rem;height:4.6rem}.news-icon>*{max-width:100%;max-height:100%}
+/* Место сценки: 1cqh это сотая доля её высоты, поэтому на любом экране она одинаковая. */
+.news-stage{container-type:size;position:relative;overflow:hidden;display:grid;place-items:center;width:100%;height:16rem;border-radius:.7rem;background:var(--news-stage,#2a2320);box-shadow:inset 0 .3rem 1.2rem #0007}
+/* Сценки нет: здесь крупно стоит значок, какого бы размера он ни был в тексте. */
+.news-stage.plain>*{width:auto!important;height:70cqh!important}
+.news-card>p{font-size:max(18px,1.8rem);line-height:1.25;text-wrap:balance}
+.news-card>.best{justify-content:center;margin-top:-.2rem;text-align:left;font-size:max(16px,1.5rem)}
+.news-ok{min-width:16rem;padding:.7rem 1.8rem .8rem;font-size:max(20px,2rem);line-height:1.1}
+.news-card small{font-size:max(14px,1.1rem);opacity:.7}
