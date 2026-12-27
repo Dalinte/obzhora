@@ -53,7 +53,7 @@ export class Hud {
     this.el = h('div', { class: 'hud' }, this.nightEl, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
     root.prepend(this.el)
     tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько зверю нужно на обед.\nПолосы показывают, что добавит этот обед.' }))
-    tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: в этот ход он съест больше одного квартала, если ничего не построить.' : ''}` }))
+    tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: без новых построек он съест в этот ход столько кварталов. «!» означает, что догонит повозку.' : ''}` }))
   }
   /** Вечер на привале: сцена темнеет, стол остаётся на месте. */
   night(on: boolean) { this.nightEl.classList.toggle('on', on) }
