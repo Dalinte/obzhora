@@ -42,7 +42,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     }
     if (name === 'speed') { say('кнопка скорости видна', await page.locator('.side .round').nth(3).isVisible()); await page.locator('.side .round').nth(3).click(); say('быстрая включена', await page.evaluate(() => JSON.parse(localStorage.getItem('obzhora.settings') ?? '{}').speed) === 2); await page.locator('.side .round').nth(3).click() }
     if (name === 'replay') {
-      for (let i = 0; i < 60; i++) { s = await calm(); if (s.phase === 'lost') break; if (s.builds) { await page.keyboard.press('Digit1'); await page.waitForTimeout(60); await page.locator('.sign.gain').first().click(); await calm() } await page.keyboard.press('Space'); await page.waitForTimeout(150) }
+      for (let i = 0; i < 60; i++) { s = await calm(); if (s.phase === 'lost') break; if (s.phase === 'gift') { await page.waitForTimeout(350); await page.locator('.giftcard').first().click(); continue } if (s.builds) { await page.keyboard.press('Digit1'); await page.waitForTimeout(60); await page.locator('.sign.gain').first().click(); await calm() } await page.keyboard.press('Space'); await page.waitForTimeout(150) }
       await page.waitForTimeout(450); await shot('проигрыш'); await page.locator('.shade.on .btn').first().click(); const now = await calm(); say('раунд начался заново', now.phase === 'build' && now.id.endsWith('.1'), now)
     }
   }
