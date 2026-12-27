@@ -53,7 +53,7 @@ export class Hud {
     this.el = h('div', { class: 'hud' }, this.nightEl, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
     root.prepend(this.el)
     tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько зверю нужно на обед.\nПолосы показывают, что добавит этот обед.' }))
-    tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: 'Колпак это ход, костёр это раунд. В воротах Обжора застрянет.' }))
+    tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: в этот ход он съест больше одного квартала, если ничего не построить.' : ''}` }))
   }
   /** Вечер на привале: сцена темнеет, стол остаётся на месте. */
   night(on: boolean) { this.nightEl.classList.toggle('on', on) }
@@ -79,6 +79,14 @@ export class Hud {
     const run = RUNS.find((r) => r.id === s.run)!, camp = s.phase === 'camp'
     this.roadEl.replaceChildren(...run.rounds.flatMap((r, i): Node[] => i !== s.round ? [h('span', { class: `camp ${i < s.round ? 'past' : ''}` }, icon(i < s.round ? 'ash' : 'fire'))] : [h('div', { class: 'round-now' }, h('b', null, `Раунд ${i + 1}`), h('div', { class: 'turns' }, r.turns.map((_, t) => h('span', { class: !camp && t === s.turn ? 'now' : '' }, icon(!camp && t < s.turn ? 'plate' : !camp && t === s.turn ? (playing ? 'plate' : 'clocheNow') : 'cloche')))))]), h('span', { class: 'gates' }, icon('gate')))
   }
+  /** Красный колпак: в этот ход одного квартала не хватит. Число говорит, сколько съест; «!» значит, догонит повозку. */
+  holes(turn: number, ahead: readonly number[]) {
+    this.roadEl.querySelectorAll<HTMLElement>('.turns>span').forEach((el, t) => {
+      const n = t > turn ? ahead[t - turn] : 1, bad = n === undefined ? false : n !== 1; if (el.classList.contains('hole') === bad && (!bad || el.dataset.n === String(n))) return
+      el.classList.toggle('hole', bad); el.dataset.n = String(n); if (t > turn) el.replaceChildren(icon(bad ? 'clocheBad' : 'cloche'), ...(bad ? [h('b', null, n ? String(n) : '!')] : []))
+    })
+  }
+  holeEl() { return this.roadEl.querySelector('.turns .hole') }
   order(dish: DishId | null, known: boolean) {
     this.orderEl.hidden = !dish; if (dish) this.orderEl.replaceChildren(h('span', { class: 'cloud' }, h('i', null, dishPic(dish, true))), h('u'), h('u')); this.orderEl.classList.toggle('unknown', !known)
   }

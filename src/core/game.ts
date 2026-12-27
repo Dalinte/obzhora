@@ -2,7 +2,7 @@
 import { DISHES, RUNS } from '../content/index.ts'
 import { PACE } from './pace.ts'
 import { int, makeRng, pick, shuffle } from './rng.ts'
-import { count, bite, build, buildingOf, copy, plan, serve, spot, steps, toolOf, work, type Gain, type Scales } from './rules.ts'
+import { bite, build, buildingOf, copy, count, dinner, plan, serve, spot, steps, toolOf, work, type Gain, type Scales } from './rules.ts'
 import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Land, Plate, Refusal, Result, RoundDef, Run, State, TurnDef } from './types.ts'
 
 export const VERSION = 1
@@ -121,10 +121,10 @@ function onward(s: State, log: Log) {
 function camp(s: State, log: Log) {
   s.round++; s.turn = 0; s.builds = 0; s.trays = Array(s.rules.trays).fill(null); s.order = s.promised = null
   const r = roundOf(s), beast = s.beast
-  beast.hunger = r.hunger; s.phase = 'camp'
-  if (r.start) { beast.belly = r.hunger; s.blocks = r.start.map((l) => block(s, l)); log.say({ e: 'camp', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(s.blocks), anew: true }); return }
+  // В котле ровно один обед по новой черте, остаток в животе не пропадает. Урок начинается с нуля: иначе чужой запас проведёт мимо новинки.
+  beast.hunger = r.hunger; beast.belly = r.hunger + (r.start ? 0 : beast.belly); s.phase = 'camp'
+  if (r.start) { s.blocks = r.start.map((l) => block(s, l)); log.say({ e: 'camp', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(s.blocks), anew: true }); return }
   const fresh: Block[] = []
-  beast.belly = Math.max(beast.belly, r.hunger)
   while (s.blocks.length + fresh.length < s.rules.length) fresh.push(block(s, ground(s)))
   s.blocks.push(...fresh)
   log.say({ e: 'camp', hunger: r.hunger, belly: beast.belly, blocks: structuredClone(fresh), anew: false })
@@ -214,9 +214,19 @@ export function apply(state: State, command: Command): Result {
 
 /** После этого обеда ленты не станет: последний ход урока или всего забега. Всё, что зверь не съест сейчас, пропадёт. */
 export const ends = (s: State) => lastTurn(s) && (lastRound(s) || !!runOf(s.run).rounds[s.round + 1]!.start)
+/** Что ждёт до конца раунда, если больше не строить: сколько кварталов зверь съест в каждый обед. Новая земля пустая. */
+function ahead(s: State, start: readonly Block[]): number[] {
+  const blocks = copy(start), sc = scales(s), out: number[] = []; let belly = s.beast.belly
+  for (let t = s.turn; t < roundOf(s).turns.length; t++) {
+    const d = dinner(blocks, belly, s.beast.hunger, sc); out.push(d.caught ? 0 : d.eaten.length); if (d.caught) break
+    belly = d.belly - s.beast.hunger
+    blocks.push({ id: 0, wild: { product: '', satiety: s.rules.wild }, plots: Array(s.rules.plots).fill(null), extra: [], mult: 0, lane: 0 }); work(blocks, sc)
+  }
+  return out
+}
 const look = (s: State, blocks: readonly Block[]): Forecast => { const sc = scales(s), p = plan(blocks, s.beast.belly, s.beast.hunger, sc), last = ends(s)
   const plates = p.plates.map((x, i): Plate => { const c = count(blocks[i]!, sc), never = last && !p.bites.includes(x.block); return never ? { ...c, block: x.block, dinners: x.dinners, now: c.satiety, never } : { ...x, now: c.satiety, never } })
-  return { bites: p.bites, belly: p.belly, caught: p.caught, plates, steps: steps(blocks, sc) }
+  return { bites: p.bites, belly: p.belly, caught: p.caught, plates, steps: steps(blocks, sc), ahead: ahead(s, blocks) }
 }
 export const forecast = (s: State): Forecast => look(s, s.blocks)
 const total = (f: Forecast) => f.plates.reduce((n, p) => n + p.satiety, 0)

@@ -32,6 +32,7 @@ const SCENES: Record<NewsId, (pics: Pics) => Node> = {
   cheese: (p) => travel(p, 'cheesery', [1, 3, 5, 7]),
   upgrade: (p) => h('div', { class: 'show' }, cell(pic(p, 'butcher'), h('small', null, '7')), '+', cell(pic(p, 'butcher'), h('small', null, '7')), '=', loop(cell(pic(p, 'butcher'), h('small', null, '14')), [{ scale: 0.8 }, { scale: 1.25, offset: 0.4 }, { scale: 1.15 }]), h('b', null, '★')),
   fish: (p) => travel(p, 'fishery', [12, 9, 6, 3]),
+  hungry: (p) => h('div', { class: 'show' }, h('span', { class: 'big cap' }, icon('clocheBad'), h('b', null, '2')), '+', cell(pic(p, 'butcher'), h('small', null, '7')), '▸', loop(h('span', { class: 'big cap' }, icon('cloche')), [{ scale: 0.4, opacity: 0 }, { scale: 1.2, opacity: 1, offset: 0.4 }, { scale: 1 }])),
   oven: (p) => helper(p, 'oven', [['apple', [2, 4, 6, 8], 'bakery'], ['mushroom', [2, 4, 6, 8], 'butcher']], '+2'),
   order: () => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), '💭', h('span', { class: 'big' }, '🥧'), '▸', loop(h('span', { class: 'big' }, '🎁'), [{ scale: 0.4, opacity: 0 }, { scale: 1.25, opacity: 1, offset: 0.5 }, { scale: 1 }])),
   cellar: (p) => helper(p, 'cellar', [['cheesery', [1, 8, 15, 22]], ['fishery', [12, 14, 16, 18]]], '+5'),
@@ -39,7 +40,7 @@ const SCENES: Record<NewsId, (pics: Pics) => Node> = {
 }
 export function newsCard(id: NewsId, pics: Pics): NewsCard {
   const n = NEWS.find((x) => x.id === id)!, b = n.building ? buildingOf(n.building) : null, scene = SCENES[id]
-  return { id, title: n.title, text: n.text, ribbon: id === 'goal' ? 'Цель' : 'Новое', best: b?.place, icon: b ? () => pic(pics, b.id) : id === 'upgrade' ? () => icon('upgrade') : id === 'order' ? () => icon('gift') : undefined, stage: scene ? () => scene(pics) : undefined }
+  return { id, title: n.title, text: n.text, ribbon: id === 'goal' ? 'Цель' : 'Новое', best: b?.place ?? n.place, icon: b ? () => pic(pics, b.id) : id === 'upgrade' ? () => icon('upgrade') : id === 'order' ? () => icon('gift') : id === 'hungry' ? () => icon('clocheBad') : undefined, stage: scene ? () => scene(pics) : undefined }
 }
 
 const paper = (...kids: Parameters<typeof h>[2][]) => h('div', { class: 'shade' }, h('div', { class: 'paper' }, ...kids))

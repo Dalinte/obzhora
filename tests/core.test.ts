@@ -110,7 +110,7 @@ test('журнал: время не идёт назад, слагаемые не
 
 test('привал: живот полон, лента полная, голод вырос; одинаковое зерно даёт одинаковый забег', () => {
   let camps = 0
-  for (let seed = 1; seed <= 8; seed++) wander(2, seed, (s) => { if (!lastTurn(s) || lastRound(s)) return; const r = must(s, { do: 'ring' }); if (r.state.phase !== 'camp') return; camps++; assert.ok(r.state.beast.belly >= r.state.beast.hunger); assert.equal(r.state.beast.hunger, roundOf(r.state).hunger); assert.ok(r.state.blocks.length >= r.state.rules.length); const go = () => must(JSON.parse(JSON.stringify(r.state)) as State, { do: 'go' }); assert.deepEqual(go(), go()); assert.equal(new Set(go().state.trays.filter(Boolean)).size, go().state.trays.filter(Boolean).length) })
+  for (let seed = 1; seed <= 8; seed++) wander(2, seed, (s) => { if (!lastTurn(s) || lastRound(s)) return; const r = must(s, { do: 'ring' }); if (r.state.phase !== 'camp') return; camps++; const left = r.events.findLast((e) => e.e === 'digested')!.belly; assert.equal(r.state.beast.belly, left + r.state.beast.hunger, 'котёл добавляет ровно один обед'); assert.ok(r.state.beast.belly >= r.state.beast.hunger); assert.equal(r.state.beast.hunger, roundOf(r.state).hunger); assert.ok(r.state.blocks.length >= r.state.rules.length); const go = () => must(JSON.parse(JSON.stringify(r.state)) as State, { do: 'go' }); assert.deepEqual(go(), go()); assert.equal(new Set(go().state.trays.filter(Boolean)).size, go().state.trays.filter(Boolean).length) })
   assert.ok(camps > 5); assert.deepEqual(wander(3, 4, () => {}), wander(3, 4, () => {}))
 })
 test('заказ выполним: нужное здание приходит в первые два хода раунда', () => {

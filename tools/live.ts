@@ -2,6 +2,7 @@
 //   WHO=novice npm run quick -- --wait 0                     сначала собрать игру (очередь тяжёлых команд)
 //   WHO=novice node tools/live.ts start [--size 1366x768] [--query "?seed=7"]     открыть и держать, запускать в фоне
 //   WHO=novice node tools/live.ts shot | move X Y | click X Y | right X Y | drag X Y X Y | key Space | wait 2 | reload | stop
+//   start … --store '{"profile":{…},"news":[…]}' кладёт это в сохранение: можно начать с места, до которого новичок уже дошёл
 //   Любое действие можно закончить словами watch 8: восемь секунд подряд снимаются в один лист, по кадру в секунду.
 // Пока новичок думает, сцена стоит, поэтому окно почти не занимает процессор. Закрывать обязательно: stop.
 import { createServer } from 'node:http'
@@ -20,9 +21,10 @@ if (what !== 'start') {
 
 // Сборщик нужен только тому, кто открывает игру: команды без него отвечают сразу.
 const { open } = await import('./browser.ts')
-const { values: v } = parseArgs({ args, options: { size: { type: 'string', default: '1366x768' }, query: { type: 'string', default: '' } } })
+const { values: v } = parseArgs({ args, options: { size: { type: 'string', default: '1366x768' }, query: { type: 'string', default: '' }, store: { type: 'string', default: '' } } })
 rmSync(DIR, { recursive: true, force: true }); mkdirSync(DIR, { recursive: true })
 const s = await open({ page: v.query, size: v.size.split('x').map(Number) as [number, number], skipBuild: true }), page = s.page, sheet = await page.context().browser()!.newPage()
+if (v.store) { await page.evaluate(([game, all]) => { for (const [k, data] of Object.entries(JSON.parse(all!) as object)) localStorage.setItem(`${game}.${k}`, JSON.stringify({ v: 1, data })) }, [(JSON.parse(readFileSync('package.json', 'utf8')) as { name: string }).name, v.store]); await page.reload({ waitUntil: 'load' }) }
 await page.bringToFront()
 let n = 0
 const name = () => resolve(DIR, `${String(++n).padStart(3, '0')}.png`), pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms))

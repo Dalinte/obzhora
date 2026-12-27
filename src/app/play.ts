@@ -113,6 +113,8 @@ export class Play {
     this.p.field.shadow(hint && this.hand !== null ? { block: hint.block, plot: hint.plot, kind: s.trays[this.hand]!, upgrade: hint.upgrade } : null)
     if (this.busy) { this.hud.bell({ on: false, ready: false, danger: false }); return }
     this.hud.belly(s.beast.belly, f.belly, s.beast.hunger, { caught: build && f.caught })
+    // В учебном забеге хватает зубов и живота, полоса предупреждает о следующих ходах со второго.
+    if (build && s.run > 1) this.hud.holes(s.turn, f.ahead)
     this.hud.bell({ on: build, ready: build && this.hand === null && (!s.builds || !this.useful || this.enough), danger: build && f.caught })
     if (build && f.caught && (this.hand === null || hint)) this.hud.note(`Зверь догонит повозку: не хватает ${s.beast.hunger - f.belly}`, 'bad'); else if (performance.now() - this.warned > 2500) this.hud.note(null)
     const beast = this.p.beast; if (!build) return
@@ -217,7 +219,10 @@ export class Play {
   /** Привал: наступает вечер, жители кормят зверя из котла, черта голода поднимается, лента дорастает до полной. */
   private async feast(e: Extract<Event, { e: 'camp' }>, before: State, plates: Forecast['plates']) {
     const { field, beast } = this.p; this.hud.night(true); void this.toast(icon('fire'), h('b', null, `Раунд ${before.round + 1} пройден`), 1.5); await this.pause(0.7)
-    this.hud.note('Привал: жители кормят зверя, чтобы он уснул'); beast.mood('drool'); await field.feast(MOUTH); beast.mood('full'); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); beast.mood('doze')
+    this.hud.note('Привал: в котле ровно один обед'); beast.mood('drool')
+    // В учебном забеге каждый раунд с нуля: видно, куда делся остаток.
+    if (e.anew && before.beast.belly) this.hud.belly(0, 0, before.beast.hunger, { seconds: 0.7 })
+    await field.feast(MOUTH); beast.mood('full'); const at = this.hud.bellyPoint(); void this.signs.fly({ x: at.x + 150, y: at.y + 170 }, at, [`+${e.hunger}`], 'sat', 0.8); await this.pause(0.6); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); beast.mood('doze')
     if (e.anew) { this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
     else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true }) }
     this.hud.note(null); this.hud.night(false); beast.mood('wait')

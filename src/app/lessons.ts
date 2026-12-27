@@ -44,7 +44,7 @@ export function hintsFor(s: State, at: Spots): Step[] {
     case '1.3.2': return [step('feed', 'Сыр зреет сам. Накорми зверя.', at.trays, 'grab'), step('wide', 'Это прибавка всему городу. Наведи и посмотри, кому она достанется.', at.wide, 'placed'), ...sum]
     case '1.4.1': return [step('up', 'Зелёным светится дом, который можно улучшить.', at.better, 'placed')]
     case '1.4.4': return [step('last', 'Последний ход, и повозка у ворот. Звони.', at.enough, 'ring')]
-    case '2.1.1': return [step('stay', 'Теперь город остаётся с тобой до самых ворот.', at.city, 'placed')]
+    case '2.1.1': return [step('stay', 'Теперь город и запас в животе остаются с тобой до ворот.', at.city, 'placed')]
     case '2.1.2': return [step('luck', 'Наведи мышь и сравни здания.', at.trays, 'grab')]
     case '2.2.1': return [step('safe', 'Зверь сыт и съест один квартал. Строй на потом.', at.belly)]
     case '2.3.1': return [step('order', 'Собери это блюдо так, чтобы его съели до привала.', at.order)]
