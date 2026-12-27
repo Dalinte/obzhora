@@ -5,7 +5,7 @@ import type { Mistake } from '../core/lessons.ts'
 import type { DishId, NewsId, State } from '../core/types.ts'
 import { settings, set, speedName } from '../app/settings.ts'
 import { h, plural } from './dom.ts'
-import { beastPic, dishPic, icon, productPic, toolPic } from './icons.ts'
+import { beastPic, dishPic, icon, mark, productPic, toolPic } from './icons.ts'
 import type { NewsCard } from './news.ts'
 import { SCENES, type Pics } from './scenes.ts'
 import type { Screens } from './screens.ts'
@@ -20,8 +20,8 @@ export function newsCard(id: NewsId, pics: Pics, dish: DishId | null = null): Ne
 const paper = (...kids: Parameters<typeof h>[2][]) => h('div', { class: 'shade' }, h('div', { class: 'paper' }, ...kids))
 const btn = (text: string, go: () => void, plain = false) => h('button', { class: `btn ${plain ? 'plain' : ''}`, type: 'button', onclick: go }, text)
 
-export function giftScreen(screens: Screens, tools: readonly string[], take: (i: number) => void) {
-  const el = paper(h('h2', null, 'Подарок за заказ'), h('p', null, 'Возьми один. Он поможет до конца забега.'), h('div', { class: 'gifts' }, tools.map((id, i) => { const t = toolOf(id); return h('button', { class: 'giftcard', type: 'button', onclick: () => { screens.close(el); take(i) } }, h('i', null, toolPic(id)), h('b', null, t.name), h('span', null, t.does)) })))
+export function giftScreen(screens: Screens, tools: readonly string[], take: (i: number) => void, dish: DishId | null = null) {
+  const el = paper(h('h2', null, 'Подарок за заказ'), dish && h('div', { class: 'served' }, h('i', null, dishPic(dish, true), mark(true)), h('b', null, dishName(dish))), h('p', null, 'Возьми один прибор, он поможет до конца забега.'), h('div', { class: 'gifts' }, tools.map((id, i) => { const t = toolOf(id); return h('button', { class: 'giftcard', type: 'button', onclick: () => { screens.close(el); take(i) } }, h('i', null, toolPic(id)), h('b', null, t.name), h('span', null, t.does)) })))
   screens.show(el, { closable: false })
 }
 
@@ -52,7 +52,7 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
   const strip = m && h('div', { class: 'mini' }, h('span', { class: 'face' }, beastPic()), m.before.blocks.map((b, i) => {
     const good = m.right.at === i, bad = !good && m.wrong?.at === i, put = good ? m.right.kind : bad ? m.wrong!.kind : null, n = m.gains && (good ? m.gains.right : bad ? m.gains.made : null)
     const kinds = b.plots.map((x) => x?.kind ?? null), free = put && !(good && m.right.upgrade) ? kinds.indexOf(null) : -1; if (put && free >= 0) kinds[free] = put
-    return h('span', { class: `cell ${good ? 'good' : bad ? 'bad' : ''}` }, put && h('em', null, good ? '✓' : '✕'), h('span', null, productPic(b.wild.product)), h('span', { class: `homes ${kinds.length > 1 ? 'two' : ''}` }, kinds.map((k, at) => (k ? h('img', { class: at === free ? 'put' : '', src: pics.get(k) ?? '', alt: '' }) : h('span', { class: 'gap' })))), n !== null && h('b', null, `+${n}`))
+    return h('span', { class: `cell ${good ? 'good' : bad ? 'bad' : ''}` }, put && mark(good), h('span', null, productPic(b.wild.product)), h('span', { class: `homes ${kinds.length > 1 ? 'two' : ''}` }, kinds.map((k, at) => (k ? h('img', { class: at === free ? 'put' : '', src: pics.get(k) ?? '', alt: '' }) : h('span', { class: 'gap' })))), n !== null && h('b', null, `+${n}`))
   }))
   const close = (go: () => void) => () => { screens.clear(); go() }, when = m && (m.before.round === s.round ? `Раунд решился на ${m.turn + 1}-м ходу.` : `Не хватило ${need}, но решилось всё раньше: раунд ${m.before.round + 1}, ход ${m.turn + 1}.`)
   screens.show(paper(h('h2', null, 'Обжора догнал повозку'), m ? [h('p', null, when), strip, h('p', null, mistakeText(m))] : [h('p', null, `Не хватило ${need}, и запаса уже не было.`), h('p', null, 'Копи впрок: сыр ставь вдали от пасти, печь рядом с блюдами.')],
@@ -70,11 +70,17 @@ export function bookScreen(screens: Screens, known: readonly DishId[]) {
   const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? d.name : icon('lock')), h('small', null, d.needs.map(productPic))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
   screens.show(el); void PRODUCTS
 }
+/** Ползунок громкости: слышно сразу, пока его тянешь. Стрелки на клавиатуре двигают его тоже. */
+function volume(key: 'music' | 'sfx', name: string, pic: 'music' | 'sound') {
+  const fill = h('i'), input = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(settings[key] * 100), 'aria-label': name }), draw = () => fill.style.setProperty('--at', String(Number(input.value) / 100))
+  input.addEventListener('input', () => { set({ [key]: Number(input.value) / 100 }); draw() }); draw()
+  return h('label', { class: 'volume' }, icon(pic), h('b', null, name), h('span', { class: 'rail' }, fill, input))
+}
 /** Клавиши перечислены только здесь: на кнопках их нет. */
 const KEYS: readonly [string[], string][] = [[['1', '2', '3'], 'взять здание'], [['←', '→', 'Enter'], 'выбрать квартал и поставить'], [['Пробел'], 'позвонить к обеду, закрыть карточку'], [['Backspace'], 'вернуть здание на поднос'], [['Esc'], 'отпустить здание, открыть настройки']]
 export function menuScreen(screens: Screens, o: { restart: () => void; reset: () => void }) {
-  const el = paper(h('h2', null, 'Настройки')), box = el.firstElementChild!, draw = () => {
-    box.replaceChildren(h('h2', null, 'Настройки'), settings.fast ? h('div', { class: 'row-btn' }, ([1, 2] as const).map((v) => h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.speed === v), onclick: () => { set({ speed: v }); draw() } }, `${speedName[v]} скорость`))) : '',
+  const el = paper(h('h2', null, 'Настройки')), box = el.firstElementChild!, sound = h('div', { class: 'volumes' }, volume('music', 'Музыка', 'music'), volume('sfx', 'Звуки', 'sound')), draw = () => {
+    box.replaceChildren(h('h2', null, 'Настройки'), sound, settings.fast ? h('div', { class: 'row-btn' }, ([1, 2] as const).map((v) => h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.speed === v), onclick: () => { set({ speed: v }); draw() } }, `${speedName[v]} скорость`))) : '',
       h('div', { class: 'row-btn' }, h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.hints), onclick: () => { set({ hints: !settings.hints }); draw() } }, settings.hints ? 'Подсказки включены' : 'Подсказки выключены')),
       h('div', { class: 'keys' }, KEYS.map(([k, what]) => [h('span', null, k.map((x) => h('kbd', null, x))), h('span', null, what)])),
       h('div', { class: 'row-btn' }, btn('Начать забег заново', () => { screens.clear(); o.restart() }, true), btn('Начать игру с начала', () => { screens.clear(); o.reset() }, true)), h('div', { class: 'row-btn' }, btn('Продолжить', () => screens.close(el))))

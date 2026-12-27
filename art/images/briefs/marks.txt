@@ -1,0 +1,14 @@
+Handmade modeling-clay (plasticine) interface pieces from a stop-motion cartoon, the same set as in the attached images. Chunky puffy rounded shapes, soft fingerprint dents, matte clay, no outlines, no photographic textures. Warm light from the upper left, soft warm shading only on the objects themselves. Colours: brick red #C8402F, grass green #5FA822, sky blue #3F86D8, honey yellow #F5C340, brass #D19442, cream #FDF0D2. No letters, no words, no numbers, no faces.
+Square image, exactly 9 separate objects in a strict 3 by 3 grid, each centred in its own cell, all filling about 80 percent of the cell, seen flat from the front. Transparent background (real alpha), no cast shadows on the background, nothing between the objects. Every piece must read at 40 pixels.
+Row 1
+1. Round badge: a thick puffy brick-red clay disc with a big thick cream-white X cross raised on it.
+2. Round badge of the same size: a thick puffy grass-green clay disc with a big thick cream-white check mark raised on it.
+3. Simple small medal: a plain round brick-red clay disc with a slightly darker rolled rim, completely empty flat middle, modest and quiet.
+Row 2
+4. Festive medal: a sky-blue clay rosette with twelve rounded scalloped petals, a thick shiny brass-gold ring inside, large empty flat blue middle.
+5. The most festive medal of all: a big golden honey-yellow sunburst with many chunky pointed rays, small red and white clay balls between the rays, a thick orange ring, large empty flat bright-yellow middle.
+6. Slider knob: one round shiny brass clay ball button with a soft highlight, thick rim.
+Row 3
+7. Music: one fat cream-and-brass clay double music note, very thick stems.
+8. Sound: one fat brass clay horn loudspeaker facing right with two thick curved cream sound waves.
+9. One chunky four-pointed honey-yellow sparkle star.

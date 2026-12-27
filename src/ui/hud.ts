@@ -5,7 +5,7 @@ import type { BuildingId, DishId, State } from '../core/types.ts'
 import { tempo } from '../app/settings.ts'
 import { h, plural } from './dom.ts'
 import { dishPic, icon, type IconName, productPic, toolPic } from './icons.ts'
-import { GUT, prop } from './pictures.ts'
+import { GUT, prop, PROPS } from './pictures.ts'
 import { tip } from './tip.ts'
 
 export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void }
@@ -38,11 +38,12 @@ export class Hud {
   private noteTimer = 0
   constructor(root: HTMLElement, act: Actions, pics: Map<string, string>) {
     this.act = act; this.pics = pics
+    // Подсказки обходят числа живота, а не весь предмет: пустое горлышко закрыть не жалко.
     // Стойка сзади, за стеклом уровень по контуру внутренности, спереди стекло с бликами.
     const gut = h('div', { class: 'gut' }); gut.innerHTML = `<svg viewBox="0 0 ${GUT.width} ${GUT.height}"><defs><clipPath id="gut"><path d="${GUT.path}"/></clipPath>
 <pattern id="stripes" width="30" height="30" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="30" height="30" fill="#f8d58a"/><rect width="15" height="30" fill="#f5a94a"/></pattern></defs>
-<path d="${GUT.path}" fill="${GUT.tint}" fill-opacity=".72"/><g clip-path="url(#gut)"><rect class="plan" width="${GUT.width}" height="700" fill="url(#stripes)"/><rect class="food" width="${GUT.width}" height="700" fill="#f08a24"/><g class="lines"></g></g></svg>`
-    this.bellyEl = h('div', { class: 'belly', 'data-keep': '3', role: 'img' }, prop('belly-stand'), gut, prop('belly-glass'), h('b', { class: 'now' }), h('b', { class: 'tag', 'data-keep': '3' }))
+<path d="${GUT.path}" fill="${GUT.tint}" fill-opacity=".72"/><g clip-path="url(#gut)"><rect class="plan" width="${GUT.width}" height="700" fill="url(#stripes)"/><g class="food"><image href="./ui/meal.webp" x="-90" y="-16" width="800" height="${Math.round((PROPS.meal[1] / PROPS.meal[0]) * 800)}"/></g><g class="lines"></g></g></svg>`
+    this.bellyEl = h('div', { class: 'belly', role: 'img' }, prop('belly-stand'), gut, prop('belly-glass'), h('b', { class: 'now', 'data-keep': '3' }), h('b', { class: 'tag', 'data-keep': '3' }))
     this.orderEl = h('div', { class: 'order', hidden: true }); this.roadEl = h('div', { class: 'road', 'data-keep': '2' }); this.traysEl = h('div', { class: 'trays' })
     this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, prop('bell-base'), h('i', { class: 'dome' }, prop('bell-dome')), h('span', null, 'К обеду'))
     const side = (name: IconName, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))

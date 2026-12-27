@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Предметы экрана из art/images/{belly,trays,small,wide,menu}.png в public/ui/*.webp.
+"""Предметы экрана из art/images/{belly,trays,small,wide,menu,marks,meal}.png в public/ui/*.webp.
 
     python3 tools/props.py        собрать всё и записать размеры и контур живота в src/ui/pictures.ts
 
@@ -9,7 +9,7 @@
 import json, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from pictures import ROOT, SMALL, clean, cut, shrink
+from pictures import MARKS, ROOT, SMALL, clean, cut, shrink
 
 PAPER = np.array([252, 233, 198], np.float32)  # пергамент из палитры: на нём читаются все цвета смысла
 arr = lambda im: np.asarray(im.convert('RGBA')).astype(np.float32)
@@ -196,8 +196,14 @@ def wide():
     leg = int(t.height * .515); save('table', t.crop((0, 0, t.width, leg)), 1450, 84)
 
 
+def marks():
+    m = cut('marks', MARKS, 3, 3)
+    for k, w in (('medal-2', 130), ('medal-4', 170), ('medal-8', 210), ('knob', 110)): save(k, m[k], w)
+    w = cut('meal', 'rail honey - - meal -'.split(), 1, 6); save('rail', w['rail'], 700); save('honey', w['honey'], 700); save('meal', w['meal'], 800, 84)
+
+
 if __name__ == '__main__':
-    gut = belly(); trays(); small(); wide(); menu()
+    gut = belly(); trays(); small(); wide(); menu(); marks()
     ts = ROOT / 'src/ui/pictures.ts'; text = ts.read_text()
     block = 'export const PROPS = ' + re.sub(r'"([a-z]+)":', r'\1:', json.dumps({k: list(v) for k, v in sizes.items()})).replace('"', "'") + ' as const\nexport const GUT = ' + re.sub(r'"([a-z]+)":', r'\1:', json.dumps(gut)).replace('"', "'") + '\n'
     if '// предметы:' in text: ts.write_text(re.sub(r'(// предметы:.*?\n).*?(// конец предметов)', lambda m: m[1] + block + m[2], text, flags=re.S))

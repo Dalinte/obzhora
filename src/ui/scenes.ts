@@ -2,7 +2,7 @@
 // Половины играют по очереди, та, что играет сейчас, светится. Два круга, и обе застывают на последнем кадре.
 import type { DishId, NewsId } from '../core/types.ts'
 import { h } from './dom.ts'
-import { beastPic, caughtPic, dishPic, icon, stuckPic } from './icons.ts'
+import { beastPic, caughtPic, dishPic, icon, mark, medal, stuckPic } from './icons.ts'
 import './scenes.css'
 
 export type Pics = Map<string, string>
@@ -14,11 +14,11 @@ interface Half { title: string; frames: Frame[]; beast?: boolean; head?: () => N
 
 const STEP = 620
 const tile = (pics: Pics, t: Tile) => h('span', { class: `tl ${t.bitten ? 'bitten' : ''} ${t.gone ? 'gone' : ''} ${t.wild && t.house ? 'both' : ''} ${t.more ? 'trio' : ''}` },
-  t.wild && h('img', { class: 'w', src: pics.get(t.wild) ?? '', alt: '' }), t.house && h('img', { class: 'b', src: pics.get(t.house) ?? '', alt: '' }), t.more && h('img', { class: 'm', src: pics.get(t.more) ?? '', alt: '' }), t.stars && h('sup', null, '★'.repeat(t.stars)), t.n !== undefined && h('b', null, String(t.n)))
+  t.wild && h('img', { class: 'w', src: pics.get(t.wild) ?? '', alt: '' }), t.house && h('img', { class: 'b', src: pics.get(t.house) ?? '', alt: '' }), t.more && h('img', { class: 'm', src: pics.get(t.more) ?? '', alt: '' }), t.stars && h('sup', null, Array.from({ length: t.stars }, () => icon('star'))), t.n !== undefined && h('b', null, String(t.n)))
 
 function half(pics: Pics, x: Half, good: boolean) {
-  const row = h('span', { class: 'row' }), el = h('div', { class: `half ${good ? 'good' : 'bad'}` }, h('em', null, good ? '✓' : '✕'), h('span', { class: 'top' }, x.head?.(), x.beast && beastPic(), row), h('b', { class: 'cap' }, x.title))
-  const draw = (i: number) => { const f = x.frames[Math.min(i, x.frames.length - 1)]!; row.replaceChildren(...f.tiles.map((t) => tile(pics, t)), ...(f.sum ? [h('span', { class: 'out' }, f.sum)] : [])) }
+  const row = h('span', { class: 'row' }), el = h('div', { class: `half ${good ? 'good' : 'bad'}` }, mark(good), h('span', { class: 'top' }, x.head?.(), x.beast && beastPic(), row), h('b', { class: 'cap' }, x.title))
+  const draw = (i: number) => { const f = x.frames[Math.min(i, x.frames.length - 1)]!; row.replaceChildren(...f.tiles.map((t) => tile(pics, t)), ...(f.sum ? [h('span', { class: 'out' }, f.sum.split(/(×\d)/).map((x) => (x[0] === '×' ? medal(Number(x[1])) : x)))] : [])) }
   draw(0); return { el, draw, length: x.frames.length }
 }
 /** Две половины. Время идёт, только пока карточка на экране. */
@@ -39,7 +39,7 @@ const near = (house: string, n: number, length: number): Frame[] => [false, true
 /** Помощник посередине, слева и справа то, на что он действует или нет. */
 const beside = (kind: string, left: Omit<Tile, 'n'>, right: Omit<Tile, 'n'>, a: readonly number[], b: readonly number[]): Frame[] => a.map((n, i) => ({ tiles: [{ ...left, n }, { house: kind }, { ...right, n: b[i]! }] }))
 const cap = (name: 'clocheBad' | 'cloche', n?: number) => () => h('span', { class: 'cap-pic' }, icon(name), n && h('i', null, String(n)))
-const photo = (pic: Node, good: boolean, title: string, text: string) => h('div', { class: `half photo ${good ? 'good' : 'bad'}` }, h('em', null, good ? '✓' : '✕'), pic, h('b', { class: 'cap' }, title), h('span', null, text))
+const photo = (pic: Node, good: boolean, title: string, text: string) => h('div', { class: `half photo ${good ? 'good' : 'bad'}` }, mark(good), pic, h('b', { class: 'cap' }, title), h('span', null, text))
 
 /** Две половины без креста и галочки: откуда берётся и на что тратится. n: сколько крошек прибыло или ушло. */
 const step = (title: string, from: Node, to: Node, n: string) => h('div', { class: 'half good step' }, h('span', { class: 'top' }, h('span', { class: 'thing' }, from, n[0] === '−' && h('b', null, n)), '▸', h('span', { class: 'thing' }, to, n[0] === '+' && h('b', null, n))), h('b', { class: 'cap' }, title))
@@ -53,7 +53,7 @@ export const SCENES: Record<NewsId, (pics: Pics, dish: DishId | null) => Node> =
   fish: (p) => pair(p, { title: 'Подальше от пасти', beast: true, frames: ride('fishery', [12, 9, 6, 3]) }, { title: 'У самой пасти', beast: true, frames: near('fishery', 12, 4) }),
   hungry: (p) => pair(p, { title: 'Ничего не построил', head: cap('clocheBad', 2), frames: [{ tiles: [{ wild: 'apple', n: 2 }, { wild: 'mushroom', n: 2 }] }, { tiles: [{ wild: 'apple', n: 2, bitten: true }, { wild: 'mushroom', n: 2 }] }, { tiles: [{ wild: 'apple', n: 2, bitten: true }, { wild: 'mushroom', n: 2, bitten: true }] }] }, { title: 'Поставил здание', head: cap('cloche'), frames: [{ tiles: [{ wild: 'apple', house: 'bakery', n: 14 }, { wild: 'mushroom', n: 2 }] }, { tiles: [{ wild: 'apple', house: 'bakery', n: 14, bitten: true }, { wild: 'mushroom', n: 2 }] }] }),
   oven: (p) => pair(p, { title: 'Рядом пусто', frames: beside('oven', { wild: 'apple' }, { wild: 'mushroom' }, [2, 4, 6], [2, 4, 6]) }, { title: 'Рядом с блюдами', frames: beside('oven', { wild: 'apple', house: 'bakery' }, { wild: 'mushroom', house: 'butcher' }, [14, 18, 22], [18, 22, 26]) }),
-  order: (_, dish) => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), h('span', { class: 'think' }, dishPic(dish, true)), '▸', h('span', { class: 'big' }, icon('gift'))),
+  order: (_, dish) => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), h('span', { class: 'think' }, h('i', null, dishPic(dish, true))), '▸', h('span', { class: 'big' }, icon('gift'))),
   cellar: (p) => pair(p, { title: 'Рядом с хлебом и мясом', frames: beside('cellar', { house: 'bakery' }, { house: 'butcher' }, [5, 5, 5], [7, 7, 7]) }, { title: 'Рядом с сыром и рыбой', frames: beside('cellar', { house: 'cheesery' }, { house: 'fishery' }, [1, 8, 15], [12, 14, 16]) }),
   smokehouse: (p) => pair(p, { title: 'Рядом с хлебом и сыром', frames: beside('smokehouse', { house: 'bakery' }, { house: 'cheesery' }, [5, 5], [1, 1]) }, { title: 'Рядом с мясом и рыбой', frames: beside('smokehouse', { house: 'butcher' }, { house: 'fishery' }, [7, 22], [12, 27]) }),
   // забег 3

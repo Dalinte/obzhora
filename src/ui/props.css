@@ -11,7 +11,7 @@
 
 /* Табличка. На зелёную можно поставить здание, которое в руке. */
 .sign{border-image:url(/ui/sign.webp) 46 fill/1.3rem}
-.sign.gain{--fill:#e0eda0;border-image-source:url(/ui/sign-good.webp)}
+.sign.gain:not(.zero){--fill:#e0eda0;border-image-source:url(/ui/sign-good.webp)}
 .tray .label,.crumbs,.belly .more,.menu p{border-image:url(/ui/label.webp) 70 84 44 84 fill/1.26rem 1.5rem .8rem}
 .belly .more{border-image-width:.9rem 1rem .6rem}
 .belly .tag{--fill:#c14939;border-image:url(/ui/tag.webp) 50 50 50 100 fill/.8rem .8rem .8rem 1.6rem}

@@ -1,5 +1,5 @@
 // Таблички над кварталами, числа над домами и дикими продуктами, счёт обеда и летящие числа.
-import type { Vector3 } from 'three'
+import { Vector3 } from 'three'
 import { tempo } from '../app/settings.ts'
 import { buildingOf } from '../core/rules.ts'
 import type { Block, Count, DishId, Forecast, Hint, Uid } from '../core/types.ts'
@@ -8,7 +8,7 @@ import type { Field } from '../scene/field.ts'
 import type { Stage } from '../scene/stage.ts'
 import { h, plural } from './dom.ts'
 import { arrow, leg, scheme } from './hud.ts'
-import { dishPic, icon, productPic } from './icons.ts'
+import { dishPic, icon, medal, productPic } from './icons.ts'
 import { hideTip, showTip } from './tip.ts'
 import { around, placeOf, type Place } from './place.ts'
 
@@ -19,7 +19,7 @@ export const dishName = (id: DishId) => DISHES.find((d) => d.id === id)?.name ??
 
 /** Счёт квартала по слагаемым: яблоки 10 + хлеб 5 = 15, ×2 = 30. */
 export function sumLine(c: Count) {
-  return h('div', { class: 'sum' }, c.parts.flatMap((p, i) => [i ? h('span', null, '+') : null, h('b', null, h('i', null, productPic(p.product)), String(p.satiety))]), c.mult > 1 && [h('span', null, '='), h('b', null, String(c.sum)), h('b', { class: 'times' }, `×${c.mult}`)], c.flat > 0 && h('b', { class: 'plus' }, `+${c.flat}`), h('span', null, '='), h('b', { class: 'total' }, String(c.satiety), leg()))
+  return h('div', { class: 'sum' }, c.parts.flatMap((p, i) => [i ? h('span', null, '+') : null, h('b', null, h('i', null, productPic(p.product)), String(p.satiety))]), c.mult > 1 && [h('span', null, '='), h('b', null, String(c.sum)), medal(c.mult)], c.flat > 0 && h('b', { class: 'plus' }, `+${c.flat}`), h('span', null, '='), h('b', { class: 'total' }, String(c.satiety), leg()))
 }
 
 /** Сколько из прибавки достанется другим кварталам: печь греет соседей, а накормленный зверь не тронет сыр. */
@@ -32,13 +32,16 @@ export class Signs {
   onOver: (id: Uid | null) => void = () => {}
   /** Игрок раскрыл счёт, в котором есть что складывать. */
   onTold: () => void = () => {}
+  /** Морда зверя: её не видно, но подсказки обходят и её. Углы в клетках сцены. */
+  private readonly face = h('div', { class: 'tile', 'data-keep': '9' })
+  private readonly corners = [new Vector3(-3.1, 2.3, 0.4), new Vector3(-1, -0.6, 0.4)] as const
   private readonly list = new Map<Uid, Sign>()
   private view: SignsView | null = null
   /** Чей счёт сейчас раскрыт. */
   private told: Uid | null = null
   private readonly stage: Stage
   private readonly field: Field
-  constructor(root: HTMLElement, stage: Stage, field: Field) { this.stage = stage; this.field = field; root.prepend(this.el); stage.onFrame(() => this.place()) }
+  constructor(root: HTMLElement, stage: Stage, field: Field) { this.stage = stage; this.field = field; this.el.append(this.face); root.prepend(this.el); stage.onFrame(() => this.place()) }
 
   update(v: SignsView) {
     this.view = v
@@ -55,10 +58,10 @@ export class Signs {
       }
       const p = plates.find((q) => q.block === b.id), hint = v.hints?.get(b.id), hand = !!v.hints && !over, step = (house: Uid | null) => stepsNow.find((x) => x.block === b.id && x.house === house)?.satiety ?? 0
       const dish = hand && hint ? hint.dish : p?.dish ?? null, mult = hand && hint ? hint.after.plates.find((q) => q.block === b.id)?.mult ?? 1 : p?.mult ?? 1
-      s.el.className = `sign ${hand ? (hint ? 'gain' : 'idle') : p?.never && !v.quiet ? 'idle' : ''} ${dish ? 'tasty' : ''} ${v.over === b.id ? 'over' : ''} ${hint?.upgrade && hand ? 'better' : ''}`
+      s.el.className = `sign ${hand ? (hint ? (hint.gain > 0 ? 'gain' : 'gain zero') : 'idle') : p?.never && !v.quiet ? 'idle' : ''} ${dish && !(hand && hint && hint.gain <= 0) ? 'tasty' : ''} ${v.over === b.id ? 'over' : ''} ${hint?.upgrade && hand && hint.gain > 0 ? 'better' : ''}`
       // Дом в руке: на табличке прибавка всей ленты. Курсор над участком: у каждого квартала видно, сколько из неё досталось ему.
       const was = v.forecast.plates.find((q) => q.block === b.id)?.satiety ?? 0, delta = over && p && !p.never ? p.satiety - was : 0, wide = hand && hint && spill(v.forecast, hint) !== 0, later = !hand && !delta && p && p.now !== p.satiety && !v.quiet
-      s.el.replaceChildren(...[delta !== 0 && h('em', { class: delta < 0 ? 'less' : v.over === b.id ? '' : 'also' }, delta > 0 ? `+${delta}` : `−${-delta}`), dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), h('b', null, `×${mult}`)), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, icon('upgrade')), h('span', { class: 'n' }, later && h('small', null, String(p.now)), hand && hint ? `+${hint.gain}` : String(p?.satiety ?? 0), leg(), wide && h('span', { class: 'cells' }, [0, 1, 2, 3].map(() => h('i', { class: 'on' }))))].filter((x): x is HTMLElement => !!x))
+      s.el.replaceChildren(...[delta !== 0 && h('em', { class: delta < 0 ? 'less' : v.over === b.id ? '' : 'also' }, delta > 0 ? `+${delta}` : `−${-delta}`), dish && h('span', { class: `plate x${mult}` }, h('i', null, dishPic(dish, v.known.includes(dish))), medal(mult)), hand && hint?.upgrade && !dish && h('span', { class: 'plate up' }, icon('upgrade')), h('span', { class: 'n' }, later && h('small', null, String(p.now)), hand && hint ? (hint.gain < 0 ? `−${-hint.gain}` : `+${hint.gain}`) : String(p?.satiety ?? 0), leg(), wide && h('span', { class: 'cells' }, [0, 1, 2, 3].map(() => h('i', { class: 'on' }))))].filter((x): x is HTMLElement => !!x))
       s.wild.replaceChildren(String(b.wild.satiety), leg(), ...[arrow(step(null))].filter((x) => x !== null))
       // В пустом квартале одно слагаемое, и оно уже стоит на табличке.
       s.wild.hidden = !step(null) && !b.plots.some((x) => x && buildingOf(x.kind).product) && b.wild.satiety === (p?.satiety ?? b.wild.satiety)
@@ -86,18 +89,21 @@ export class Signs {
   tile(id: Uid): Place | null { return placeOf(this.list.get(id)?.tile, 'bottom') }
   /** Квартал вместе с табличкой: сюда показывают подсказки. */
   column(id: Uid): Place | null { const s = this.list.get(id); return s ? around([placeOf(s.el), placeOf(s.tile)], 'bottom') : null }
-  private place() { for (const [id, s] of this.list) { const box = this.field.box(id); s.tile.hidden = !box; if (box) Object.assign(s.tile.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }); this.put(s.el, this.field.point(id, 'sign')); this.put(s.wild, this.field.point(id, 'wild')); for (const [house, el] of s.houses) this.put(el, this.field.point(id, house)) } }
+  private place() {
+    const a = this.stage.project(this.corners[0]), b = this.stage.project(this.corners[1]), left = Math.max(0, a.x); Object.assign(this.face.style, { left: `${left}px`, top: `${a.y}px`, width: `${Math.max(0, b.x - left)}px`, height: `${b.y - a.y}px` })
+    for (const [id, s] of this.list) { const box = this.field.box(id); s.tile.hidden = !box; if (box) Object.assign(s.tile.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }); this.put(s.el, this.field.point(id, 'sign')); this.put(s.wild, this.field.point(id, 'wild')); for (const [house, el] of s.houses) this.put(el, this.field.point(id, house)) }
+  }
 
   // ── показ ──
   private box: HTMLElement | null = null
-  /** Большая табличка счёта у пасти: слагаемые появляются по одному. */
-  counter(at: { x: number; y: number }) { this.box?.remove(); this.box = h('div', { class: 'counter', 'data-keep': '3', style: { left: `${at.x}px`, top: `${at.y}px` } }, h('div', { class: 'row' }), h('div', { class: 'big' })); this.el.append(this.box) }
-  private say(n: number | string) { const big = this.box?.querySelector('.big'); if (!big) return; big.replaceChildren(String(n), leg()); big.classList.remove('bump'); void (big as HTMLElement).offsetWidth; big.classList.add('bump') }
+  /** Большая табличка счёта у пасти: слагаемые появляются по одному. На экран она выходит вместе с первым: пустой её не видно. */
+  counter(at: { x: number; y: number }) { this.box?.remove(); this.box = h('div', { class: 'counter', 'data-keep': '3', style: { left: `${at.x}px`, top: `${at.y}px` } }, h('div', { class: 'row' }), h('div', { class: 'big' })) }
+  private say(n: number | string) { const big = this.box?.querySelector('.big'); if (!big) return; if (!this.box!.isConnected) this.el.append(this.box!); big.replaceChildren(String(n), leg()); big.classList.remove('bump'); void (big as HTMLElement).offsetWidth; big.classList.add('bump') }
   part(product: string, n: number, sum: number) { const row = this.box?.querySelector('.row'); row?.append(...(row.childElementCount ? [h('span', null, '+')] : []), h('b', { class: 'pop' }, h('i', null, productPic(product)), String(n))); this.say(sum) }
-  times(dish: DishId, known: boolean, mult: number, sum: number) { this.box?.querySelector('.row')?.append(h('b', { class: 'pop times' }, h('i', null, dishPic(dish, known)), `×${mult}`)); this.box?.classList.add('tasty'); this.say(sum) }
+  times(dish: DishId, known: boolean, mult: number, sum: number) { this.box?.querySelector('.row')?.append(h('b', { class: 'pop' }, h('i', null, dishPic(dish, known)), medal(mult))); this.box?.classList.add('tasty'); this.say(sum) }
   flat(n: number, sum: number) { this.box?.querySelector('.row')?.append(h('b', { class: 'pop plus' }, `+${n}`)); this.say(sum) }
   /** Итог улетает в живот. */
-  async toBelly(to: { x: number; y: number }, n: number, seconds: number) { const b = this.box; if (!b) return; this.box = null; const r = b.querySelector('.big')!.getBoundingClientRect(); b.classList.add('gone'); setTimeout(() => b.remove(), 200); await this.fly({ x: r.x + r.width / 2, y: r.y + r.height / 2 }, to, [String(n), leg()], 'sat', seconds) }
+  async toBelly(to: { x: number; y: number }, n: number, seconds: number) { const b = this.box; if (!b) return; if (!b.isConnected) this.el.append(b); this.box = null; const r = b.querySelector('.big')!.getBoundingClientRect(); b.classList.add('gone'); setTimeout(() => b.remove(), 200); await this.fly({ x: r.x + r.width / 2, y: r.y + r.height / 2 }, to, [String(n), leg()], 'sat', seconds) }
   fly(from: { x: number; y: number }, to: { x: number; y: number }, kids: (Node | string)[], cls = '', seconds = 0.6): Promise<void> {
     const el = h('div', { class: `fly ${cls}` }, ...kids); this.el.append(el); const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 60 }, t = (p: { x: number; y: number }, s: number) => `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s})`
     return el.animate([{ transform: t(from, 1.15) }, { transform: t(mid, 1.25), offset: 0.45 }, { transform: t(to, 0.8) }], { duration: (seconds * 1000) / tempo(), easing: 'ease-in-out' }).finished.then(() => el.remove(), () => el.remove())

@@ -19,7 +19,7 @@ SHEETS = {  # порядок клеток слева направо, сверх�
     'food-1': 'charlotte julienne fishchips roast pirozhki gingerbread honeycheese cheesecake berrycream pizza mushroomsoup ukha vareniki crumbs cloche clocheBad',
     'food-2': 'ribs medovik strawberrycake fritters goulash stroganoff frenchmeat unknown spoon cloth salt grater ice wild - gift',
     'food-3': 'apple bread meat cheese fish milk onion mushroom honey potato berry leg fire ash gate plate',
-    'icons': 'upgrade star wagon lock back book gear slow fast yes no build - wagonPale - -',
+    'icons': 'upgrade star - lock back book gear slow fast - - - - wagonPale - -',
 }
 SMALL = 'sign cloud card ribbonNew ribbonUp label tag hunger frame'.split()  # лист предметов 3×3, остальное с него берёт tools/props.py
 DISHES = 'charlotte stroganoff julienne fishchips roast pirozhki gingerbread honeycheese cheesecake berrycream pizza frenchmeat mushroomsoup ukha vareniki goulash ribs medovik strawberrycake fritters unknown'.split()
@@ -107,8 +107,18 @@ def pale(im):
     return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
 
 
+MARKS = 'no yes medal-2 medal-4 medal-8 knob music sound -'.split()  # крест, галочка и значки громкости; медали и ползунок берёт tools/props.py
+
+
+def dark(im):
+    """Кремовые части значка становятся деревянными: на листе пергамента крем не виден."""
+    a = np.asarray(im).astype(np.float32); k = np.clip((a[..., 2] / np.maximum(a[..., 0], 1) - .5) / .15, 0, 1)[..., None]
+    a[..., :3] *= 1 - k + k * np.array([.66, .4, .29]); return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+
+
 def build():
     all_ = {'hunger': cut('small', SMALL, 3, 3)['hunger']}; all_['hungerPale'] = pale(all_['hunger'])
+    all_.update({k: dark(v) if k in ('music', 'sound') else v for k, v in cut('marks', MARKS, 3, 3).items() if k in ('no', 'yes', 'music', 'sound')})
     for name in SHEETS: all_.update(cut(name))
     all_['clocheNow'] = gold(all_['cloche'])
     keys = [k for k in DISHES] + sorted(k for k in all_ if k not in DISHES)
