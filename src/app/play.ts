@@ -91,7 +91,7 @@ export class Play {
     const n = RUNS.find((r) => r.id === state.run)!.rounds.length
     this.busy = true; void this.toast(h('b', null, 'Новый город'), h('small', null, `До ворот ${n} ${plural(n, 'раунд', 'раунда', 'раундов')}`), 1.6).then(() => { this.busy = false; this.sync(); this.newTurn() })
   }
-  private open(quiet = false) { const s = this.state; this.busy = false; this.hand = null; this.signs.el.classList.remove('away'); this.hud.el.classList.remove('away'); this.hud.night(false); this.p.field.set(s.blocks); void this.p.field.room(s.rules.length, 0); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') { if (!quiet) this.newTurn() } else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else { if (s.phase === 'lost') this.think(); void this.ending() } }
+  private open(quiet = false) { const s = this.state; this.busy = false; this.hand = null; this.signs.el.classList.remove('away'); this.hud.el.classList.remove('away'); void this.p.field.night(false, 0); this.p.field.set(s.blocks); void this.p.field.room(s.rules.length, 0); this.p.beast.fat(this.fatness()); this.sync(); this.keep(); if (s.phase === 'build') { if (!quiet) this.newTurn() } else if (s.phase === 'gift') this.gift(); else if (s.phase === 'camp') void this.camp(); else { if (s.phase === 'lost') this.think(); void this.ending() } }
   private keep() { saves.save(this.save); profiles.save(this.profile) }
   private fatness() { const s = this.state, r = RUNS.find((x) => x.id === s.run)!.rounds.length; return Math.min(1, s.round / Math.max(1, r - 1)) }
 
@@ -228,14 +228,14 @@ export class Play {
   }
   /** Привал: наступает вечер, жители кормят зверя из котла, черта голода поднимается, лента дорастает до полной. */
   private async feast(e: Extract<Event, { e: 'camp' }>, before: State, plates: Forecast['plates']) {
-    const { field, beast } = this.p; this.hud.night(true); void this.toast(icon('fire'), h('b', null, `Раунд ${before.round + 1} пройден`), 1.5); await this.pause(0.7)
+    const { field, beast } = this.p; void field.night(true); void this.toast(icon('fire'), h('b', null, `Раунд ${before.round + 1} пройден`), 1.5); await this.pause(0.7)
     this.hud.note('Привал: в котле ровно один обед'); beast.mood('drool')
     // В учебном забеге каждый раунд с нуля: видно, куда делся остаток.
     if (e.anew && before.beast.belly) this.hud.belly(0, 0, before.beast.hunger, { seconds: 0.7 })
     await field.feast(MOUTH); beast.mood('full'); const at = this.hud.bellyPoint(); void this.signs.fly({ x: at.x + 150, y: at.y + 170 }, at, [`+${e.hunger}`], 'sat', 0.8); await this.pause(0.6); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); beast.mood('doze')
     if (e.anew) { this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
     else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true }) }
-    this.hud.note(null); this.hud.night(false); beast.mood('wait')
+    this.hud.note(null); beast.mood('wait'); await field.night(false)
   }
   /** Победа: повозка проехала ворота, зверь пополз следом, застрял и уснул. */
   private async finale() {
