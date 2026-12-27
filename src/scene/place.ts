@@ -10,7 +10,7 @@ import type { Stage } from './stage.ts'
 const color = (c: string) => new THREE.Color(c)
 /** Краски дня и вечера. Небо сверху вниз: верх, середина, дымка у скал. */
 const DAY = { sun: color('#ffe2b8'), power: 1.9, soft: 0.42, top: color('#5fa6f5'), mid: color('#9dccfa'), low: color('#c9b3cf'), haze: color('#a0809c'), fire: 0 }
-const DUSK = { sun: color('#8796f0'), power: 0.42, soft: 0.095, top: color('#1b2150'), mid: color('#45386f'), low: color('#8f5270'), haze: color('#3c2f55'), fire: 40 }
+const DUSK = { sun: color('#8796f0'), power: 0.42, soft: 0.095, top: color('#1b2150'), mid: color('#45386f'), low: color('#8f5270'), haze: color('#3c2f55'), fire: 15 }
 
 /** Постоянная случайность: место выглядит одинаково в каждом забеге. */
 function dice(seed: number) { let s = seed; return (a = 0, b = 1) => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0; let t = s ^ (s >>> 12); t = Math.imul(t, 0x297a2d39); return a + (b - a) * (((t ^ (t >>> 15)) >>> 0) / 4294967296) } }
@@ -21,7 +21,7 @@ interface Spot { at: [number, number, number]; size: [number, number, number]; t
 export class Place {
   readonly root = new THREE.Group()
   /** Свет костра: его носит с собой повозка. */
-  readonly fire = new THREE.PointLight('#ff9d4d', 0, 17, 1.35)
+  readonly fire = new THREE.PointLight('#ff9d4d', 0, 17, 0.95)
   private readonly stage: Stage
   private readonly models: Models
   private readonly sky: THREE.ShaderMaterial
@@ -101,16 +101,27 @@ export class Place {
     this.many('fence', fence, true); this.many('bush', bush, true)
   }
 
-  /** Передний край: валуны под дорогой и кусты на них. Ниже начинается стол. */
+  /** Передний край: пласты скал под дорогой, кусты на них, справа водопад. Ниже начинается стол. */
   private near() {
-    const rnd = dice(21), rocks: Spot[][] = [[], [], []], bush: Spot[] = []
-    for (const [z, top, high] of [[3.38, -0.50, 2.6], [4.5, -1.15, 2.6], [5.8, -2.0, 2.4]] as const) for (let x = -11 + rnd(0, 1); x < 20; x += rnd(1.25, 1.9)) {
-      const w = rnd(1.5, 2.3), y = top + groundAt(x) - GROUND + (z < 4 ? rnd(-0.16, 0.05) : rnd(-0.28, 0.16)), tone = rnd(0.9, 1.08)
-      rocks[Math.floor(rnd(0, 2.999))]!.push({ at: [x, y - high, z + rnd(-0.15, 0.15)], size: [w, high, w * 0.9], turn: rnd(-0.35, 0.35), tint: new THREE.Color(tone * 0.95, tone * rnd(0.88, 0.94), tone * rnd(0.86, 0.94)) })
-      if (rnd() < 0.42) { const s = rnd(0.7, 1.25); bush.push({ at: [x + rnd(-0.7, 0.7), y - 0.10, z + rnd(-0.45, 0.3)], size: [s, s, s], turn: rnd(0, 6) }) }
+    const rnd = dice(21), rocks: Spot[][] = [[], [], []], bush: Spot[] = [], at = 12.35
+    // Каждый ряд: глубина, верх, разброс высоты и где он расступается перед водой.
+    for (const [z, top, loose, gap] of [[3.42, -0.54, 0.09, 1.45], [4.25, -1.02, 0.24, 1.7], [5.15, -1.65, 0.26, 2.3], [6.1, -2.3, 0.2, 3.4]] as const) for (let x = -9 + rnd(0, 1); x < 19; x += rnd(1.02, 1.5)) {
+      if (Math.abs(x - at) < gap) continue
+      const s = rnd(0.74, 1), high = s * rnd(0.95, 1.1), y = top + groundAt(x) - GROUND + rnd(-loose, loose), tone = rnd(0.88, 1.08)
+      rocks[Math.floor(rnd(0, 2.999))]!.push({ at: [x, y - 2.5 * high, z + rnd(-0.12, 0.12)], size: [s, high, s], turn: rnd(-0.13, 0.13), tint: new THREE.Color(tone, tone * rnd(0.94, 1.02), tone * rnd(0.92, 1.04)) })
+      if (rnd() < 0.34) { const b = rnd(0.6, 1.15); bush.push({ at: [x + rnd(-0.6, 0.6), y - 0.12, z + rnd(-0.35, 0.4)], size: [b, b, b], turn: rnd(0, 6) }) }
     }
     rocks.forEach((spots, i) => this.many(`rock${i}`, spots, true)); this.many('bush', bush, true)
-    const deep = new THREE.Mesh(new THREE.PlaneGeometry(90, 9).translate(4, -5.05, 2.88), new THREE.MeshBasicMaterial({ color: '#a8583c' })); this.root.add(deep)
+    this.many('fall', [{ at: [at, groundAt(at) - 1.62, 4.05], size: [1.14, 1, 1] }], true)
+    // Тень под краем дороги: стена идёт вдоль её подъёма, поэтому небо в щель не заглядывает.
+    const wall = new THREE.PlaneGeometry(90, 9, 45, 1), spot = wall.attributes.position!, paint = color('#7d433b'), tint: number[] = []
+    for (let i = 0; i < spot.count; i++) { spot.setY(i, spot.getY(i) > 0 ? groundAt(spot.getX(i)) - 0.04 : -9); tint.push(paint.r, paint.g, paint.b) }
+    wall.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3))
+    const deep = new THREE.Mesh(wall, this.clear); deep.position.z = 2.88; this.root.add(deep)
+    // Забор вдоль переднего края у повозки, как на образце.
+    const fence: Spot[] = []
+    for (let x = 11.3; x < 20; x += 1.42) fence.push({ at: [x, groundAt(x) - 0.06, 2.72], size: [0.95, 0.95, 0.95], turn: rnd(-0.03, 0.03) })
+    this.many('fence', fence, true)
   }
 
   /** Каньон за дорогой: стены рядами, чем дальше, тем бледнее. Ширина ряда как раз на кадр с запасом на длинную ленту. Верх у них ровный и невысокий: кварталы читаются первыми. */

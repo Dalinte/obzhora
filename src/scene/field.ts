@@ -50,7 +50,7 @@ export class Field {
   constructor(stage: Stage, models: Models) {
     this.stage = stage; this.models = models; this.picker = new Picker(stage); this.place = new Place(stage, models); stage.onResize(() => this.frame())
     const cart = models.make('wagon'); cart.rotation.y = WAGON.turn; cart.traverse((o) => { if (o.name.startsWith('wheel')) this.wheels.push(o); else if (/^flame\d/.test(o.name)) this.flames.push(o) })
-    this.wagon.add(cart); this.wagon.scale.setScalar(WAGON.size); this.place.fire.position.set(0, 1.95, 0.5); this.wagon.add(this.place.fire)
+    this.wagon.add(cart); this.wagon.scale.setScalar(WAGON.size); this.place.fire.position.set(-0.2, 3, 1.5); this.wagon.add(this.place.fire)
     this.root.add(this.place.root, this.wagon); stage.scene.add(this.root)
     // Пламя и крылья мельниц двигаются как зверь: двенадцать раз в секунду.
     let time = 0, beat = 0

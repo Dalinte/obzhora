@@ -1,6 +1,6 @@
 // Доказательства по моделям и миру: листы витрины, кадры игры, вечер, финал, уровни зданий.
 //   WHO=models npm run quick -- --size 1920x1080 --wait 50 --steps tools/steps/models.ts
-//   ONLY=sheet,world,run1,run2,dusk,final,levels снимает только названное. Все сразу в 45 секунд быстрой очереди не укладываются.
+//   ONLY=sheet,world,place,run1,run2,dusk,final,levels снимает только названное. Все сразу в 45 секунд быстрой очереди не укладываются.
 import type { Page } from 'playwright-core'
 
 const GAMES = { run1: '?run=1&round=3&rush=14&seed=7', run2: '?run=2&round=3&rush=14&seed=5' } as const
@@ -18,7 +18,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const bare = () => page.evaluate(async () => { const g = (window as any).game; g.play.hud.el.style.display = g.play.signs.el.style.display = 'none'; for (const e of document.querySelectorAll<HTMLElement>('.hint,.spot,.news,.tips')) e.style.display = 'none'; g.field.marks([]); g.field.shine(new Map()); await g.stage.advance(0.1) })
 
   await sheet('sheet', 'set=buildings,wild&cols=5&deep=3.1&tray=1')
-  await sheet('world', 'set=world&bare=1&cols=7&step=5.2&deep=7.5')
+  await sheet('world', 'set=world&bare=1&only=gate,wagon,cauldron,slab,teeth,lot,star,flag&cols=3&step=1.2&deep=3.6')
+  await sheet('place', 'set=world&bare=1&only=cliff0,cliff1,cliff2,tree,cloud,rock0,rock1,rock2,fence,bush,fall,cobble0,cobble1,cobble2&cols=5&step=1.6&deep=6.6')
   for (const [name, query] of Object.entries(GAMES)) if (wanted(name)) { await play(query); await shot(name) }
   if (wanted('dusk') || wanted('final')) {
     await play(GAMES.run2); await bare()

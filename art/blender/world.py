@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay import *
 
 PAINT.update({
-    'grass': '#93b84a', 'grasslight': '#b4d062', 'grassdark': '#6d9434', 'earth': '#a5694a', 'earthdark': '#7f4c35', 'pebble': '#c99a7c', 'dash': '#fffaf0',
+    'grass': '#9ab546', 'grasslight': '#bccb57', 'grassdark': '#6d9434', 'earth': '#a5694a', 'earthdark': '#7f4c35', 'pebble': '#c99a7c', 'dash': '#fffaf0',
     'gum': '#d1574d', 'tooth': '#fff4de', 'toothlow': '#f3d9b4',
     'plank': '#cf9468', 'planklight': '#e0ae7e', 'plankdark': '#a06a4a', 'beam': '#bb7f56', 'brass': '#edbb5b', 'brassdark': '#c98f3a', 'tyre': '#9a7a6c',
     'cloth': '#d4564c', 'gold': '#f4c763', 'coal': '#6a564d', 'ember': '#f6b24a', 'bowl': '#7d5140', 'lamp': '#ffd45a', 'lamplow': '#ff9f2c',
@@ -162,7 +162,7 @@ def flag():
 
 
 # --- место -------------------------------------------------------------------
-PAINT.update({'cobble': '#e3cdbb', 'rock': '#dd8a66', 'rocklight': '#eeaa7e', 'rockdark': '#b5644c', 'tree': '#8cb14f', 'treelight': '#a9ca67', 'treedark': '#6b9040', 'post': '#b0744e', 'postlight': '#c98f64', 'cloud': '#fffaf5'})
+PAINT.update({'cobble': '#e3cdbb', 'rock': '#dd8a66', 'rocklight': '#eeaa7e', 'rockdark': '#b5644c', 'crag': '#c27561', 'craglight': '#e09c78', 'cragdark': '#93524a', 'water': '#5fb9cf', 'waterlight': '#a9e0ea', 'waterdark': '#3b93b4', 'foam': '#f4fcfd', 'tree': '#8cb14f', 'treelight': '#a9ca67', 'treedark': '#6b9040', 'post': '#b0744e', 'postlight': '#c98f64', 'cloud': '#fffaf5'})
 
 
 def cobbles():
@@ -174,16 +174,33 @@ def cobbles():
 
 
 def rocks():
-    """Скалы. rock это валуны переднего края, cliff столбы каньона: плоский верх, отвесные стены с бороздами и уступами."""
-    for i, (w, d, seed) in enumerate(((1.0, .90, 1), (1.25, .85, 5), (.80, .80, 9))):
-        m = Part(f'rock{i}', rough=0, shade=0); m.view = None; v, f = brick((w, 1.0, d), (0, .5, 0), round=.17, parts=(4, 3, 3)); rnd = seed * 3.7
-        for k, (x, y, z) in enumerate(v): q = noise.noise(Vector((x * 2.4 + rnd, y * .9, z * 2.4))); g = abs(noise.noise(Vector((x * 4.2 + rnd, y * .5 + 7, z * 4.2)))); s_ = 1 + .16 * q - .10 * max(0, .16 - g) / .16 * (y < .93); v[k] = (x * s_, y * (1 + .10 * q), z * s_)
-        y = v[:, 1]; m.add(v, f, mix('rockdark', 'rock', step(.0, .62, y)) * (1 - step(.84, 1.0, y))[:, None] + lin('rocklight') * step(.84, 1.0, y)[:, None], soft=.75)
+    """Скалы. rock это валуны переднего края, 2,5 в высоту: пласты друг на друге, между ними тёмная щель. cliff столбы каньона: плоский верх, отвесные стены с бороздами и уступами."""
+    for i, (w, d, seed) in enumerate(((1.75, 1.55, 1), (2.15, 1.50, 5), (1.45, 1.45, 9))):
+        m = Part(f'rock{i}', rough=0, shade=.8); m.view = (0, .4, .9); rnd = np.random.RandomState(seed); top = 2.5
+        for h, k, parts in ((.52, .97, (3, 1, 2)), (.74, 1.04, (3, 1, 1)), (1.24, .99, (2, 1, 1))):
+            v, f = brick((w * k, h + .04, d * k), (0, 0, 0), round=.13, parts=parts); t = v[:, 1] / h + .5
+            for q, (x, y, z) in enumerate(v): out = 1 + .16 * noise.noise(Vector((x * 1.9 + seed * 3.7, top * 2, z * 1.9))) - .06 * max(0, .16 - abs(noise.noise(Vector((x * 3.1 + seed, top, z * 3.1))))) / .16; v[q] = (x * out, y + .05 * noise.noise(Vector((x * 1.4 + seed, 5, z * 1.4))), z * out)
+            v, f = put((v, f), (rnd.uniform(-.09, .09), top - h / 2, rnd.uniform(-.03, .07)), turn(rnd.uniform(-1, 1), rnd.uniform(-7, 7), rnd.uniform(-1.6, 1.6))); up = step(.80, 1.02, t)[:, None] * (1 if top > 2.4 else .55)
+            m.add(v, f, mix('cragdark', 'crag', step(-.05, .50, t)) * (1 - up) + lin('craglight') * up, soft=.45); top -= h
     for i, (seed, ledge) in enumerate(((2, 3.05), (6, 3.45), (11, 2.6))):
         m = Part(f'cliff{i}', rough=0, shade=0); m.view = (0, .4, .9); v, f = brick((1.0, 4.0, .7), (0, 2.0, 0), round=.13, parts=(7, 7, 2)); rnd = seed * 2.9; tone = np.empty(len(v))
         for k, (x, y, z) in enumerate(v):
             groove = abs(noise.noise(Vector((x * 5.2 + rnd, y * .22, z * 3 + 1)))); dip = max(0, .15 - groove) / .15; big = noise.noise(Vector((x * 1.8 + rnd, y * .3, z * 1.8))); up = 1 if y > ledge else 0; s_ = 1 + .13 * big - .07 * dip - .085 * up; v[k] = (x * s_, y + .05 * noise.noise(Vector((x * 3 + rnd, 0, z * 3))) * (y > 3.5), z * s_ + .05 * big); tone[k] = 1 - .30 * dip - .10 * (abs(y - ledge) < .3)
         y = v[:, 1]; top = step(3.80, 3.98, y)[:, None]; m.add(v, f, (mix('rockdark', 'rock', step(.4, 3.0, y)) * tone[:, None]) * (1 - top) + lin('rocklight') * top, soft=.55)
+
+
+def fall():
+    """Водопад 1,5 в ширину и 1,45 в высоту: струи рядом, как раскатанные колбаски. Внизу пена и заводь, вода в ней на нуле."""
+    m = Part('fall', rough=0, shade=.35); m.view = None; n = 21; x = np.linspace(-.75, .75, n); tone = np.array([.9, .35, .7, .1, .55, 1, .3, .8, .15, .6, .95]); wave = np.abs(np.sin(np.linspace(0, math.pi * 10, n))) ** .6; rows, paint = [], []
+    for y, z, wide in ((1.52, -1.15, .84), (1.50, -.30, .90), (1.40, .0, .94), (1.16, .10, .97), (.70, .16, 1.0), (.25, .21, 1.05), (-.06, .25, 1.08)):
+        rows.append(np.column_stack([x * wide + .015 * math.sin(y * 7), y + .05 * wave, z + .085 * wave])); paint.append(mix('water', 'waterlight', np.clip(tone[np.round(np.linspace(0, 10, n)).astype(int)] * .75 + .35 * wave, 0, 1)))
+    v, f = sheet(np.array(rows)[::-1], around=False); m.add(v, f, np.array(paint)[::-1].reshape(-1, 3), .2)
+    rnd = np.random.RandomState(3)
+    for a in np.linspace(-.78, .78, 8): r = rnd.uniform(.11, .19); m.add(*ball((r * 1.2, r, r), (a, .01, .33 + rnd.uniform(-.05, .09)), turn(-60), sides=8, rows=3, cut=.6), 'foam', .15)
+    # Заводь: кольца волн расходятся от струй.
+    ring = []; tint = []; sides = 26; w = 2 * math.pi * np.arange(sides) / sides
+    for j, r in enumerate((.0, .5, .85, 1.25, 1.7, 2.2, 2.9)): ring.append(np.column_stack([np.cos(w) * r * 1.35, np.full(sides, .035 * (j % 2)), -np.sin(w) * r + .55])); tint.append(mix('water', 'waterlight', np.full(sides, .75 - .1 * j if j % 2 else .1)) if j < 5 else np.tile(lin('waterdark' if j == 6 else 'water'), (sides, 1)))
+    v, f = sheet(np.array(ring)[::-1]); m.add(v, f, np.array(tint)[::-1].reshape(-1, 3), .12)
 
 
 def greens():
@@ -206,5 +223,5 @@ def cloud():
 
 if __name__ == '__main__':
     noise.seed_set(13)
-    for make in (slab, lot, teeth, wagon, gate, cauldron, star, flag, cobbles, rocks, greens, fence, cloud): make()
+    for make in (slab, lot, teeth, wagon, gate, cauldron, star, flag, cobbles, rocks, fall, greens, fence, cloud): make()
     finish('public/models/world.glb', view=(0, .545, .839))

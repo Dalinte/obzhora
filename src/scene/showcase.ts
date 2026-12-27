@@ -9,6 +9,8 @@ import { Stage } from './stage.ts'
 const query = new URLSearchParams(location.search), number = (name: string, usual: number) => Number(query.get(name) ?? usual)
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 const thumbs = query.has('thumbs')
+// Полоса подносов занимает низ страницы, сцена выше неё.
+if (query.has('tray')) canvas.style.height = 'calc(100% - 268px)'
 export const LIGHT = { ambient: 0.42, exposure: 0.95, sun: { position: [-5, 12, 9] as [number, number, number], intensity: 1.9, area: 16 } }
 const stage = new Stage(canvas, { background: thumbs ? null : '#d9ae90', ...LIGHT })
 const models = new Models()
@@ -17,7 +19,7 @@ const sets = query.get('set')?.split(',')
 await models.load(files.filter((f) => !sets || sets.some((s) => f.includes(s))))
 
 const only = query.get('only')?.split(',')
-const names = models.names().filter((n) => (only ? only.includes(n) : n !== 'beast'))
+const names = only ? only.filter((n) => models.names().includes(n)) : models.names().filter((n) => n !== 'beast')
 const make = (name: string) => clayAll(models.make(name))
 const triangles = (o: THREE.Object3D) => { let n = 0; o.traverse((m) => { if (m instanceof THREE.Mesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position!.count) / 3 }); return Math.round(n) }
 
@@ -51,8 +53,14 @@ if (thumbs) {
     const o = make(name), cell = new THREE.Group()
     o.rotation.y += THREE.MathUtils.degToRad(number('turn', 0))
     if (!query.has('bare')) { const tile = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 2).translate(0, -0.25, 0), grass); tile.receiveShadow = true; cell.add(tile) }
-    cell.add(o); cell.name = name; cell.position.set((i % cols) * step, 0, Math.floor(i / cols) * deep); group.add(cell)
+    cell.add(o); cell.name = name; cell.position.z = Math.floor(i / cols) * deep; group.add(cell)
   })
+  // Каждому столько места, сколько он занимает: ворота шире котла. Ряд стоит посередине.
+  for (let row = 0; row * cols < names.length; row++) {
+    const cells = group.children.slice(row * cols, (row + 1) * cols), wide = cells.map((c) => Math.max(step, new THREE.Box3().setFromObject(c).getSize(new THREE.Vector3()).x + 0.6))
+    let x = -wide.reduce((a, b) => a + b, 0) / 2
+    cells.forEach((c, i) => { c.position.x = x + wide[i]! / 2; x += wide[i]! })
+  }
   frameObject(group, 0.97)
   stage.renderNow()
   for (const cell of group.children) {
