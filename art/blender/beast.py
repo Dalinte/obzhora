@@ -313,7 +313,7 @@ def build_face(table):
         at = lambda what: table[what + side]['open'][:3]
         eye = Part('eye' + side, at('eye'), 'head', extras={'flat': .66})
         # Глаз круглый, плоским его делает масштаб узла: зрачок скользит по выпуклости и не отрывается.
-        v, f = ball(R_EYE, sides=22, rows=4, cut=.60); eye_ball = Part('white' + side, (0, 0, 0), 'eye' + side, rough=.004, shade=.8); eye_ball.add(v, f, 'eye', .35)
+        v, f = ball(R_EYE, sides=22, rows=4, cut=.47); eye_ball = Part('white' + side, (0, 0, 0), 'eye' + side, rough=.004, shade=.8); eye_ball.add(v, f, 'eye', .35)
         pupil = Part('pupil' + side, (0, 0, 0), 'eye' + side, rough=0, shade=0); v, f = ball((.124, .134, .034), (0, 0, R_EYE * .965), sides=16, rows=4, cut=.62); pupil.add(v, f, 'dark', .75)
         v, f = ball((.034, .034, .015), (-.044, .052, R_EYE * .965 + .026), sides=7, rows=2, cut=.6); pupil.add(v, f, 'spark', .5)
         for name, up in (('lid', 1), ('under', -1)):

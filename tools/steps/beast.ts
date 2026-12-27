@@ -38,7 +38,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await page.evaluate(async () => {
       const d = window.demo
       d.sheet(3, 2)
-      for (const side of [false, true]) for (const k of [0, 0.5, 1]) { if (side) d.around(24, 16, 15); else d.view(0, 262, 668); d.beast.fat(k); d.live(2); d.put(`толщина ${k}`) }
+      for (const side of [false, true]) for (const k of [0, 0.5, 1]) { if (side) d.around(24, 16, 15); else d.view(0, 262, 668); d.beast.fat(k); d.beast.mood('follow'); d.live(0.5); d.beast.mood('wait'); d.live(2); d.put(`толщина ${k}`) }
       d.beast.fat(0); d.live(2)
     })
     await take('fat')
