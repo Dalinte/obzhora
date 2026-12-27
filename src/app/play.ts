@@ -239,7 +239,7 @@ export class Play {
   private newTurn() {
     const s = this.state, { guide, news, pics } = this.p; guide.forget(); news.turn()
     const def = RUNS.find((r) => r.id === s.run)!.rounds[s.round]!.turns[s.turn]!
-    if (def.news) news.add(newsCard(def.news, pics))
+    if (def.news) news.add(newsCard(def.news, pics, s.order))
     guide.add(...hintsFor(s, this.spots()))
     // Семь обедов игрок смотрит в обычном темпе, потом показ можно ускорить.
     if ((s.run > 1 || s.round > 1) && !settings.fast) { set({ fast: true }); this.hud.speed(true, settings.speed === 2); guide.add({ id: 'speed', text: 'Показ можно ускорить этой кнопкой.', until: 'speed', at: () => (this.p.screens.open || this.busy ? null : placeOf('.side .round:last-child', 'left')) }) }

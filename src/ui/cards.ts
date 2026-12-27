@@ -26,7 +26,8 @@ const helper = (pics: Pics, kind: string, sides: readonly [string, readonly numb
   const side = ([what, list, house]: readonly [string, readonly number[], string?]) => h('span', { class: `c ${house ? 'pair' : ''}` }, pic(pics, what), house && pic(pics, house), counter(list), loop(h('em', null, add), list.flatMap((_, i): Keyframe[] => i ? [{ opacity: 0, translate: '0 6cqh', offset: i / list.length }, { opacity: 1, translate: '0 0', offset: (i + 0.25) / list.length }, { opacity: 0, translate: '0 -8cqh', offset: (i + 0.95) / list.length }] : [{ opacity: 0, offset: 0 }])))
   return h('div', { class: 'show' }, side(sides[0]!), cell(pic(pics, kind)), side(sides[1]!))
 }
-const SCENES: Record<NewsId, (pics: Pics) => Node> = {
+/** dish: блюдо, о котором говорит карточка: на «Заказе» нарисовано именно то, что просит зверь. */
+const SCENES: Record<NewsId, (pics: Pics, dish: DishId | null) => Node> = {
   goal: () => h('div', { class: 'two' }, h('div', { class: 'side-card' }, stuckPic(), h('b', null, 'Победа'), h('span', null, 'Обжора застрял в воротах')), h('div', { class: 'side-card lose' }, caughtPic(), h('b', null, 'Проигрыш'), h('span', null, 'Обжора догнал повозку'))),
   dish: (p) => h('div', { class: 'show' }, cell(h('span', null, '🍎'), h('small', null, '2')), '+', cell(pic(p, 'bakery'), h('small', null, '5')), '=', loop(h('span', { class: 'big dishplate' }, h('i', null, '❔'), h('b', null, '×2')), [{ scale: 0.4, opacity: 0 }, { scale: 1.2, opacity: 1, offset: 0.4 }, { scale: 1 }])),
   cheese: (p) => travel(p, 'cheesery', [1, 3, 5, 7]),
@@ -34,13 +35,13 @@ const SCENES: Record<NewsId, (pics: Pics) => Node> = {
   fish: (p) => travel(p, 'fishery', [12, 9, 6, 3]),
   hungry: (p) => h('div', { class: 'show' }, h('span', { class: 'big cap' }, icon('clocheBad'), h('b', null, '2')), '=', ...['apple', 'mushroom'].map((w) => loop(h('span', { class: 'c bitten' }, pic(p, w), h('small', null, '2')), [{ scale: 0.7, opacity: 0.3 }, { scale: 1.1, opacity: 1, offset: 0.3 }, { scale: 1 }]))),
   oven: (p) => helper(p, 'oven', [['apple', [2, 4, 6, 8], 'bakery'], ['mushroom', [2, 4, 6, 8], 'butcher']], '+2'),
-  order: () => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), '💭', h('span', { class: 'big' }, '🥧'), '▸', loop(h('span', { class: 'big' }, '🎁'), [{ scale: 0.4, opacity: 0 }, { scale: 1.25, opacity: 1, offset: 0.5 }, { scale: 1 }])),
+  order: (_, dish) => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), '💭', h('span', { class: 'big' }, dishPic(dish, true)), '▸', loop(h('span', { class: 'big' }, '🎁'), [{ scale: 0.4, opacity: 0 }, { scale: 1.25, opacity: 1, offset: 0.5 }, { scale: 1 }])),
   cellar: (p) => helper(p, 'cellar', [['cheesery', [1, 8, 15, 22]], ['fishery', [12, 14, 16, 18]]], '+5'),
   smokehouse: (p) => helper(p, 'smokehouse', [['butcher', [7, 22]], ['fishery', [12, 27]]], '+15'),
 }
-export function newsCard(id: NewsId, pics: Pics): NewsCard {
+export function newsCard(id: NewsId, pics: Pics, dish: DishId | null = null): NewsCard {
   const n = NEWS.find((x) => x.id === id)!, b = n.building ? buildingOf(n.building) : null, scene = SCENES[id]
-  return { id, title: n.title, text: n.text, ribbon: id === 'goal' ? 'Цель' : 'Новое', best: b?.place ?? n.place, icon: b ? () => pic(pics, b.id) : id === 'upgrade' ? () => icon('upgrade') : id === 'order' ? () => icon('gift') : id === 'hungry' ? () => icon('clocheBad') : undefined, stage: scene ? () => scene(pics) : undefined }
+  return { id, title: n.title, text: n.text, ribbon: id === 'goal' ? 'Цель' : 'Новое', best: b?.place ?? n.place, icon: b ? () => pic(pics, b.id) : id === 'upgrade' ? () => icon('upgrade') : id === 'order' ? () => icon('gift') : id === 'hungry' ? () => icon('clocheBad') : undefined, stage: scene ? () => scene(pics, dish) : undefined }
 }
 
 const paper = (...kids: Parameters<typeof h>[2][]) => h('div', { class: 'shade' }, h('div', { class: 'paper' }, ...kids))
