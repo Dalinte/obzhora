@@ -6,7 +6,7 @@ const RULES: Rules = { length: 6, plots: 1, trays: 3, builds: 1, levels: 3, wild
 
 /**
  * Забег 1 написан целиком: у каждого раунда своя короткая дорога и одно начало.
- * Подносы, земля и голод подобраны перебором всех ходов: node docs/ideas/loop/lessons.ts.
+ * Подносы, земля и голод подобраны перебором всех ходов: node tools/lessons.ts.
  * После любой правки здесь прогони его снова: легко получить раунд, который нельзя пройти или можно пройти без урока.
  */
 const LESSONS: Run = {
@@ -24,17 +24,17 @@ const LESSONS: Run = {
       { trays: ['bakery', 'butcher'], land: A },
       { trays: ['bakery', 'butcher'], land: A },
     ] },
-    { hunger: 24, start: [A, BREAD, A, M, M], turns: [
+    { hunger: 27, start: [BREAD, A, BREAD, A, M], turns: [
       { trays: ['cheesery'], land: M, news: 'cheese' },
-      { trays: ['bakery'], land: A },
-      { trays: ['cheesery', 'butcher'], land: A },
+      { trays: ['bakery', 'butcher'], land: M },
+      { trays: ['bakery', 'butcher'], land: M },
       { trays: ['cheesery', 'bakery'], land: A },
     ] },
-    { hunger: 30, start: [A, A, MEAT, MEAT, A], open: ['upgrade'], turns: [
-      { trays: ['butcher'], land: A, news: 'upgrade' },
-      { trays: ['butcher'], land: A },
+    { hunger: 36, start: [A, A, MEAT, MEAT, BREAD], open: ['upgrade'], turns: [
+      { trays: ['bakery', 'butcher'], land: A, news: 'upgrade' },
+      { trays: ['butcher', 'cheesery'], land: M },
       { trays: ['bakery', 'butcher'], land: A },
-      { trays: ['bakery', 'butcher', 'cheesery'], land: A },
+      { trays: ['bakery', 'butcher'], land: A },
     ] },
   ],
 }
@@ -45,11 +45,11 @@ const HELPERS: Run = {
   land: { apple: 2, mushroom: 2, honey: 2, potato: 3 }, bag: { bakery: 2, butcher: 2, cheesery: 1, fishery: 2 },
   tools: ['spoon', 'cloth', 'salt', 'grater', 'ice'],
   rounds: [
-    { hunger: 17, open: ['upgrade'], start: [land('potato'), BREAD, MEAT, land('honey', 'bakery'), land('potato'), M], turns: [{ trays: ['fishery'], news: 'fish' }, {}, {}, {}] },
-    { hunger: 22, add: { oven: 2 }, turns: [{ trays: ['oven'], news: 'oven' }, {}, {}, {}] },
-    { hunger: 27, open: ['order'], order: true, turns: [{ news: 'order' }, {}, {}, {}] },
-    { hunger: 35, add: { cellar: 2 }, order: true, turns: [{ with: 'cellar', news: 'cellar' }, {}, {}, {}] },
-    { hunger: 42, add: { smokehouse: 2 }, order: true, turns: [{ with: 'smokehouse', news: 'smokehouse' }, {}, {}, {}] },
+    { hunger: 18, open: ['upgrade'], start: [land('potato'), BREAD, M, land('honey'), MEAT, A], turns: [{ trays: ['fishery'], news: 'fish' }, {}, {}, {}] },
+    { hunger: 21, add: { oven: 2 }, turns: [{ trays: ['oven'], news: 'oven' }, {}, {}, {}] },
+    { hunger: 25, open: ['order'], order: true, turns: [{ news: 'order' }, {}, {}, {}] },
+    { hunger: 30, add: { cellar: 2 }, order: true, turns: [{ with: 'cellar', news: 'cellar' }, {}, {}, {}] },
+    { hunger: 36, add: { smokehouse: 2 }, order: true, turns: [{ with: 'smokehouse', news: 'smokehouse' }, {}, {}, {}] },
   ],
 }
 
@@ -60,10 +60,10 @@ const FEASTS: Run = {
   tools: ['spoon', 'cloth', 'salt', 'grater', 'ice'],
   rounds: [
     { hunger: 29, open: ['upgrade', 'order'], start: [M, BREAD, land('potato', 'butcher'), land('honey', 'bakery'), land('berry'), M], turns: [{ trays: ['bakery', 'cheesery', 'butcher'], news: 'plots' }, {}, {}, {}] },
-    { hunger: 43, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
-    { hunger: 58, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
-    { hunger: 78, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
-    { hunger: 97, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
+    { hunger: 42, add: { dairy: 2 }, order: true, turns: [{ with: 'dairy', news: 'milk' }, {}, {}, {}] },
+    { hunger: 56, open: ['crumbs'], crumbs: 2, order: true, turns: [{ news: 'crumbs' }, {}, {}, {}] },
+    { hunger: 74, add: { onions: 2 }, order: true, turns: [{ with: 'onions', news: 'onion' }, {}, {}, {}] },
+    { hunger: 93, add: { mill: 1 }, order: true, turns: [{ with: 'mill', news: 'mill' }, {}, {}, {}] },
   ],
 }
 

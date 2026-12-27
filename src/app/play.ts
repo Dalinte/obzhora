@@ -123,9 +123,9 @@ export class Play {
     const ok = <T>(f: () => T | null) => () => (this.p.screens.open || this.busy ? null : f()), empty = <T>(f: () => T | null) => ok(() => (this.hand === null ? f() : null)), held = <T>(f: () => T | null) => ok(() => (this.hand === null ? null : f())), all = () => this.shown.map((b) => b.id)
     return {
       tray: (i) => empty(() => placeOf(this.hud.trayEl(i), 'top')), trays: empty(() => around([...this.hud.el.querySelectorAll('button.tray')].map((e) => placeOf(e)), 'top')), bell: ok(() => (this.state.builds ? null : placeOf(this.hud.bellEl, 'top'))), enough: empty(() => (this.state.builds && this.enough ? placeOf(this.hud.bellEl, 'top') : null)), city: empty(() => around(all().map((id) => this.signs.column(id)), 'bottom')),
-      block: (i) => held(() => this.signs.column(all()[i] ?? -1)), row: held(() => around(all().map((id) => this.signs.column(id)), 'bottom')), good: held(() => { const x = [...this.hintMap!.values()].find((q) => q.dish || q.upgrade); return x ? this.signs.column(x.block) : null }),
+      block: (i) => held(() => this.signs.column(all()[i] ?? -1)), row: held(() => around(all().map((id) => this.signs.column(id)), 'bottom')), good: held(() => { const x = [...this.hintMap!.values()].find((q) => q.dish); return x ? this.signs.column(x.block) : null }), better: held(() => { const x = [...this.hintMap!.values()].find((q) => q.upgrade); return x ? this.signs.column(x.block) : null }),
       wide: held(() => { const x = [...this.hintMap!.values()].find((q) => spill(this.now, q) !== 0); return x ? this.signs.column(x.block) : null }),
-      sum: empty(() => { const p = this.now.plates.find((q) => q.parts.length > 1); return p ? placeOf(this.signs.signEl(p.block), 'top') : null }), belly: empty(() => placeOf(this.hud.bellyEl, 'right')), order: empty(() => placeOf(this.hud.orderEl, 'bottom')),
+      sum: empty(() => { const p = this.now.plates.find((q) => q.parts.length > 1); return p ? this.signs.column(p.block) : null }), belly: empty(() => placeOf(this.hud.bellyEl, 'right')), order: empty(() => placeOf(this.hud.orderEl, 'bottom')),
     }
   }
 
@@ -242,7 +242,7 @@ export class Play {
     this.p.beast.fat(this.fatness())
   }
   private async camp() {
-    const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), built && h('small', null, 'Жители уже поставили тут дом'), 1.8); await this.act({ do: 'go' })
+    const s = this.state, built = s.run === 1 && s.blocks.some((b) => b.plots.some(Boolean)); this.busy = true; await this.toast(h('b', null, `Раунд ${s.round + 1}`), h('small', { class: 'grow' }, icon('hunger'), `Голод вырос до ${s.beast.hunger}`), built && h('small', null, 'Жители уже построили тут дома'), 1.8); await this.act({ do: 'go' })
   }
   private gift() { giftScreen(this.p.screens, this.state.gifts, (pick) => void this.act({ do: 'gift', pick })) }
   private ending() {

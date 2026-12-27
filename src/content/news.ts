@@ -5,13 +5,13 @@ export const NEWS: News[] = [
   // забег 1
   { id: 'goal', title: 'Доведи повозку до ворот', text: 'Корми зверя: сытый он не догонит повозку.', scene: 'stuck-in-the-gates-or-at-the-wagon' },
   { id: 'dish', title: 'Блюдо', text: 'Продукты сложились в блюдо: сытости вдвое больше.', scene: 'two-products-make-a-dish', size: 2 },
-  { id: 'cheese', title: 'Сыроварня', text: 'Сыр зреет: +3 каждый ход.', building: 'cheesery', scene: 'cheese-ripens-along-the-road' },
+  { id: 'cheese', title: 'Сыроварня', text: 'Сыр зреет: +2 каждый ход.', building: 'cheesery', scene: 'cheese-ripens-along-the-road' },
   { id: 'upgrade', title: 'Улучшение', text: 'Поставь такое же здание поверх старого.', scene: 'same-house-stacks' },
   // забег 2
   { id: 'fish', title: 'Рыбная лавка', text: 'Рыба теряет свежесть: −3 каждый ход.', building: 'fishery', scene: 'fish-fades-along-the-road' },
   { id: 'oven', title: 'Печь', text: 'Каждый ход +2 диким продуктам рядом.', building: 'oven', scene: 'oven-warms-around' },
   { id: 'order', title: 'Заказ', text: 'Подай это блюдо до привала и получи подарок.', scene: 'order-becomes-a-gift' },
-  { id: 'cellar', title: 'Погреб', text: 'Каждый ход +4 сыру и рыбе рядом.', building: 'cellar', scene: 'cellar-helps-cheese-and-fish' },
+  { id: 'cellar', title: 'Погреб', text: 'Каждый ход +5 сыру и рыбе рядом.', building: 'cellar', scene: 'cellar-helps-cheese-and-fish' },
   { id: 'smokehouse', title: 'Коптильня', text: 'Сразу +15 мясу и рыбе рядом.', building: 'smokehouse', scene: 'smoke-hits-at-once' },
   // забег 3
   { id: 'plots', title: 'Два участка', text: 'В квартале два участка, за ход две постройки.', scene: 'two-plots-two-builds' },

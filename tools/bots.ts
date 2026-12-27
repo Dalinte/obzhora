@@ -2,9 +2,10 @@
 //   npm run bots -- 2 all 200              забег, что проверяем, сколько забегов
 //   npm run bots -- 3 small 60 толковый    только блюда из двух продуктов, только этот бот
 //   node tools/bots.ts 2 trace 7           один забег ход за ходом, зерно 7
+//   npm run bots -- 2 choice 100           сколько ходов заставляют думать
 // Что: all, noHelpers (не берёт помощников с тех же подносов), noOrder, noCrumbs, small
 import { BUILDINGS, DISHES, PRODUCTS, RUNS, TOOLS } from '../src/content/index.ts'
-import { apply, roundOf, scales, startRun } from '../src/core/game.ts'
+import { apply, forecast, hints, roundOf, scales, startRun } from '../src/core/game.ts'
 import { after, moves, type Move } from '../src/core/lessons.ts'
 import { makeRng, rand, type RngState } from '../src/core/rng.ts'
 import { buildingOf, copy, count, dinner, plan, serve, work } from '../src/core/rules.ts'
@@ -76,11 +77,35 @@ export function play(bot: string, seed: number, id: number, mode = 'all', say: (
   }
   out.won = s.phase === 'won'; return out
 }
+/**
+ * Есть ли в ходах выбор. Играет толковый, доли от всех построек раунда:
+ * близкий выбор: у второго здания прибавка не меньше трёх четвертей лучшей; спорный ход: самое большое число ведёт не туда;
+ * тревога: без постройки зверь съест больше одного квартала; сыр: он лучший, когда лежит на подносе.
+ */
+export function choice(id: number, n: number) {
+  const rounds = RUNS.find((r) => r.id === id)!.rounds, sum = rounds.map(() => ({ all: 0, near: 0, clash: 0, alarm: 0, cheese: 0, top: 0 }))
+  for (let seed = 1; seed <= n; seed++) {
+    let s = startRun(id, `бот-${seed}`).state; const r = makeRng(`бот-${seed}`, 'игрок'), act = (c: Command) => { const x = apply(s, c); if (x.refusal) throw new Error(x.refusal); s = x.state }, phase = () => s.phase
+    while (phase() !== 'lost' && phase() !== 'won') {
+      if (s.phase === 'camp') { act({ do: 'go' }); continue }
+      if (s.phase === 'gift') { act({ do: 'gift', pick: 0 }); continue }
+      while (s.builds) {
+        const list = moves(s.blocks, s.trays, scales(s), s.open.includes('upgrade'), roundOf(s).turns[s.turn]!.only), m = BOTS['толковый']!(s, list, r); if (!m) break
+        const best = s.trays.flatMap((k, i) => { const h = k ? hints(s, i) : []; return h.length ? [{ k, gain: Math.max(...h.map((x) => x.gain)) }] : [] }).sort((a, b) => b.gain - a.gain), by = BOTS['идёт за числом']!(s, list, r)!, q = sum[s.round]!
+        q.all++; if (best[1] && best[1].gain >= best[0]!.gain * .75) q.near++; if (by.kind !== m.kind || by.at !== m.at) q.clash++; if (forecast(s).bites.length > 1) q.alarm++; if (best.some((x) => x.k === 'cheesery')) { q.cheese++; if (best[0]!.k === 'cheesery') q.top++ }
+        act({ do: 'place', tray: m.tray, block: s.blocks[m.at]!.id, plot: m.plot })
+      }
+      act({ do: 'ring' })
+    }
+  }
+  const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '')
+  return sum.map((q, i) => ({ раунд: i + 1, 'близкий выбор': pc(q.near, q.all), 'спорный ход': pc(q.clash, q.all), тревога: pc(q.alarm, q.all), 'сыр лучший': pc(q.top, q.cheese) }))
+}
 if (import.meta.main) {
   const [run = '2', mode = 'all', n = '200', only = ''] = process.argv.slice(2), id = Number(run), list = Object.keys(BOTS).filter((b) => !only || only.split(',').some((x) => b.includes(x)))
   if (mode === 'small') DISHES.splice(0, DISHES.length, ...DISHES.filter((d) => d.needs.length < 3))
   if (mode === 'noOrder') for (const r of RUNS) for (const x of r.rounds) delete x.order
-  if (mode === 'trace') { const g = play(only || 'толковый', Number(n), id, 'all', console.log); console.log(g.won ? 'Победа' : 'Проигрыш') } else {
+  if (mode === 'choice') console.table(choice(id, Number(n))); else if (mode === 'trace') { const g = play(only || 'толковый', Number(n), id, 'all', console.log); console.log(g.won ? 'Победа' : 'Проигрыш') } else {
     const rows: Record<string, unknown> = {}, use: Record<string, Record<string, string>> = {}
     for (const b of list) {
       const all = Array.from({ length: Number(n) }, (_, i) => play(b, i + 1, id, mode)), avg = (f: (g: (typeof all)[0]) => number) => +(all.reduce((s, g) => s + f(g), 0) / all.length).toFixed(1), at = all[0]!.at.map((_, j) => all.reduce((s, g) => s + g.at[j]!, 0)), sum = at.reduce((x, y) => x + y, 0) || 1, s: Record<string, number> = {}, k: Record<string, number> = {}

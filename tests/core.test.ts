@@ -44,8 +44,8 @@ test('соль прибавляет поверх блюда, а не до мно
 
 test('сыр зреет, рыба теряет свежесть до минимума, погреб её бережёт', () => {
   const city = strip('mushroom+cheesery potato+fishery apple apple'); for (let i = 0; i < 4; i++) work(city, S)
-  assert.deepEqual([city[0]!.plots[0]!.satiety, city[1]!.plots[0]!.satiety], [13, 3])
-  const cold = strip('potato+fishery honey+cellar'); work(cold, S); assert.equal(cold[0]!.plots[0]!.satiety, 13)
+  assert.deepEqual([city[0]!.plots[0]!.satiety, city[1]!.plots[0]!.satiety], [9, 3])
+  const cold = strip('potato+fishery honey+cellar'); work(cold, S); assert.equal(cold[0]!.plots[0]!.satiety, 14)
 })
 test('одинаковые помощники не складываются, действует самый сильный; разные складываются', () => {
   const two = strip('apple+oven honey apple+oven'); work(two, S); assert.deepEqual(two.map((b) => b.wild.satiety), [4, 4, 4])
@@ -57,7 +57,7 @@ test('коптильня срабатывает сразу и на улучше�
   assert.deepEqual([city[0]!.plots[0]!.satiety, city[2]!.plots[0]!.satiety], [22, 27]); build(city, 1, 0, 'smokehouse', 0); assert.equal(city[0]!.plots[0]!.satiety, 37)
 })
 test('улучшение: порция прибавляется к накопленной, шаг умножается на уровень, максимум три', () => {
-  const city = strip('mushroom+cheesery apple'); work(city, S); build(city, 0, 0, 'cheesery', 0); assert.equal(city[0]!.plots[0]!.satiety, 5); work(city, S); assert.equal(city[0]!.plots[0]!.satiety, 11)
+  const city = strip('mushroom+cheesery apple'); work(city, S); build(city, 0, 0, 'cheesery', 0); assert.equal(city[0]!.plots[0]!.satiety, 4); work(city, S); assert.equal(city[0]!.plots[0]!.satiety, 8)
   build(city, 0, 0, 'cheesery', 0); assert.equal(spot(city[0]!, 'cheesery', 3), null)
 })
 test('молоко усиливает следующий квартал в том же обеде', () => assert.deepEqual(numbers(strip('honey+dairy apple+bakery')), [5, 24]))
@@ -133,7 +133,7 @@ test('команды не по месту отвергаются и ничего
 test('уроки: каждый проходится, но не без своей новинки', () => { for (const n of [1, 2, 3]) { const s = lessonStart(n); assert.ok(solve(s).can, `раунд ${n + 1}`); assert.equal(solve(s, false, lesson[n]).can, false, `раунд ${n + 1} без новинки`) } })
 test('игра находит ход, на котором раунд урока стало нельзя пройти', () => {
   const lose = (round: number, choose: (s: State) => [tray: number, at: number]) => { let s = lessonStart(round); const played: Played[] = []; for (let n = 0; n < 9 && s.phase === 'build' && s.round === round; n++) { const before = s, [tray, at] = choose(s), h = hints(s, tray).find((x) => x.block === s.blocks[at]?.id); if (h) s = must(s, { do: 'place', tray, block: h.block, plot: h.plot }).state; played.push({ before, ready: s }); s = must(s, { do: 'ring' }).state } return { s, m: mistake(played) } }
-  const near = lose(2, (s) => [0, s.blocks.findIndex((b) => !b.plots[0])]); assert.equal(near.s.phase, 'lost'); assert.deepEqual([near.m!.turn, near.m!.wrong!.kind, near.m!.right.kind, near.m!.eaten], [0, 'cheesery', 'cheesery', 0]); assert.ok(near.m!.right.at >= 3)
+  const near = lose(2, (s) => [0, s.blocks.findIndex((b) => !b.plots[0])]); assert.equal(near.s.phase, 'lost'); assert.deepEqual([near.m!.turn, near.m!.wrong!.kind, near.m!.right.kind, near.m!.eaten], [0, 'cheesery', 'cheesery', 1]); assert.ok(near.m!.right.at >= 3)
   const flat = lose(3, (s) => [Math.max(0, s.trays.indexOf('butcher')), s.blocks.findIndex((b) => !b.plots[0])]); assert.equal(flat.s.phase, 'lost'); assert.ok(flat.m!.right.upgrade)
 })
 

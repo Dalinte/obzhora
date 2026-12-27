@@ -2,7 +2,7 @@ import type { Building } from '../core/types.ts'
 
 /**
  * Здания забегов 1–3. does и place читает игрок, best пишем для себя: в каком случае здание лучшее.
- * Числа подобраны моделью docs/ideas/loop, поменял одно, прогони её заново.
+ * Числа подобраны ботами. Поменял одно, прогони node tools/lessons.ts и node tools/bots.ts 2 all 100, цели лежат в docs/BALANCE.md.
  */
 export const BUILDINGS: Building[] = [
   // забег 1
@@ -13,9 +13,9 @@ export const BUILDINGS: Building[] = [
     does: 'Мясо сытное даже без блюда.', place: 'К грибам.',
     best: 'Надо закрыть голодный обед, а пары под рукой нет. С грибами и картофелем бьёт хлеб.' },
   { id: 'cheesery', name: 'Сыроварня', product: 'cheese', satiety: 1,
-    effects: [{ when: 'turn', who: 'self', give: { satiety: 3 } }],
-    does: 'Сыр зреет: +3 каждый ход.', place: 'Подальше от пасти.',
-    best: 'Ближние обеды накормлены, есть время ждать: за пять ходов порция вырастает с 1 до 16.' },
+    effects: [{ when: 'turn', who: 'self', give: { satiety: 2 } }],
+    does: 'Сыр зреет: +2 каждый ход.', place: 'Подальше от пасти.',
+    best: 'Ближние обеды накормлены, есть время ждать: за пять ходов порция вырастает с 1 до 11.' },
   // забег 2
   { id: 'fishery', name: 'Рыбная лавка', product: 'fish', satiety: 12, min: 3,
     effects: [{ when: 'turn', who: 'self', give: { satiety: -3 } }],
@@ -26,8 +26,8 @@ export const BUILDINGS: Building[] = [
     does: 'Каждый ход +2 диким продуктам рядом.', place: 'Между двумя блюдами, подальше от пасти.',
     best: 'По обе стороны стоят блюда: дикий продукт растёт и умножается вместе с ними. Две печи рядом не складываются, их ставят через два квартала.' },
   { id: 'cellar', name: 'Погреб', satiety: 0,
-    effects: [{ when: 'turn', who: 'around', only: { products: ['cheese', 'fish'] }, give: { satiety: 4 } }],
-    does: 'Каждый ход +4 сыру и рыбе рядом.', place: 'Рядом с сыроварней.',
+    effects: [{ when: 'turn', who: 'around', only: { products: ['cheese', 'fish'] }, give: { satiety: 5 } }],
+    does: 'Каждый ход +5 сыру и рыбе рядом.', place: 'Рядом с сыроварней.',
     best: 'Рядом два сыра: каждый растёт на 7 за ход. Рыба с ним перестаёт портиться.' },
   { id: 'smokehouse', name: 'Коптильня', satiety: 0,
     effects: [{ when: 'build', who: 'around', only: { products: ['meat', 'fish'] }, give: { satiety: 15 } }],
