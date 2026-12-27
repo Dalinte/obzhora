@@ -96,12 +96,13 @@ export class Hud {
   /** Подносы. dealt: что лежало в начале хода, чтобы закрытый поднос не спутать с пустым. */
   trays(s: State, dealt: readonly (BuildingId | null)[], hand: number | null, marks: { fresh: ReadonlySet<BuildingId>; better: ReadonlySet<BuildingId>; price?: { cost: number; enough: boolean } | null }) {
     // Обычные постройки кончились, но здание можно купить за крошки: на подносе висит ценник.
+    // Ленты молчат, пока здание в руке: выбор сделан, а подсказке под кварталом нужно место.
     const price = marks.price ?? null, rest = !s.builds && !price?.enough
     this.traysEl.replaceChildren(...dealt.map((was, i) => {
       const kind = s.phase === 'build' ? s.trays[i] ?? null : null, b = kind ? buildingOf(kind) : null, grow = b?.effects.find((e) => e.when === 'turn' && e.who === 'self'), n = grow && 'satiety' in grow.give ? grow.give.satiety : 0
       if (!b) return h('div', { class: `tray ${was && s.phase === 'build' ? 'taken' : 'shut'}` }, prop(was && s.phase === 'build' ? 'tray-open' : 'tray-shut'))
       return h('button', { class: `tray ${hand === i ? 'held' : ''} ${rest ? 'rest' : ''}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': rest ? 'true' : null, onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
-        prop('tray-open'), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение'), price && h('span', { class: `price ${price.enough ? '' : 'poor'}` }, icon('crumb'), String(price.cost)),
+        prop('tray-open'), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), hand === null && (marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение')), price && h('span', { class: `price ${price.enough ? '' : 'poor'}` }, icon('crumb'), String(price.cost)),
         h('span', { class: 'label' }, h('b', null, b.name), h('span', null, b.product ? [String(b.satiety), leg(), arrow(n)] : scheme(kind!))))
     }))
   }
