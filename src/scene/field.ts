@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import type { Block, BuildingId, House, Uid } from '../core/types.ts'
 import { clay } from './clay.ts'
-import { blockAt, frame, groundAt } from './layout.ts'
+import { BACK, blockAt, frame, FRONT, groundAt, plotAt, SIGN, sizeOf, WILD, wildAt, wildSize } from './layout.ts'
 import type { Models } from './models.ts'
 import { ghost } from './models.ts'
 import { ease, tween } from './motion.ts'
@@ -23,15 +23,10 @@ function pale(from: THREE.MeshStandardMaterial, k: number): THREE.Material {
 }
 export type Shine = 'dish' | 'upgrade' | 'free'
 const SHINE: Record<Shine, string> = { dish: '#ffd23f', upgrade: '#8fdc3a', free: '#fff4de' }
-/** Середина участка: один стоит посередине, два рядом. */
-const plotX = (i: number, plots: number) => (plots > 1 ? (i - (plots - 1) / 2) * 0.96 : 0)
 /** Радиус колеса повозки и её размер. Повозка стоит чуть боком: виден борт и передок с фонарём. */
 const WHEEL = 0.35, WAGON = { size: 1.12, turn: 0.2 }
 /** Сияние под плиткой: скруглённый лист чуть шире квартала. */
-const halo = (() => { const s = new THREE.Shape(), a = 1.13, r = 0.34; s.moveTo(-a + r, -a).lineTo(a - r, -a).quadraticCurveTo(a, -a, a, -a + r).lineTo(a, a - r).quadraticCurveTo(a, a, a - r, a).lineTo(-a + r, a).quadraticCurveTo(-a, a, -a, a - r).lineTo(-a, -a + r).quadraticCurveTo(-a, -a, -a + r, -a); return new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false }).rotateX(-Math.PI / 2) })()
-/** Одно здание стоит на квартале крупно, два рядом уменьшаются. С каждым уровнем здание растёт. */
-const sizeOf = (level: number, plots: number) => (1 + (level - 1) * 0.1) * (plots > 1 ? 0.86 : 1.14)
-
+const halo = (() => { const s = new THREE.Shape(), a = 1.13, r = 0.34, n = -FRONT - 0.13, f = -BACK + 0.13; s.moveTo(-a + r, n).lineTo(a - r, n).quadraticCurveTo(a, n, a, n + r).lineTo(a, f - r).quadraticCurveTo(a, f, a - r, f).lineTo(-a + r, f).quadraticCurveTo(-a, f, -a, f - r).lineTo(-a, n + r).quadraticCurveTo(-a, n, -a + r, n); return new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false }).rotateX(-Math.PI / 2) })()
 export class Field {
   readonly root = new THREE.Group()
   readonly wagon = new THREE.Group()
@@ -61,7 +56,7 @@ export class Field {
   /** Языки пламени качаются вразнобой, свет дрожит вместе с ними, крылья мельниц крутятся. */
   private live(t: number) {
     this.flames.forEach((f, i) => { f.scale.set(1 + 0.05 * Math.sin(t * 9 + i * 2), 1 + 0.10 * Math.sin(t * 11.3 + i * 1.7) + 0.05 * Math.sin(t * 23 + i), 1); f.rotation.z = 0.05 * Math.sin(t * 7.1 + i * 2.4) })
-    this.place.flicker(1 + 0.10 * Math.sin(t * 11.3) + 0.06 * Math.sin(t * 19))
+    this.place.flicker(1 + 0.10 * Math.sin(t * 11.3) + 0.06 * Math.sin(t * 19)); this.place.flow(t)
     for (const b of this.bodies.values()) for (const o of b.houses.values()) { const sails = o.getObjectByName('sails'); if (sails) sails.rotation.z = -t * 0.9 }
   }
   /** Переставляет повозку, колёса катятся вместе с ней. */
@@ -93,14 +88,14 @@ export class Field {
   private create(b: Block): Body {
     const group = new THREE.Group(), plots = b.plots.length, slab = this.model('slab'), wild = this.model(b.wild.product), ring = this.model('teeth')
     const shine = new THREE.Mesh(halo, new THREE.MeshBasicMaterial({ color: '#ffd23f', fog: false })); shine.position.y = -0.34; shine.visible = ring.visible = false; ring.traverse((o) => { o.castShadow = false })
-    const lots = b.plots.map((_, i) => { const o = this.model('lot'); o.position.set(plotX(i, plots), 0, 0.42); if (plots > 1) o.scale.x = 0.68; o.traverse((m) => { m.castShadow = false }); return o })
-    wild.position.set(plots > 1 ? 0 : -0.1, 0, -0.52); group.add(slab, wild, ring, shine, ...lots); group.userData.block = b.id; this.root.add(group)
+    const lots = b.plots.map((_, i) => { const o = this.model('lot'); o.position.copy(plotAt(i, plots)); if (plots > 1) o.scale.set(0.7, 1, 0.96); else o.scale.set(1.2, 1, 1.3); o.traverse((m) => { m.castShadow = false }); return o })
+    wild.position.copy(wildAt(plots)); wild.scale.setScalar(wildSize(plots)); group.add(slab, wild, ring, shine, ...lots); group.userData.block = b.id; this.root.add(group)
     const body: Body = { id: b.id, group, wild, houses: new Map(), lots, plots, ring, shine }; this.bodies.set(b.id, body); return body
   }
   private settle(body: Body, h: House, plot: number) {
     let o = body.houses.get(h.id)
     if (!o) { o = this.model(h.kind); body.houses.set(h.id, o); body.group.add(o) }
-    o.position.set(plotX(plot, body.plots), 0, 0.42); o.scale.setScalar(sizeOf(h.level, body.plots)); this.mark(o, h); return o
+    o.position.copy(plotAt(plot, body.plots)); o.scale.setScalar(sizeOf(h.level, body.plots)); this.mark(o, h); return o
   }
   /** Что стало со зданием: у второго уровня звезда, у третьего ещё флажок, сыр со временем толстеет, рыба бледнеет. */
   private mark(o: THREE.Object3D, h: House) {
@@ -109,7 +104,7 @@ export class Field {
     if (h.kind === 'fishery') { const k = Math.round(Math.max(0, Math.min(1, 1 - (h.satiety - 3) / 9)) * 3) / 3; o.traverse((m) => { if (m instanceof THREE.Mesh && (m.material as THREE.Material).name === 'matte') m.material = pale(m.material as THREE.MeshStandardMaterial, k) }) }
   }
   private lots(body: Body, free: boolean[]) { body.lots.forEach((m, i) => { m.visible = !!free[i] }) }
-  private wagonAt(n: number) { const x = blockAt(n).x + 0.2; return new THREE.Vector3(x, groundAt(x) + 0.02, -0.55) }
+  private wagonAt(n: number) { const x = blockAt(n).x + 0.42; return new THREE.Vector3(x, groundAt(x) + 0.02, -0.55) }
   private drop(id: Uid) { this.bodies.get(id)?.group.removeFromParent(); this.bodies.delete(id) }
 
   // ── показ ──
@@ -129,14 +124,14 @@ export class Field {
   async put(block: Uid, plot: number, h: House) {
     const body = this.bodies.get(block); if (!body) return
     const had = body.houses.has(h.id), o = this.settle(body, h, plot), s = o.scale.clone()
-    this.lots(body, Array.from({ length: body.plots }, (_, i) => ![...body.houses.values()].some((x) => Math.abs(x.position.x - plotX(i, body.plots)) < 0.01)))
+    this.lots(body, Array.from({ length: body.plots }, (_, i) => ![...body.houses.values()].some((x) => Math.abs(x.position.x - plotAt(i, body.plots).x) < 0.01)))
     await tween(this.stage, 0.42, (k) => { const q = ease.back(k); o.scale.set(s.x * (had ? 1 + Math.sin(k * Math.PI) * 0.25 : q), s.y * (had ? 1 + Math.sin(k * Math.PI) * 0.35 : Math.max(0.01, 2 * q - q * q)), s.z * (had ? 1 : q)) }, ease.linear)
     o.scale.copy(s)
   }
   /** Дом или дикий продукт подпрыгнул: он сработал или получил прибавку. */
   hop(block: Uid, house: Uid | null, height = 0.16) {
     const body = this.bodies.get(block), o = house === null ? body?.wild : body?.houses.get(house); if (!o) return
-    const y = 0, s = o.scale.y; void tween(this.stage, 0.42, (k) => { const j = Math.sin(k * Math.PI); o.position.y = y + j * height; o.scale.y = s * (1 + Math.sin(k * Math.PI * 2) * 0.1) }, ease.linear).then(() => { o.position.y = y; o.scale.y = s })
+    const y = house === null ? WILD.y : 0, s = o.scale.y; void tween(this.stage, 0.42, (k) => { const j = Math.sin(k * Math.PI); o.position.y = y + j * height; o.scale.y = s * (1 + Math.sin(k * Math.PI * 2) * 0.1) }, ease.linear).then(() => { o.position.y = y; o.scale.y = s })
   }
   tremble(block: Uid) { const g = this.bodies.get(block)?.group; if (!g) return; const x = g.position.x; void tween(this.stage, 0.5, (k) => { g.position.x = x + Math.sin(k * 50) * 0.04 * k }, ease.linear).then(() => { g.position.x = x }) }
   /** Отдаёт квартал зверю: дальше им распоряжается пасть. */
@@ -176,13 +171,13 @@ export class Field {
   shadow(at: { block: Uid; plot: number; kind: BuildingId; upgrade: boolean } | null) {
     this.shade?.removeFromParent(); this.shade = null
     const body = at && this.bodies.get(at.block)
-    if (at && body) { const o = ghost(this.model(at.kind), at.upgrade ? '#b6f06a' : '#fff4c2', 0.7); o.position.set(plotX(at.plot, body.plots), 0, 0.42); o.scale.setScalar(sizeOf(at.upgrade ? 2.2 : 1, body.plots)); body.group.add(o); this.shade = o }
+    if (at && body) { const o = ghost(this.model(at.kind), at.upgrade ? '#b6f06a' : '#fff4c2', 0.7); o.position.copy(plotAt(at.plot, body.plots)); o.scale.setScalar(sizeOf(at.upgrade ? 2.2 : 1, body.plots)); body.group.add(o); this.shade = o }
     this.stage.invalidate()
   }
-  /** Прямоугольник квартала на экране: от верхушки дома до переднего края плитки. */
+  /** Прямоугольник квартала на экране: от верхушки дикого продукта до переднего края плитки. */
   box(id: Uid): { x: number; y: number; w: number; h: number } | null {
     const p = this.bodies.get(id)?.group.position; if (!p) return null
-    const a = this.stage.project(new THREE.Vector3(p.x - 1, p.y - 0.5, p.z + 1)), b = this.stage.project(new THREE.Vector3(p.x + 1, p.y - 0.5, p.z + 1)), top = this.stage.project(new THREE.Vector3(p.x, p.y + 1.15, p.z - 0.5))
+    const at = (x: number, y: number, z: number) => this.stage.project(new THREE.Vector3(p.x + x, p.y + y, p.z + z)), a = at(-1, -0.5, FRONT), b = at(1, -0.5, FRONT), top = at(0, WILD.y + 1.15, WILD.z)
     return { x: a.x, y: top.y, w: b.x - a.x, h: a.y - top.y }
   }
   pick(e: { clientX: number; clientY: number }): Uid | null {
@@ -190,11 +185,11 @@ export class Field {
     while (o && o.userData.block === undefined) o = o.parent
     return o ? (o.userData.block as Uid) : null
   }
-  /** Точки для подписей: табличка над кварталом, число дикого продукта, число дома. */
+  /** Точки для подписей: табличка над кварталом, число дикого продукта над ним, число здания на земляном боку плитки: зубы и крыльцо остаются видны. */
   point(block: Uid, what: 'sign' | 'wild' | Uid): THREE.Vector3 | null {
     const body = this.bodies.get(block); if (!body) return null
-    const o = typeof what === 'number' ? body.houses.get(what) : null, p = body.group.position
-    if (typeof what === 'number' && !o) return null
-    return o ? new THREE.Vector3(p.x + o.position.x, p.y - 0.05, p.z + 1.12) : what === 'sign' ? new THREE.Vector3(p.x, p.y + 2.05, p.z - 0.6) : new THREE.Vector3(p.x - (body.plots > 1 ? 0 : 0.1), p.y + 1.32, p.z - 0.52)
+    const o = typeof what === 'number' ? body.houses.get(what) : null, p = body.group.position, at = (x: number, y: number, z: number) => new THREE.Vector3(p.x + x, p.y + y, p.z + z)
+    if (typeof what === 'number') return o ? at(o.position.x, -0.3, FRONT + 0.03) : null
+    return what === 'sign' ? at(SIGN.x, SIGN.y, SIGN.z) : at(body.wild.position.x, WILD.y + 1.22, WILD.z)
   }
 }

@@ -21,34 +21,40 @@ PAINT.update({
 
 
 # --- квартал -----------------------------------------------------------------
-def square(half, r, side=8, corner=4):
-    """Скруглённый квадрат точками через равные доли: сверху против часовой."""
+FRONT, BACK = 1.2, -1.5                           # края плитки, как в src/scene/layout.ts
+MID, DEEP = (FRONT + BACK) / 2, (FRONT - BACK) / 2
+
+
+def rect(w, d, r, sides=(6, 8), corner=4):
+    """Скруглённый прямоугольник точками, половины сторон w и d: сверху против часовой, справа начиная."""
     out = []
-    for q in range(4):
-        R = turn(0, 0, 90 * q)[:2, :2]; line = [(half, y) for y in np.linspace(-half + r, half - r, side + 1)[:-1]]; bend = [(half - r + r * math.cos(a), half - r + r * math.sin(a)) for a in np.linspace(0, math.pi / 2, corner + 1)[:-1]]
-        out += [R @ np.array(p) for p in line + bend]
+    for (cx, cy), start, (p, q, n) in (((w - r, d - r), 0, ((w, -d + r), (w, d - r), sides[1])), ((-w + r, d - r), 90, ((w - r, d), (-w + r, d), sides[0])), ((-w + r, -d + r), 180, ((-w, d - r), (-w, -d + r), sides[1])), ((w - r, -d + r), 270, ((-w + r, -d), (w - r, -d), sides[0]))):
+        out += [np.array(p) * (1 - t) + np.array(q) * t for t in np.linspace(0, 1, n + 1)[:-1]] + [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in np.linspace(start * RAD, (start + 90) * RAD, corner + 1)[:-1]]
     return np.array(out)
 
 
 def slab():
-    m = Part('slab', rough=.0); o = square(1, .27, 6, 4); n = len(o); rnd = np.random.RandomState(4); k = np.arange(n) * 2 * math.pi / n; wave = .5 * np.sin(k * 9 + 1) + .5 * np.sin(k * 14 + 2.2); rows, paint = [], []
+    """Плитка 2 × 2,7: дёрн с пушистым краем, у дальнего края кочка для дикого продукта, под дёрном земля."""
+    m = Part('slab', rough=.0); o = rect(1, DEEP, .27, (6, 8), 4); n = len(o); rnd = np.random.RandomState(4); k = np.arange(n) * 2 * math.pi / n; wave = .5 * np.sin(k * 9 + 1) + .5 * np.sin(k * 14 + 2.2); rows, paint = [], []
     for size, y, bump, drop, c in ((.0, 0, 0, 0, .35), (.42, 0, 0, 0, .30), (.76, -.002, 0, 0, .42), (.92, -.004, .003, 0, .75), (.985, -.03, .010, 0, .95), (1.012, -.10, .018, .006, .55), (1.016, -.18, .022, .014, .10), (.985, -.25, .014, .030, -.15)):
-        p = o * (size + bump * wave)[:, None]; rows.append(np.column_stack([p[:, 0], np.full(n, y) + drop * np.roll(wave, 3), -p[:, 1]])); paint.append(np.full(n, c) + (rnd.uniform(-.08, .08, n) if size > .9 else 0))
+        grow = np.array([1, 1 / DEEP]) * (size - 1) + 1 if size > .5 else np.array([size, size]); p = o * (grow + (bump * wave)[:, None]); rows.append(np.column_stack([p[:, 0], np.full(n, y) + drop * np.roll(wave, 3), MID - p[:, 1]])); paint.append(np.full(n, c) + (rnd.uniform(-.08, .08, n) if size > .9 else 0))
     c = np.concatenate(paint); col = mix('grass', 'grasslight', np.clip(c, 0, 1)); low = c < 0; col[low] = mix('grass', 'grassdark', np.clip(-c[low] * 5, 0, 1)); v, f = sheet(np.array(rows)[::-1]); m.add(v, f, col.reshape(len(rows), n, 3)[::-1].reshape(-1, 3))
+    # Кочка: на ней растёт дикий продукт, поэтому его видно над крышей.
+    v, f = ball((.93, .50, .34), (0, -.02, -1.03), turn(-90), sides=20, rows=5, cut=.5); m.add(v, f, mix('grass', 'grasslight', .10 + .80 * step(-.02, .30, v[:, 1])))
     # Пушистый край: ком к кому, как трава, набитая щепотками.
-    edge = square(.955, .25, 5, 3)
-    for i, (x, y) in enumerate(edge): r = rnd.uniform(.062, .115); a = math.atan2(y, x); m.add(*ball((r * 1.25, r, r * .55), (x + rnd.uniform(-.05, .05), -.016, -y + rnd.uniform(-.05, .05)), turn(-72, 90 + a / RAD, 0), sides=6, rows=2, cut=.5), mix('grass', 'grasslight', rnd.uniform(.25, .95)))
-    for _ in range(13):
-        x, z = rnd.uniform(-.82, .82, 2)
+    edge = rect(.955, DEEP - .045, .25, (5, 6), 3)
+    for i, (x, y) in enumerate(edge): r = rnd.uniform(.062, .115); a = math.atan2(y / DEEP, x); m.add(*ball((r * 1.25, r, r * .55), (x + rnd.uniform(-.05, .05), -.016, MID - y + rnd.uniform(-.05, .05)), turn(-72, 90 + a / RAD, 0), sides=6, rows=2, cut=.5), mix('grass', 'grasslight', rnd.uniform(.25, .95)))
+    for _ in range(14):
+        x, z = rnd.uniform(-.82, .82), rnd.uniform(-.45, 1.05)
         for j in range(3): m.add(*put(blade(.085, .018), (x + (j - 1) * .025, -.004, z), turn(-8, rnd.uniform(-40, 40), (j - 1) * -28)), 'grasslight' if j == 1 else 'grass')
     # Земля под дёрном и камешки в ней.
-    e = square(.965, .26, 4, 3); rows = [np.column_stack([e[:, 0] * s, np.full(len(e), y), -e[:, 1] * s]) for s, y in ((.97, -.50), (1.0, -.46), (1.0, -.33), (.99, -.22))]; v, f = sheet(np.array(rows)); m.add(v, f, mix('earthdark', 'earth', step(-.5, -.3, v[:, 1])))
-    for x, y, r in ((-.72, -.40, .045), (-.30, -.37, .035), (.12, -.42, .05), (.55, -.38, .04), (.80, -.43, .035)): m.add(*ball((r * 1.3, r, r * .5), (x, y, .955), sides=7, rows=2, cut=.5), 'pebble')
+    e = rect(.965, DEEP - .035, .26, (4, 5), 3); rows = [np.column_stack([e[:, 0] * s, np.full(len(e), y), MID - e[:, 1] * s]) for s, y in ((.97, -.50), (1.0, -.46), (1.0, -.33), (.99, -.22))]; v, f = sheet(np.array(rows)); m.add(v, f, mix('earthdark', 'earth', step(-.5, -.3, v[:, 1])))
+    for x, y, r in ((-.72, -.40, .045), (-.30, -.37, .035), (.12, -.42, .05), (.55, -.38, .04), (.80, -.43, .035)): m.add(*ball((r * 1.3, r, r * .5), (x, y, FRONT - .045), sides=7, rows=2, cut=.5), 'pebble')
 
 
 def lot():
-    """Пунктир участка 1,34 × 0,92, середина в нуле. Два участка рядом сцена сжимает по ширине."""
-    m = Part('lot', rough=.0, shade=0); path = square(.5, .16, 40, 14); path = np.column_stack([path[:, 0] * 1.34, path[:, 1] * .92]); long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([path, path[:1]]), axis=0), axis=1))]); n = 12
+    """Пунктир участка 1,34 × 0,92, середина в нуле. Под одно здание сцена его растягивает, под два сжимает по ширине."""
+    m = Part('lot', rough=.0, shade=0); path = rect(.5, .5, .16, (40, 40), 14); path = np.column_stack([path[:, 0] * 1.34, path[:, 1] * .92]); long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([path, path[:1]]), axis=0), axis=1))]); n = 12
     for i in range(n):
         s = [np.interp((long[-1] * (i + d) / n) % long[-1], long, np.append(path[:, k], path[0, k])) for d in (-.27, .27) for k in (0, 1)]; a, b = np.array(s[:2]), np.array(s[2:]); c = (a + b) / 2; d = b - a
         flat = abs(d[0]) / np.linalg.norm(d); m.add(*ball((np.linalg.norm(d) * (.86 - .14 * flat), .056 + .024 * flat, .060), (c[0], .004, -c[1]), turn(-90, 0, 0) @ turn(0, 0, math.atan2(d[1], d[0]) / RAD), sides=8, rows=2, cut=.5), 'dash')
@@ -56,11 +62,12 @@ def lot():
 
 def teeth():
     """Красная десна вокруг плитки и круглые зубы: этот квартал съедят сейчас."""
-    m = Part('teeth', rough=.006, shade=.6); o = square(1.055, .30, 6, 4); path = np.vstack([o, o[:1]]); m.add(*rope([(x, .015, -y) for x, y in path], .080, 7, up=(0, 1, 0), cap=0), 'gum')
-    for side, count, size in (('front', 6, 1.0), ('left', 5, .88), ('right', 5, .88), ('back', 6, .74)):
+    m = Part('teeth', rough=.006, shade=.6); o = rect(1.055, DEEP + .055, .30, (6, 8), 4); path = np.vstack([o, o[:1]]); m.add(*rope([(x, .015, MID - y) for x, y in path], .080, 7, up=(0, 1, 0), cap=0), 'gum')
+    for side, count, size in (('front', 6, 1.0), ('left', 7, .88), ('right', 7, .88), ('back', 6, .74)):
+        long = 1.72 if side in ('front', 'back') else 2 * DEEP - .28
         for i in range(count):
-            t = (i - (count - 1) / 2) * (1.72 / count); x, z, a = {'front': (t, 1.03, 0), 'left': (-1.03, t, -90), 'right': (1.03, t, 90), 'back': (t, -1.03, 180)}[side]; w = 1.72 / count * .485
-            v, f = lathe([(.80, 0), (1.0, .35), (.92, .78), (.55, 1.05), (0, 1.13)], 8, squash=.72); v = v * (w, .19 * size, w); m.add(*put((v, f), (x, .05, z), turn(0, a)), mix('toothlow', 'tooth', step(0, .10 * size, v[:, 1])), .12)
+            t = (i - (count - 1) / 2) * (long / count); x, z, a = {'front': (t, FRONT + .03, 0), 'left': (-1.03, MID + t, -90), 'right': (1.03, MID + t, 90), 'back': (t, BACK - .03, 180)}[side]; w = long / count * .485
+            v, f = lathe([(.80, 0), (1.0, .35), (.92, .78), (.55, 1.05), (0, 1.13)], 7, squash=.72); v = v * (w, .19 * size, w); m.add(*put((v, f), (x, .05, z), turn(0, a)), mix('toothlow', 'tooth', step(0, .10 * size, v[:, 1])), .12)
 
 
 # --- повозка -----------------------------------------------------------------
@@ -224,4 +231,4 @@ def cloud():
 if __name__ == '__main__':
     noise.seed_set(13)
     for make in (slab, lot, teeth, wagon, gate, cauldron, star, flag, cobbles, rocks, fall, greens, fence, cloud): make()
-    finish('public/models/world.glb', view=(0, .545, .839))
+    finish('public/models/world.glb', view=(0, .629, .777))

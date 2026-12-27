@@ -149,7 +149,7 @@ def brick(size, at=(0, 0, 0), rot=None, round=.03, parts=(1, 1, 1), fat=0.0):
                 row = []
                 for cw, dw in line[w]:
                     d = np.zeros(3); d[axis], d[u], d[w] = sign, du, dw; c = np.zeros(3); c[axis], c[u], c[w] = sign * core[axis], cu, cw; p = c + unit(d) * r
-                    if fat: p[axis] += sign * fat * max(0, 1 - (cu / (core[u] + r)) ** 2) * max(0, 1 - (cw / (core[w] + r)) ** 2)
+                    if fat and not du and not dw: p[axis] += sign * fat * (1 - (cu / core[u]) ** 2) * (1 - (cw / core[w]) ** 2)      # у рёбер ноль, иначе грани расходятся щелью
                     key = tuple(np.round(p, 6)); row.append(index.setdefault(key, len(V)));
                     if index[key] == len(V): V.append(p)
                 grid.append(row)

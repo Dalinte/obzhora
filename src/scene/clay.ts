@@ -134,6 +134,24 @@ export function clay<M extends THREE.Material>(material: M): M {
   return material
 }
 
+const WATER = /* glsl */`
+#include <color_fragment>
+{
+	// Струи бегут вниз, у каждой свой шаг. От пены расходятся круги.
+	float strand = vClay.x * 6.4 + 0.18 * sin( vClay.y * 5.0 ), one = floor( strand ), lane = fract( sin( one * 12.9898 ) * 43758.5453 );
+	float drop = smoothstep( 0.45, 1.0, sin( vClay.y * ( 4.2 + 2.4 * lane ) + flow * ( 4.0 + 1.6 * lane ) + lane * 40.0 ) ) * sin( 3.14159 * fract( strand ) ) * smoothstep( 0.04, 0.2, vClay.y );
+	vec2 from = ( vClay.xz - vec2( 0.0, 0.42 ) ) * vec2( 0.74, 1.0 );
+	float far = length( from ), ring = smoothstep( 0.45, 1.0, sin( far * 8.5 - flow * 2.6 + sin( from.x * 5.0 + from.y * 3.0 ) * 0.7 ) ) * exp( - 1.1 * far ) * step( vClay.y, 0.06 );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.98, 1.0 ), 0.75 * drop + 0.5 * ring );
+}`
+/** Вода водопада: тот же пластилин, по которому бегут светлые полосы. Вечером она синеет сама: рыжий огонь на голубом иначе даёт серое. */
+export function water() {
+  const material = clay(new THREE.MeshStandardMaterial({ name: 'matte', vertexColors: true, roughness: 0.82 })), flow = { value: 0 }, patch = material.onBeforeCompile
+  material.onBeforeCompile = (s, renderer) => { patch.call(material, s, renderer); s.uniforms.flow = flow; s.fragmentShader = s.fragmentShader.replace('uniform sampler2D clayMap;', 'uniform sampler2D clayMap;\nuniform float flow;').replace('#include <color_fragment>', WATER) }
+  material.customProgramCacheKey = () => 'clay-water'
+  return { material, at(t: number) { flow.value = t % 62.8 }, dusk(k: number) { material.color.setRGB(1 - 0.72 * k, 1 - 0.42 * k, 1 - 0.1 * k); material.emissive.setRGB(0.004 * k, 0.05 * k, 0.11 * k) } }
+}
+
 /** Покрывает пластилином всё матовое в предмете. Металл, стекло и огни остаются собой. */
 export function clayAll(object: THREE.Object3D) {
   object.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) if (m.name === 'matte') clay(m) })

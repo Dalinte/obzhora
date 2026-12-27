@@ -12,7 +12,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const play = async (query: string) => {
     await page.goto(root); await page.evaluate(() => localStorage.clear()); await page.goto(root + query); await page.waitForTimeout(250); await page.locator('.menu .btn').first().click(); await page.waitForFunction(() => !!(window as any).game?.play)
     for (let i = 0; i < 90; i++) { await page.waitForTimeout(40); if (await page.locator('.news.on').count()) { await page.waitForTimeout(540); await page.keyboard.press('Space'); continue } if (i > 8 && !(await page.evaluate(() => (window as any).game.play.playing))) break }
-    await page.waitForTimeout(250)
+    // Мышь над подносом показывает подсказки, для снимка она не нужна.
+    await page.mouse.move(3, 500); await page.waitForTimeout(250)
   }
   /** Только сцена: стол, таблички и подсказки спрятаны, время идёт по команде. */
   const bare = () => page.evaluate(async () => { const g = (window as any).game; g.play.hud.el.style.display = g.play.signs.el.style.display = 'none'; for (const e of document.querySelectorAll<HTMLElement>('.hint,.spot,.news,.tips')) e.style.display = 'none'; g.field.marks([]); g.field.shine(new Map()); await g.stage.advance(0.1) })

@@ -334,7 +334,7 @@ export class Beast {
     const thin = 1 - 0.86 * close, small = 1 - 0.34 * go
     to.y -= 0.5 * size.y * thin
     food.position.lerpVectors(place, to, go)
-    food.scale.set(size.x * small, size.y * thin * (1 - 0.12 * go), size.z * small)
+    food.scale.set(size.x * small, size.y * thin * (1 - 0.12 * go), size.z * (1 - 0.5 * go))
     food.visible = close < 0.93
   }
 
