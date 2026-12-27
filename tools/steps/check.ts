@@ -33,7 +33,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     }
     if (name === 'double') { const was = s.id; await page.locator('.bell').dblclick(); await page.waitForTimeout(400); say('двойной щелчок по звонку хода не сжёг', (await state()).id === was); await page.waitForTimeout(1100); await page.locator('.bell').click(); await page.waitForTimeout(200); say('второй удар через секунду звонит', (await state()).busy || (await state()).id !== was) }
     if (name === 'gift') {
-      const dish = await page.evaluate(() => { const g = (window as any).game.play, d = g.now.plates.find((p: any) => p.dish && p.dinners === 0)?.dish; g.state.order = d; return d as string | undefined }); say('у пасти стоит блюдо для заказа', !!dish, dish)
+      // Ставим у пасти заказанную шарлотку сами: на случайных подносах её может не быть.
+      await page.evaluate(() => { const p = (window as any).game.play, s = p.save.now, b = s.blocks[0]; b.wild.product = 'apple'; b.plots[0] = { id: 9999, kind: 'bakery', level: 1, satiety: 5, stood: 0 }; s.order = 'charlotte'; p.open() }); await page.waitForTimeout(300)
       await page.keyboard.press('Space'); await page.waitForTimeout(1150); await page.keyboard.press('Space'); for (let i = 0; i < 300 && !(await page.locator('.giftcard').count()); i++) await page.waitForTimeout(60)
       await page.waitForTimeout(400); await shot('подарок'); await page.locator('.giftcard').first().click(); const after = await calm(); say('прибор взят', after.tools.length === s.tools.length + 1, after.tools); await page.waitForTimeout(300); await shot('с-прибором')
     }

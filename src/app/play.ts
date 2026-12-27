@@ -218,7 +218,7 @@ export class Play {
   /** Привал: наступает вечер, жители кормят зверя из котла, черта голода поднимается, лента дорастает до полной. */
   private async feast(e: Extract<Event, { e: 'camp' }>, before: State, plates: Forecast['plates']) {
     const { field, beast } = this.p; this.hud.night(true); void this.toast(icon('fire'), h('b', null, `Раунд ${before.round + 1} пройден`), 1.5); await this.pause(0.7)
-    this.hud.note('Жители кормят зверя из котла'); beast.mood('drool'); await field.feast(MOUTH); beast.mood('full'); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); beast.mood('doze')
+    this.hud.note('Привал: жители кормят зверя, чтобы он уснул'); beast.mood('drool'); await field.feast(MOUTH); beast.mood('full'); this.hud.belly(e.belly, e.belly, e.hunger, { seconds: 0.8 }); await this.pause(0.9); beast.mood('doze')
     if (e.anew) { this.signs.el.classList.add('away'); await field.street(e.blocks); this.shown = structuredClone(e.blocks); this.signs.el.classList.remove('away') }
     else for (const b of e.blocks) { this.shown.push(structuredClone(b)); plates.push(bare(b)); await field.add(b); this.signs.update({ blocks: this.shown, forecast: { ...this.now, plates }, known: this.state.known, hints: null, over: null, quiet: true }) }
     this.hud.note(null); this.hud.night(false); beast.mood('wait')

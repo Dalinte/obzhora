@@ -33,13 +33,9 @@ export const productPic = (id: string) => PRODUCT[id] ?? '❔'
 export const dishPic = (id: string | null, known: boolean) => (id && known ? DISH[id] ?? '🍽️' : '❔')
 export const toolPic = (id: string): Node | string => id === 'grater' ? icon('grater') : TOOL[id] ?? '🍴'
 
-/** Обжора для карточек: ждёт, спит или облизывается. */
-const FACE = `<g><circle cx="22" cy="146" r="46" fill="#7cc7a0"/><circle cx="58" cy="140" r="52" fill="#86cfa9"/><circle cx="20" cy="112" r="8" fill="#f2c84b"/><circle cx="56" cy="100" r="8" fill="#f2c84b"/><path d="M64 96 C40 60 34 44 20 30 C52 30 78 44 92 82Z" fill="#cfeedd" stroke="#6bb591" stroke-width="4"/><g><ellipse cx="124" cy="118" rx="78" ry="74" fill="#92d9b4"/><ellipse cx="112" cy="172" rx="60" ry="18" fill="#f3e6c2"/><path d="M92 52 L84 22 L108 44Z" fill="#f2c84b"/><path d="M142 48 L156 18 L164 52Z" fill="#f2c84b"/><circle cx="118" cy="88" r="13" fill="#fff"/><circle cx="156" cy="88" r="13" fill="#fff"/><circle cx="122" cy="90" r="7" fill="#33231a"/><circle cx="160" cy="90" r="7" fill="#33231a"/><circle cx="124" cy="87" r="2.4" fill="#fff"/><circle cx="162" cy="87" r="2.4" fill="#fff"/><circle cx="98" cy="122" r="12" fill="#f4a7a0"/><g><ellipse cx="168" cy="136" rx="36" ry="40" fill="#8c2f35"/><ellipse cx="166" cy="158" rx="24" ry="16" fill="#e8707a"/><path d="M142 106 l10 14 l10 -16 l10 17 l10 -14 l8 10" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g><path d="M70 178 q-6 16 14 16 M140 184 q-4 12 16 10" stroke="#6bb591" stroke-width="12" stroke-linecap="round" fill="none"/></g></g>`
-const SHUT = FACE.replace(/<circle cx="(118|156)" cy="88"[^>]*>|<circle cx="(122|160)" cy="90"[^>]*>|<circle cx="(124|162)" cy="87"[^>]*>/g, '') + '<path d="M106 92 q12 10 24 0 M146 92 q12 10 24 0" fill="none" stroke="#33231a" stroke-width="5" stroke-linecap="round"/>'
-const make = (body: string, box: string) => { const t = document.createElement('template'); t.innerHTML = `<svg class="pic" viewBox="${box}" aria-hidden="true">${body}</svg>`; return t.content.firstElementChild as SVGElement }
-export const beastPic = (asleep = false) => make(asleep ? SHUT : FACE, '-20 0 250 200')
-const ARCH = '<path d="M150 200 V96 a62 62 0 0 1 124 0 V200" fill="none" stroke="#b9a893" stroke-width="34"/><path d="M120 60 h24 v-20 h20 v20 M260 60 h24 v-20 h20" stroke="#b9a893" stroke-width="14" fill="none"/><text x="246" y="52" font-size="34" font-weight="900" fill="#4c86cf">z z</text>'
-const CART = '<path d="M262 70 C278 92 288 102 280 122 C274 136 248 136 242 122 C234 106 252 96 262 70Z" fill="#f28a2e"/><path d="M212 128 H312 L304 164 H220Z" fill="#9a6238"/><circle cx="232" cy="172" r="17" fill="#6b4022"/><circle cx="292" cy="172" r="17" fill="#6b4022"/>'
+/** Обжора для карточек снят с самой игры: tools/steps/portraits.ts. */
+const portrait = (name: 'win' | 'lose' | 'face') => { const i = document.createElement('img'); i.src = `./ui/beast-${name}.webp`; i.alt = ''; i.className = `pic ${name}`; return i }
+export const beastPic = () => portrait('face')
 /** Две картинки цели: застрял в воротах и догнал повозку. */
-export const stuckPic = () => make(ARCH + SHUT, '-20 0 340 205')
-export const caughtPic = () => make(FACE + CART, '-20 0 340 205')
+export const stuckPic = () => portrait('win')
+export const caughtPic = () => portrait('lose')

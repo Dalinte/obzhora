@@ -26,7 +26,7 @@ const helper = (pics: Pics, kind: string, sides: readonly [string, readonly numb
   return h('div', { class: 'show' }, side(sides[0]!), cell(pic(pics, kind)), side(sides[1]!))
 }
 const SCENES: Record<NewsId, (pics: Pics) => Node> = {
-  goal: () => h('div', { class: 'two' }, h('div', { class: 'side-card' }, stuckPic(), h('b', null, 'Победа: Обжора застрял в воротах')), h('div', { class: 'side-card lose' }, caughtPic(), h('b', null, 'Проигрыш: Обжора догнал повозку'))),
+  goal: () => h('div', { class: 'two' }, h('div', { class: 'side-card' }, stuckPic(), h('b', null, 'Победа'), h('span', null, 'Обжора застрял в воротах')), h('div', { class: 'side-card lose' }, caughtPic(), h('b', null, 'Проигрыш'), h('span', null, 'Обжора догнал повозку'))),
   dish: (p) => h('div', { class: 'show' }, cell(h('span', null, '🍎'), h('small', null, '2')), '+', cell(pic(p, 'bakery'), h('small', null, '5')), '=', loop(h('span', { class: 'big dishplate' }, h('i', null, '❔'), h('b', null, '×2')), [{ scale: 0.4, opacity: 0 }, { scale: 1.2, opacity: 1, offset: 0.4 }, { scale: 1 }])),
   cheese: (p) => travel(p, 'cheesery', [1, 3, 5, 7]),
   upgrade: (p) => h('div', { class: 'show' }, cell(pic(p, 'butcher'), h('small', null, '7')), '+', cell(pic(p, 'butcher'), h('small', null, '7')), '=', loop(cell(pic(p, 'butcher'), h('small', null, '14')), [{ scale: 0.8 }, { scale: 1.25, offset: 0.4 }, { scale: 1.15 }]), h('b', null, '★')),
