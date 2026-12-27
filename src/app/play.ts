@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
 import { apply, ends, forecast, hints, payable, startRun } from '../core/game.ts'
+import { buildingOf } from '../core/rules.ts'
 import { review } from '../core/advice.ts'
 import { lessonStart, skipTo, type Mistake } from '../core/lessons.ts'
 import { PACE } from '../core/pace.ts'
@@ -44,6 +45,8 @@ export class Play {
   private over: Uid | null = null
   private busy = false
   private hintMap: Map<Uid, Hint> | null = null
+  /** Поднос, о котором сейчас говорят таблички: его здание в руке или под мышью. */
+  private about: number | null = null
   private now!: Forecast
   /** Хотя бы одно здание с подносов есть куда поставить. В последний ход, когда еды хватает, строить незачем. */
   private useful = false
@@ -127,6 +130,8 @@ export class Play {
     if (build && f.caught && (this.hand === null || hint)) this.hud.note(`Зверь догонит повозку: не хватает ${s.beast.hunger - f.belly}`, 'bad')
     // Беду видно за ход: одного красного колпака новичок не заметил. Говорим после стройки, когда ещё можно вернуть здание или докупить: в начале хода это висело бы через раз.
     else if (build && s.run > 1 && !s.builds && f.ahead[1] === 0 && (this.hand === null || hint)) this.hud.note('Следующим обедом зверь догонит повозку', 'warn')
+    // Помощник, которому некому помочь: одни нули на табличках новичок принял за молчание игры.
+    else if (build && this.about !== null && this.hintMap?.size && all.every((x) => !x.gain)) this.hud.note(`${buildingOf(s.trays[this.about]!).name} сейчас никому не поможет`)
     else if (performance.now() - this.warned > 2500) this.hud.note(null)
     if (!build) return
     this.p.sound.place(this.now.caught ? 'danger' : 'town')
@@ -153,10 +158,10 @@ export class Play {
     if (this.idle) return
     if (!s.builds && !payable(s)) { this.say(s.open.includes('crumbs') ? `Не хватает крошек: нужно ${s.rules.extra}, есть ${s.crumbs}` : s.rules.builds > 1 ? 'За ход можно поставить два здания' : 'За ход можно поставить одно здание'); return }
     if (this.hand === i) { this.release(); return }
-    hideTip(); this.pressed = press; this.hand = i; this.over = null; this.hintMap = new Map(hints(s, i).map((x) => [x.block, x])); this.p.guide.did('grab'); this.p.sound.ui('grab'); this.trays(); this.paint()
+    hideTip(); this.pressed = press; this.hand = this.about = i; this.over = null; this.hintMap = new Map(hints(s, i).map((x) => [x.block, x])); this.p.guide.did('grab'); this.p.sound.ui('grab'); this.trays(); this.paint()
   }
   /** Мышь над подносом: таблички показывают прибавки, щёлкать не надо. */
-  private peek(i: number | null) { if (this.busy || this.hand !== null) return; const s = this.state, list = i !== null && s.phase === 'build' && s.trays[i] ? hints(s, i) : []; this.hintMap = list.length ? new Map(list.map((x) => [x.block, x])) : null; this.paint() }
+  private peek(i: number | null) { if (this.busy || this.hand !== null) return; const s = this.state, list = i !== null && s.phase === 'build' && s.trays[i] ? hints(s, i) : []; this.hintMap = list.length ? new Map(list.map((x) => [x.block, x])) : null; this.about = this.hintMap ? i : null; this.paint() }
   private release() { this.hand = null; this.over = null; this.hintMap = null; this.trays(); this.paint() }
   private hover(id: Uid | null) { if (this.busy || this.hand === null || this.over === id) return; this.over = this.hintMap?.has(id ?? -1) ? id : null; if (this.over !== null) this.p.sound.ui('hover'); if (this.hintMap) this.paint() }
   private drop(id: Uid) {

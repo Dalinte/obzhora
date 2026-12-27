@@ -13,7 +13,7 @@ export const NEWS: News[] = [
   { id: 'oven', title: 'Печь', text: 'Каждый ход +2 всему, что растёт рядом.', building: 'oven', scene: 'oven-warms-around' },
   { id: 'order', title: 'Заказ', text: 'Подай это блюдо до привала и получи подарок.', scene: 'order-becomes-a-gift' },
   { id: 'cellar', title: 'Погреб', text: 'Каждый ход +5 сыру и рыбе рядом.', building: 'cellar', scene: 'cellar-helps-cheese-and-fish' },
-  { id: 'smokehouse', title: 'Коптильня', text: 'Сразу +15 мясу и рыбе рядом.', building: 'smokehouse', scene: 'smoke-hits-at-once' },
+  { id: 'smokehouse', title: 'Коптильня', text: 'Сразу +15 мясу и рыбе, что уже стоят рядом.', building: 'smokehouse', scene: 'smoke-hits-at-once' },
   // забег 3
   { id: 'plots', title: 'Два участка', text: 'В квартале два места, за ход два здания.', scene: 'two-plots-two-builds' },
   { id: 'milk', title: 'Молочная ферма', text: 'Когда её съедят, следующий квартал получит +5.', building: 'dairy', scene: 'milk-goes-to-the-next-plot' },
