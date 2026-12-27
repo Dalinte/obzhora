@@ -1,0 +1,28 @@
+Handmade modeling-clay (plasticine) from a stop-motion cartoon. Chunky rounded shapes, visible fingerprints and soft tool marks, matte clay with gentle glow in thin parts, no outlines. Warm late-morning light from the upper left, soft warm shading on the objects themselves. Saturated appetising colours: brick red, honey yellow, cream, grass green, golden brown crust. Friendly, funny, cosy, very tasty. No letters, no words, no numbers, no signs.
+
+VERY IMPORTANT, the look: this is toy food sculpted by hand from coloured plasticine, NOT realistic food and NOT a food photo. Smooth simplified lumps of flat solid coloured clay, puffy and rounded like a marshmallow, soft fingerprint dents, each ingredient is one plain clay piece in one or two bright cheerful colours. No pores, no fibres, no grain, no realistic crust, no tiny crumbs, no wet photographic gloss, no greyish brown: colours are clean, bright and sunny like in the attached game screen.
+
+A sprite sheet: exactly 16 separate objects in a strict grid, 4 columns by 4 rows, square image, all cells equal. Transparent background (real alpha), nothing between the objects: no table, no cell borders, no floor, no cast shadows on the background. Every object is centred in its own cell, all objects have the same apparent size and fill about 80 percent of the cell, with clear empty space around, nothing touches or crosses a cell edge. Every object must be recognised at 40 pixels: one or two big clear features, exaggerated size of the main food, few big pieces instead of many small ones, clean silhouette. No steam, no sparkles, no cutlery, no faces.
+
+The attached sheet of dishes on white plates is the previous sheet of the same set: continue it, same clay, same light, same plate, same camera. Reading order, left to right, top to bottom:
+
+Row 1, dishes, each on the SAME round plain white clay plate as in the attached sheet, three-quarter view from above:
+1. Honey ribs: a big rack of ribs, warm reddish-brown meat, four thick white bone ends sticking out, thick shiny amber honey dripping over it, a few white onion rings.
+2. Medovik honey cake: ONE tall square block of cake with many clear thin stripes, golden-brown layers and white cream layers, golden honey drop on top. No fruit.
+3. Strawberry cake: a WHOLE tall round cake, fluffy yellow sponge and white whipped cream, a crown of big whole red strawberries standing around the top, white cream dripping down the side.
+4. Fritters with apples: a tall stack of four thick fluffy golden round pancakes, white sour cream running down from the top, three apple slices with red skin on top.
+Row 2, dishes on the same plate:
+5. Goulash: a tall heap of thick bright paprika-red stew on the FLAT plate, not in a bowl: big cubes of brown meat, big yellow potato cubes, two white onion rings on top.
+6. Beef stroganoff: few very chunky strips of warm reddish-brown beef and two very big cream-coloured mushroom slices in a smooth pale cream sauce with a green parsley leaf on top.
+7. French-style meat: one thick slab of roasted meat with a clear pinkish-brown cut side, on top a thick cap of bright yellow melted cheese running down in rounded drips, two mushroom slices on top.
+8. Mystery dish: a plate completely covered by a big polished silver clay dome lid with a brass ball handle; one big chunky raised cream-yellow clay question mark on the front of the dome (this single question mark is the only sign allowed on the sheet). No food visible.
+Row 3, kitchen tools, no plates, same three-quarter view:
+9. One big chunky wooden serving spoon with a very round bowl, standing diagonally.
+10. A folded red-and-white checked tablecloth, puffy square stack with one corner hanging down, few big checks, honey-yellow edge.
+11. A chubby glass salt shaker with a silver domed cap with big holes, white salt inside.
+12. A chubby silver box grater with a brass handle on top and few big teeth holes.
+Row 4:
+13. A chubby silver metal bucket with a handle, heaped with big pale-blue ice cubes.
+14. A fresh green sprig: three big plump leaves on one short stem (it means everything that grows wild).
+15. A small heap of golden bread crumbs: about seven big chunky crumbs, clear pile shape.
+16. A gift: a brick-red wrapped box with a big honey-yellow bow and ribbon.

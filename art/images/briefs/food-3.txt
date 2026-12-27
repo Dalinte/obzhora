@@ -1,0 +1,28 @@
+Handmade modeling-clay (plasticine) from a stop-motion cartoon. Chunky rounded shapes, visible fingerprints and soft tool marks, matte clay with gentle glow in thin parts, no outlines. Warm late-morning light from the upper left, soft warm shading on the objects themselves. Saturated appetising colours: brick red, honey yellow, cream, grass green, golden brown crust. Friendly, funny, cosy, very tasty. No letters, no words, no numbers, no signs.
+
+VERY IMPORTANT, the look: this is toy food sculpted by hand from coloured plasticine, NOT realistic food and NOT a food photo. Smooth simplified lumps of flat solid coloured clay, puffy and rounded like a marshmallow, soft fingerprint dents, each ingredient is one plain clay piece in one or two bright cheerful colours. No pores, no fibres, no grain, no realistic crust, no tiny crumbs, no wet photographic gloss, no greyish brown: colours are clean, bright and sunny like in the attached game screen.
+
+A sprite sheet: exactly 16 separate objects in a strict grid, 4 columns by 4 rows, square image, all cells equal. Transparent background (real alpha), nothing between the objects: no table, no cell borders, no floor, no cast shadows on the background. Every object is centred in its own cell, all objects have the same apparent size and fill about 80 percent of the cell, with clear empty space around, nothing touches or crosses a cell edge. Every object must be recognised at 40 pixels: one or two big clear features, exaggerated size of the main food, few big pieces instead of many small ones, clean silhouette. No steam, no sparkles, no cutlery, no faces.
+
+The attached sheet of dishes on white plates is the previous sheet of the same set: same clay, same light. This time there are NO plates. These objects are shown very small, about 22 pixels, so each one is ONE single big simple shape with an unmistakable silhouette and one main colour, no tiny details, no extra pieces around. Reading order, left to right, top to bottom:
+
+Row 1
+1. Apple: one fat red apple with a short stem and one green leaf.
+2. Bread: one plump oval golden-brown loaf with three wide pale diagonal cuts.
+3. Meat: one big pink ham leg, round pink cut face with a pale fat ring and a white round bone in the middle, brick-red skin, one white bone end sticking out at the upper right.
+4. Cheese: one bright yellow triangular cheese wedge with three big round holes.
+Row 2
+5. Fish: one fat sky-blue fish, side view facing left, big fins, big tail, simple round eye.
+6. Milk: one chubby glass milk bottle full of white milk, wide neck, red cap.
+7. Onion: one round golden-orange onion bulb with a pointed top and small roots, two short green shoots.
+8. Mushroom: one chubby mushroom with a big round chocolate-brown cap and a thick cream stem.
+Row 3
+9. Honey: one chunky piece of golden honeycomb with few very big hexagon cells and thick amber honey dripping from its lower edge.
+10. Potato: one lumpy oval light-brown potato with three dark dimples.
+11. Strawberry: one big red heart-shaped strawberry with a green leafy top and few big pale seeds.
+12. Roasted chicken drumstick: one fat glossy orange-brown drumstick, meat at the upper left, white bone with two round knobs at the lower right.
+Row 4
+13. Burning campfire: bright orange and yellow flame of three thick tongues on two crossed brown logs.
+14. Burnt-out campfire: the same two crossed logs, now grey and charred, a small grey ash heap, one short thick curl of grey smoke clay. No flame.
+15. City gate: a cream-stone arch between two short round towers with crenellations, warm yellow glowing opening, two small red flags.
+16. Empty plate: the same round white clay plate as in the attached sheet, empty, with three golden crumbs left.

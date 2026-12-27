@@ -1,0 +1,28 @@
+Handmade modeling-clay (plasticine) from a stop-motion cartoon. Chunky rounded shapes, visible fingerprints and soft tool marks, matte clay with gentle glow in thin parts, no outlines. Warm late-morning light from the upper left, soft warm shading on the objects themselves. Saturated appetising colours: brick red, honey yellow, cream, grass green, golden brown crust. Friendly, funny, cosy, very tasty. No letters, no words, no numbers, no signs.
+
+VERY IMPORTANT, the look: this is toy food sculpted by hand from coloured plasticine, NOT realistic food and NOT a food photo. Smooth simplified lumps of flat solid coloured clay, puffy and rounded like a marshmallow, soft fingerprint dents, each ingredient is one plain clay piece in one or two bright cheerful colours. No pores, no fibres, no grain, no realistic crust, no tiny crumbs, no wet photographic gloss, no greyish brown: colours are clean, bright and sunny like in the attached game screen.
+
+A sprite sheet: exactly 16 separate objects in a strict grid, 4 columns by 4 rows, square image, all cells equal. Transparent background (real alpha), nothing between the objects: no table, no cell borders, no floor, no cast shadows on the background. Every object is centred in its own cell, all objects have the same apparent size and fill about 80 percent of the cell, with clear empty space around, nothing touches or crosses a cell edge. Every object must be recognised at 40 pixels: one or two big clear features, exaggerated size of the main food, few big pieces instead of many small ones, clean silhouette. No steam, no sparkles, no cutlery, no faces.
+
+The first attached sheet is the previous sheet of the same set: continue it with exactly the same clay, the same bold big simple pieces, the same light, the same plate and camera. All dishes (1 to 13) lie on the SAME round plain white clay plate with a thick rounded rim, three-quarter view from above. Few VERY BIG food pieces, rising above the plate. Reading order, left to right, top to bottom:
+
+Row 1
+1. Apple charlotte: a tall round golden-yellow sponge cake with smooth sides, a fan of seven big apple slices with red skin on top, one wedge cut out showing pale yellow crumb.
+2. Mushroom julienne: a small round reddish-brown clay pot with one short handle, bright yellow melted cheese bulging out and running over the rim in thick rounded drips, one big cream mushroom slice on top.
+3. Fish and potatoes: one whole plump golden-orange fried fish with a big tail and simple round eye, next to five very thick bright yellow potato sticks.
+4. Roast: one big round joint of brown roasted meat with a flat pink cut face, tied with two thick strings, three big golden round potatoes beside it.
+Row 2
+5. Potato pirozhki: three plump oval golden-brown baked buns, each with a thick braided seam along the top, the front one broken open showing white mashed potato.
+6. Honey gingerbread: one big thick heart-shaped warm brown gingerbread, a thick wavy white icing border, one white icing swirl in the middle.
+7. Cheese with honey: one big bright yellow cheese wedge with three big round holes, thick shiny amber honey pouring over it, one small chunky piece of honeycomb.
+8. Cheesecake: ONE tall triangular slice, smooth pale-cream filling, thin brown biscuit base, red berry sauce running down, one big strawberry on top. No layers.
+Row 3
+9. Strawberries and cream: a heap of five very big whole red strawberries with green leaves, thick white cream poured over the top.
+10. Mushroom pizza: a whole round pizza with a puffy golden crust, bright yellow cheese, a thin red sauce ring, four big cream mushroom slices, one slice pulled out with stretching cheese.
+11. Creamy mushroom soup: a deep white bowl on the plate, smooth pale cream soup, two big mushroom slices with brown caps, three green onion rings.
+12. Fish soup ukha: a deep white bowl on the plate, clear golden-yellow broth, a big sky-blue fish tail sticking high up out of the soup, two big yellow potato cubes, one white onion ring.
+Row 4
+13. Vareniki: five big pale cream-white boiled half-moon dumplings with thick pleated edges, a few golden fried onion strips on top.
+14. No plate: a neat compact PILE of golden-brown bread crumbs, one mound, pieces touching each other, big round chunky crumbs, pyramid silhouette.
+15. No plate: a closed silver clay serving dome with a brass ball handle on a flat silver tray rim, front view, plain, nothing on it.
+16. No plate: exactly the same closed serving dome in the same view, but the dome and the rim are bright brick-red clay, brass ball handle.
