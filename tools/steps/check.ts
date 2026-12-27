@@ -3,9 +3,11 @@
 import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
+  page.setDefaultTimeout(6000)
   const say = (name: string, ok: boolean, more: unknown = '') => { console.log(`${ok ? 'да ' : 'НЕТ'} ${name} ${typeof more === 'string' ? more : JSON.stringify(more)}`); if (!ok) process.exitCode = 1 }
   const state = () => page.evaluate(() => { const p = (window as any).game.play, s = p.state; return { busy: p.playing as boolean, phase: s.phase as string, id: `${s.run}.${s.round + 1}.${s.turn + 1}`, builds: s.builds as number, trays: s.trays as (string | null)[], belly: s.beast.belly as number, hunger: s.beast.hunger as number, tools: s.tools as string[], houses: s.blocks.flatMap((b: any, i: number) => b.plots.flatMap((h: any) => (h ? [`${i}:${h.kind}${h.level}`] : []))) as string[], ids: s.blocks.map((b: any) => b.id) as number[] } })
-  const calm = async () => { for (let i = 0; i < 400; i++) { await page.waitForTimeout(60); const s = await state(); if (s.busy) continue; if (await page.locator('.news.on').count()) { await page.waitForTimeout(540); await page.keyboard.press('Space'); await page.waitForTimeout(300); continue } return s } throw new Error('Показ не кончился') }
+  // Карточка открывается через миг после показа, поэтому спокойно только тогда, когда тихо три раза подряд.
+  const calm = async () => { for (let i = 0, still = 0; i < 400; i++) { await page.waitForTimeout(60); const s = await state(); if (s.busy) { still = 0; continue } if (await page.locator('.news.on').count()) { still = 0; await page.waitForTimeout(540); await page.keyboard.press('Space'); await page.waitForTimeout(300); continue } if (++still > 3) return s } throw new Error('Показ не кончился') }
   const at = async (block: number) => page.evaluate((id) => { const g = (window as any).game, p = g.field.point(id, 'wild').clone(); p.y -= 1.2; p.z += 1; return g.stage.project(p) as { x: number; y: number } }, block)
   await page.locator('.menu .btn').click(); await page.waitForFunction(() => !!(window as any).game?.play); let s = await calm()
   for (const name of (process.env.CASE ?? 'undo,drag,keys,reload').split(',')) {
