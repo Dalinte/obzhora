@@ -30,7 +30,7 @@ const WHEEL = 0.35, WAGON = { size: 1.12, turn: 0.2 }
 /** Сияние под плиткой: скруглённый лист чуть шире квартала. */
 const halo = (() => { const s = new THREE.Shape(), a = 1.13, r = 0.34; s.moveTo(-a + r, -a).lineTo(a - r, -a).quadraticCurveTo(a, -a, a, -a + r).lineTo(a, a - r).quadraticCurveTo(a, a, a - r, a).lineTo(-a + r, a).quadraticCurveTo(-a, a, -a, a - r).lineTo(-a, -a + r).quadraticCurveTo(-a, -a, -a + r, -a); return new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false }).rotateX(-Math.PI / 2) })()
 /** Одно здание стоит на квартале крупно, два рядом уменьшаются. С каждым уровнем здание растёт. */
-const sizeOf = (level: number, plots: number) => (1 + (level - 1) * 0.13) * (plots > 1 ? 0.86 : 1.16)
+const sizeOf = (level: number, plots: number) => (1 + (level - 1) * 0.1) * (plots > 1 ? 0.86 : 1.14)
 
 export class Field {
   readonly root = new THREE.Group()
@@ -105,7 +105,7 @@ export class Field {
   /** Что стало со зданием: у второго уровня звезда, у третьего ещё флажок, сыр со временем толстеет, рыба бледнеет. */
   private mark(o: THREE.Object3D, h: House) {
     for (const [name, from] of [['star', 2], ['flag', 3]] as const) { const at = o.getObjectByName(`${h.kind}-${name}`); if (at && h.level >= from && !at.children.length) at.add(this.model(name)) }
-    if (h.kind === 'cheesery') { const k = Math.min(1, h.satiety / 14) * 0.16; o.scale.x *= 1 + k * 0.4; o.scale.y *= 1 + k }
+    if (h.kind === 'cheesery') { const k = Math.min(1, h.satiety / 14); o.scale.x *= 1 + 0.08 * k; o.scale.y *= 1 + 0.05 * k; o.scale.z *= 1 + 0.05 * k }
     if (h.kind === 'fishery') { const k = Math.round(Math.max(0, Math.min(1, 1 - (h.satiety - 3) / 9)) * 3) / 3; o.traverse((m) => { if (m instanceof THREE.Mesh && (m.material as THREE.Material).name === 'matte') m.material = pale(m.material as THREE.MeshStandardMaterial, k) }) }
   }
   private lots(body: Body, free: boolean[]) { body.lots.forEach((m, i) => { m.visible = !!free[i] }) }

@@ -16,7 +16,7 @@ PAINT.update({
     'cloth': '#d4564c', 'gold': '#f4c763', 'coal': '#6a564d', 'ember': '#f6b24a', 'bowl': '#7d5140', 'lamp': '#ffd45a', 'lamplow': '#ff9f2c',
     'fire1': '#f05a1e', 'fire2': '#ff8f22', 'fire3': '#ffc638', 'fire4': '#fff1a0',
     'stone': '#c6b5a3', 'stonelight': '#d9cab8', 'stonedark': '#a08d7c', 'bush': '#86ad45', 'sun': '#ffd552', 'sunlow': '#ffb63a',
-    'pot': '#5d504c', 'potlight': '#7c6c66', 'porridge': '#f3b765', 'porridgelight': '#ffd894', 'spoon': '#c98f5e',
+    'star': '#ffd24a', 'pot': '#5d504c', 'potlight': '#7c6c66', 'porridge': '#f3b765', 'porridgelight': '#ffd894', 'spoon': '#c98f5e',
 })
 
 
@@ -151,8 +151,8 @@ def cauldron():
 
 # --- отличия уровней ---------------------------------------------------------
 def star():
-    m = Part('star', rough=0, shade=0); o = [((.135 if i % 2 == 0 else .066) * math.sin(math.pi * i / 5), (.135 if i % 2 == 0 else .066) * math.cos(math.pi * i / 5)) for i in range(10)][::-1]; c = np.array([[0, 0, .085]]); v = np.vstack([np.column_stack([o, np.zeros(10)]), np.column_stack([np.array(o) * .93, np.full(10, .035)]), c])
-    m.add(v, [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [(10 + i, 10 + (i + 1) % 10, 20) for i in range(10)], 'gold', .35, soft=.8)
+    m = Part('star', rough=0, shade=0); m.add(*ball((.165, .165, .075), (0, 0, -.02), sides=14, rows=3, cut=.5), 'cloth'); o = [((.128 if i % 2 == 0 else .060) * math.sin(math.pi * i / 5), (.128 if i % 2 == 0 else .060) * math.cos(math.pi * i / 5)) for i in range(10)][::-1]; c = np.array([[0, 0, .115]]); v = np.vstack([np.column_stack([o, np.full(10, .02)]), np.column_stack([np.array(o) * .95, np.full(10, .068)]), c])
+    m.add(v, [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [(10 + i, 10 + (i + 1) % 10, 20) for i in range(10)], 'star', .35, soft=.8)
 
 
 def flag():

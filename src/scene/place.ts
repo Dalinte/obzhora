@@ -93,18 +93,18 @@ export class Place {
     const line: THREE.Vector3[] = []
     for (let x = -26; x <= 30; x += 2) line.push(new THREE.Vector3(x, groundAt(x) - 0.03, 0.45))
     this.strip(line, () => 4.9, '#cfac98')
-    this.pave(-9, 21, 2.72, -1.9, (x) => groundAt(x) - 0.02, 0.56, 3)
+    this.pave(-9.5, 18, 2.72, -1.9, (x) => groundAt(x) - 0.02, 0.56, 3)
     // Забор по дальнему краю дороги, кусты у столбиков.
     const rnd = dice(8), fence: Spot[] = [], bush: Spot[] = []
-    for (let x = -13; x < 24; x += 1.5) fence.push({ at: [x, groundAt(x) - 0.04, -2.12], size: [1, 1, 1], turn: rnd(-0.03, 0.03) })
-    for (let x = -12; x < 24; x += rnd(1.6, 3.4)) { const s = rnd(0.7, 1.2); bush.push({ at: [x, groundAt(x) - 0.12, -2.45 + rnd(-0.2, 0.1)], size: [s, s, s], turn: rnd(0, 6) }) }
+    for (let x = -10; x < 19; x += 1.5) fence.push({ at: [x, groundAt(x) - 0.04, -2.12], size: [1, 1, 1], turn: rnd(-0.03, 0.03) })
+    for (let x = -10; x < 19; x += rnd(1.6, 3.4)) { const s = rnd(0.7, 1.2); bush.push({ at: [x, groundAt(x) - 0.12, -2.45 + rnd(-0.2, 0.1)], size: [s, s, s], turn: rnd(0, 6) }) }
     this.many('fence', fence, true); this.many('bush', bush, true)
   }
 
   /** Передний край: валуны под дорогой и кусты на них. Ниже начинается стол. */
   private near() {
     const rnd = dice(21), rocks: Spot[][] = [[], [], []], bush: Spot[] = []
-    for (const [z, top, high] of [[3.38, -0.50, 2.6], [4.5, -1.15, 2.6], [5.8, -2.0, 2.4]] as const) for (let x = -14 + rnd(0, 1); x < 26; x += rnd(1.25, 1.9)) {
+    for (const [z, top, high] of [[3.38, -0.50, 2.6], [4.5, -1.15, 2.6], [5.8, -2.0, 2.4]] as const) for (let x = -11 + rnd(0, 1); x < 20; x += rnd(1.25, 1.9)) {
       const w = rnd(1.5, 2.3), y = top + groundAt(x) - GROUND + (z < 4 ? rnd(-0.16, 0.05) : rnd(-0.28, 0.16)), tone = rnd(0.9, 1.08)
       rocks[Math.floor(rnd(0, 2.999))]!.push({ at: [x, y - high, z + rnd(-0.15, 0.15)], size: [w, high, w * 0.9], turn: rnd(-0.35, 0.35), tint: new THREE.Color(tone * 0.95, tone * rnd(0.88, 0.94), tone * rnd(0.86, 0.94)) })
       if (rnd() < 0.42) { const s = rnd(0.7, 1.25); bush.push({ at: [x + rnd(-0.7, 0.7), y - 0.10, z + rnd(-0.45, 0.3)], size: [s, s, s], turn: rnd(0, 6) }) }
@@ -113,11 +113,11 @@ export class Place {
     const deep = new THREE.Mesh(new THREE.PlaneGeometry(90, 9).translate(4, -5.05, 2.88), new THREE.MeshBasicMaterial({ color: '#a8583c' })); this.root.add(deep)
   }
 
-  /** Каньон за дорогой: стены рядами, чем дальше, тем бледнее. Верх у них ровный и невысокий: кварталы читаются первыми. */
+  /** Каньон за дорогой: стены рядами, чем дальше, тем бледнее. Ширина ряда как раз на кадр с запасом на длинную ленту. Верх у них ровный и невысокий: кварталы читаются первыми. */
   private canyon() {
     const rnd = dice(34), rocks: Spot[][] = [[], [], []], trees: Spot[] = [], bush: Spot[] = []
     // Каждый ряд: глубина, верх, высота столба, шаг, ширина, сколько деревьев.
-    for (const [z, top, high, step, wide, green] of [[-6.6, -2.7, 6, 1.5, 1.9, 0.20], [-9.0, -1.9, 8, 1.9, 2.4, 0.16], [-13.5, -3.3, 9, 2.4, 3.2, 0.12], [-18.5, -5.0, 11, 3.1, 4.2, 0.05], [-24, -6.4, 12, 4.0, 5.6, 0]] as const) for (let x = -34 + rnd(0, step); x < 52; x += step * rnd(0.8, 1.15)) {
+    for (const [z, top, high, step, wide, green] of [[-6.6, -2.7, 6, 1.5, 1.9, 0.20], [-9.0, -1.9, 8, 1.9, 2.4, 0.16], [-13.5, -3.3, 9, 2.4, 3.2, 0.12], [-18.5, -5.0, 11, 3.1, 4.2, 0.05], [-24, -6.4, 12, 4.0, 5.6, 0]] as const) for (let x = -18.5 + rnd(0, step); x < 30; x += step * rnd(0.8, 1.15)) {
       // Площадки одной высоты по три-четыре столба: силуэт получается столовыми горами, а не зубьями.
       const mesa = Math.round(1.3 * Math.sin(x * 0.27 + z) + 0.9 * Math.sin(x * 0.61 + z * 2)) * 0.42, open = x > 12.8 && x < 20.5 && z > -14 ? 2.6 + (z + 14) * 0.14 : 0, y = top + mesa * (wide / 2.8) - open + rnd(-0.07, 0.07), w = wide * rnd(0.92, 1.25), tone = rnd(0.90, 1.05)
       rocks[Math.floor(rnd(0, 2.999))]!.push({ at: [x, y - high, z + rnd(-0.4, 0.4)], size: [w, high / 4, w * 0.9], turn: rnd(-0.22, 0.22), tint: new THREE.Color(tone * 0.90, tone * 0.82, tone * 0.90) })
