@@ -10,7 +10,7 @@ import type { GameSound } from '../audio/game.ts'
 import type { Beast, Mood } from '../scene/beast.ts'
 import { Field, type Shine } from '../scene/field.ts'
 import { dishOnTongue } from './tongue.ts'
-import { blockAt, MOUTH } from '../scene/layout.ts'
+import { blockAt, MOUTH, SIGN } from '../scene/layout.ts'
 import { wait, type Timeline } from '../scene/motion.ts'
 import type { Stage } from '../scene/stage.ts'
 import { bookScreen, giftScreen, lostScreen, menuScreen, newsCard, wonScreen } from '../ui/cards.ts'
@@ -70,7 +70,7 @@ export class Play {
       else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && this.hintMap?.size) { const ids = [...this.hintMap.keys()], i = this.over === null ? (e.code === 'ArrowRight' ? -1 : ids.length) : ids.indexOf(this.over); this.hover(ids[(i + (e.code === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length]!) }
       else if (e.code === 'Enter' && this.over !== null) { e.preventDefault(); this.drop(this.over) } })
     // Облачко заказа стоит левее первой таблички, где бы камера её ни показала.
-    stage.onFrame(() => { const at = stage.project(new THREE.Vector3(0, 2.05, -0.6)); this.hud.orderEl.style.left = `${at.x}px` })
+    stage.onFrame(() => { const at = stage.project(SIGN); this.hud.orderEl.style.left = `${at.x}px` })
     screens.onEscape = () => { if (this.hand !== null) this.release(); else if (!this.busy) this.menu() }
   }
   get state() { return this.save.now }
