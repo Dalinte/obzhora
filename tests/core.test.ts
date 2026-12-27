@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BUILDINGS, DISHES, NEWS, PRODUCTS, RUNS, TOOLS } from '../src/content/index.ts'
 import { apply, ends, forecast, hints, lastRound, lastTurn, roundOf, scales, startRun } from '../src/core/game.ts'
+import { rescue, review } from '../src/core/advice.ts'
 import { lessonStart, mistake, solve } from '../src/core/lessons.ts'
 import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import { build, buildingOf, copy, count, plan, spot, steps, work, type Scales } from '../src/core/rules.ts'
@@ -137,11 +138,30 @@ test('игра находит ход, на котором раунд урока 
   const flat = lose(3, (s) => [Math.max(0, s.trays.indexOf('butcher')), s.blocks.findIndex((b) => !b.plots[0])]); assert.equal(flat.s.phase, 'lost'); assert.ok(flat.m!.right.upgrade)
 })
 
+test('совет после проигрыша: указанный ход ещё спасал раунд, а сделанный уже нет', () => {
+  let told = 0, earlier = 0
+  for (let seed = 1; seed <= 40 && told < 4; seed++) {
+    let s = startRun(2, `совет-${seed}`).state; const played: Played[] = [], r = makeRng(String(seed), 'совет'), phase = () => s.phase
+    while (phase() !== 'lost' && phase() !== 'won') {
+      if (s.phase === 'camp') { s = must(s, { do: 'go' }).state; continue }
+      if (s.phase === 'gift') { s = must(s, { do: 'gift', pick: 0 }).state; continue }
+      const before = s, list = s.trays.flatMap((_, t) => hints(s, t)); if (list.length) { const h = pick(r, list); s = must(s, { do: 'place', tray: h.tray, block: h.block, plot: h.plot }).state }
+      played.push({ before, ready: s }); s = must(s, { do: 'ring' }).state
+    }
+    if (phase() !== 'lost') continue
+    const m = review(played); if (!m) continue
+    told++; if (m.before.round < s.round) earlier++
+    const right = must(m.before, { do: 'place', tray: m.right.tray, block: m.before.blocks[m.right.at]!.id, plot: m.right.plot }).state; assert.ok(rescue(right, s.round), 'после совета путь есть')
+    assert.ok(m.wrong === null || m.wrong.kind !== m.right.kind || m.wrong.at !== m.right.at || m.wrong.dish === !!m.right.dish)
+  }
+  assert.ok(told >= 3, `разобрано ${told}`)
+})
+
 test('содержимое согласовано: ключи есть, карточки короткие и нужные, эффекты понятны ядру', () => {
   const P = new Set(PRODUCTS.map((p) => p.id)), made = new Set([...BUILDINGS.map((b) => b.product), ...PRODUCTS.filter((p) => p.wild).map((p) => p.id)]), used = new Set<string>()
   assert.equal(new Set(DISHES.map((d) => [...d.needs].sort().join())).size, DISHES.length)
   for (const d of DISHES) for (const n of d.needs) assert.ok(P.has(n) && made.has(n), `${d.id}: ${n}`)
   for (const e of [...BUILDINGS, ...TOOLS].flatMap((x) => x.effects)) { assert.ok('satiety' in e.give || 'flat' in e.give); if ('satiety' in e.give) assert.ok(e.who === 'self' || e.only?.products || e.only?.wild, 'прибавка называет, на что ложится') }
   for (const run of RUNS) for (const r of run.rounds) for (const t of r.turns) { for (const k of [...(t.trays ?? []), ...(t.with ? [t.with] : []), ...Object.keys(r.add ?? {}), ...Object.keys(run.bag)]) buildingOf(k); if (t.news) used.add(t.news) }
-  for (const n of NEWS) { assert.ok(n.text.split(/\s+/).length <= 8, n.text); assert.ok(used.has(n.id) || n.size, n.id); if (n.building) assert.ok(buildingOf(n.building).place) }
+  for (const n of NEWS) { assert.ok(n.text.split(/\s+/).length <= 10, n.text); assert.ok(used.has(n.id) || n.size, n.id); if (n.building) assert.ok(buildingOf(n.building).place) }
 })

@@ -10,9 +10,11 @@ import { Models } from './scene/models.ts'
 import { Timeline } from './scene/motion.ts'
 import { Stage } from './scene/stage.ts'
 import { portraits } from './scene/thumbs.ts'
+import { newsCard } from './ui/cards.ts'
 import { h } from './ui/dom.ts'
 import { Guide } from './ui/guide.ts'
 import { News, openNews } from './ui/news.ts'
+import { foodReady } from './ui/pictures.ts'
 import { Screens } from './ui/screens.ts'
 
 /** Улица за меню. */
@@ -21,7 +23,7 @@ const street = (): Block[] => [['apple', 'bakery'], ['mushroom', 'butcher'], ['h
 async function start() {
   // Без WebGL здесь будет ошибка, и заставка объяснит, что делать.
   const stage = new Stage(document.querySelector<HTMLCanvasElement>('#scene')!, { background: null, ambient: 0.42, exposure: 0.95, sun: { position: [-5, 12, 9], intensity: 1.9, area: 16 } })
-  const models = new Models(), coming = models.load(Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './')))
+  const models = new Models(), coming = Promise.all([models.load(Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './'))), foodReady()])
   const root = document.querySelector<HTMLElement>('#ui')!, screens = new Screens(root), line = new Timeline<Event>(stage), guide = new Guide(), news = new News((card) => openNews(screens, card))
   let play: Play | null = null, world: { field: Field; beast: Beast } | null = null
   // Модели приехали: за меню уже лежит Обжора, а перед ним его обед.
@@ -32,8 +34,9 @@ async function start() {
   const go = after(coming, () => {
     screens.clear()
     const { field, beast } = world!
-    play = new Play({ stage, field, beast, screens, line, guide, news, root, pics: portraits(models, BUILDINGS.map((b) => b.id), PRODUCTS.filter((p) => p.wild).map((p) => p.id)) })
-    if (import.meta.env.MODE === 'work') Object.assign(window, { game: { stage, models, screens, guide, news, line, play, field, beast } })
+    const pics = portraits(models, BUILDINGS.map((b) => b.id), PRODUCTS.filter((p) => p.wild).map((p) => p.id))
+    play = new Play({ stage, field, beast, screens, line, guide, news, root, pics })
+    if (import.meta.env.MODE === 'work') Object.assign(window, { game: { stage, models, screens, guide, news, line, play, field, beast, card: (id: string, dish: string) => openNews(screens, newsCard(id, pics, dish)) } })
     if (!play.resume()) play.begin()
   })
   const saved = readSave() !== null || readProfile().run > 1

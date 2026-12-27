@@ -1,0 +1,55 @@
+// Сценки карточек. Слева плохо, справа хорошо: крест и галочка одинаковые везде, подписи противоположны.
+// Половины играют по очереди, та, что играет сейчас, светится. Два круга, и обе застывают на последнем кадре.
+import type { DishId, NewsId } from '../core/types.ts'
+import { h } from './dom.ts'
+import { beastPic, caughtPic, dishPic, icon, stuckPic } from './icons.ts'
+
+export type Pics = Map<string, string>
+/** Клетка улицы: что растёт, что построено, сколько даёт. bitten: в зубах, stars: улучшена, gone: уже съедена. */
+interface Tile { wild?: string; house?: string; n?: number; bitten?: boolean; stars?: number; gone?: boolean }
+/** Кадр половины: улица и то, что из неё вышло. */
+interface Frame { tiles: Tile[]; sum?: string }
+interface Half { title: string; frames: Frame[]; beast?: boolean; head?: () => Node }
+
+const STEP = 620
+const tile = (pics: Pics, t: Tile) => h('span', { class: `tl ${t.bitten ? 'bitten' : ''} ${t.gone ? 'gone' : ''} ${t.wild && t.house ? 'both' : ''}` },
+  t.wild && h('img', { class: 'w', src: pics.get(t.wild) ?? '', alt: '' }), t.house && h('img', { class: 'b', src: pics.get(t.house) ?? '', alt: '' }), t.stars && h('sup', null, '★'.repeat(t.stars)), t.n !== undefined && h('b', null, String(t.n)))
+
+function half(pics: Pics, x: Half, good: boolean) {
+  const row = h('span', { class: 'row' }), el = h('div', { class: `half ${good ? 'good' : 'bad'}` }, h('em', null, good ? '✓' : '✕'), h('span', { class: 'top' }, x.head?.(), x.beast && beastPic(), row), h('b', { class: 'cap' }, x.title))
+  const draw = (i: number) => { const f = x.frames[Math.min(i, x.frames.length - 1)]!; row.replaceChildren(...f.tiles.map((t) => tile(pics, t)), ...(f.sum ? [h('span', { class: 'out' }, f.sum)] : [])) }
+  draw(0); return { el, draw, length: x.frames.length }
+}
+/** Две половины. Время идёт, только пока карточка на экране. */
+export function pair(pics: Pics, bad: Half, good: Half) {
+  const list = [half(pics, bad, false), half(pics, good, true)], el = h('div', { class: 'pair' }, list.map((x) => x.el)); let who = 0, at = 0, round = 0
+  const tick = () => {
+    if (!el.isConnected) { if (round || at) return } else {
+      list.forEach((x, i) => x.el.classList.toggle('on', i === who)); list[who]!.draw(at++)
+      if (at > list[who]!.length + 1) { at = 0; who = 1 - who; if (!who && ++round === 2) { list.forEach((x) => { x.draw(99); x.el.classList.remove('on') }); return } }
+    }
+    setTimeout(tick, STEP)
+  }
+  setTimeout(tick, 60); return el
+}
+/** Здание едет к пасти: в каждом кадре на клетку ближе, число меняется. */
+const ride = (house: string, numbers: readonly number[]): Frame[] => { const n = numbers.length, tiles = (at: number, x: Tile) => Array.from({ length: n }, (_, i): Tile => (i === at ? x : {})); return [...numbers.map((v, i) => ({ tiles: tiles(n - 1 - i, { house, n: v }) })), { tiles: tiles(0, { house, n: numbers.at(-1)!, bitten: true }) }] }
+const near = (house: string, n: number, length: number): Frame[] => [false, true].map((bitten) => ({ tiles: Array.from({ length }, (_, i): Tile => (i ? {} : { house, n, bitten })) }))
+/** Помощник посередине, слева и справа то, на что он действует или нет. */
+const beside = (kind: string, left: Omit<Tile, 'n'>, right: Omit<Tile, 'n'>, a: readonly number[], b: readonly number[]): Frame[] => a.map((n, i) => ({ tiles: [{ ...left, n }, { house: kind }, { ...right, n: b[i]! }] }))
+const cap = (name: 'clocheBad' | 'cloche', n?: number) => () => h('span', { class: 'cap-pic' }, icon(name), n && h('i', null, String(n)))
+const photo = (pic: Node, good: boolean, title: string, text: string) => h('div', { class: `half photo ${good ? 'good' : 'bad'}` }, h('em', null, good ? '✓' : '✕'), pic, h('b', { class: 'cap' }, title), h('span', null, text))
+
+/** dish: блюдо, о котором говорит карточка: на «Заказе» нарисовано именно то, что просит зверь. */
+export const SCENES: Record<NewsId, (pics: Pics, dish: DishId | null) => Node> = {
+  goal: () => h('div', { class: 'pair' }, photo(caughtPic(), false, 'Проигрыш', 'Обжора догнал повозку'), photo(stuckPic(), true, 'Победа', 'Обжора застрял в воротах')),
+  dish: (p) => pair(p, { title: 'Не складываются', frames: [{ tiles: [{ wild: 'apple', house: 'butcher' }] }, { tiles: [{ wild: 'apple', house: 'butcher' }], sum: '2 + 7 = 9' }] }, { title: 'Сложились в блюдо', frames: [{ tiles: [{ wild: 'apple', house: 'bakery' }] }, { tiles: [{ wild: 'apple', house: 'bakery' }], sum: '2 + 5 = 7' }, { tiles: [{ wild: 'apple', house: 'bakery' }], sum: '×2 = 14' }] }),
+  cheese: (p) => pair(p, { title: 'У пасти', beast: true, frames: near('cheesery', 1, 4) }, { title: 'Подальше от пасти', beast: true, frames: ride('cheesery', [1, 3, 5, 7]) }),
+  upgrade: (p) => pair(p, { title: 'На новое место', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher', n: 18 }, { wild: 'apple', n: 2 }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', n: 18 }, { wild: 'apple', house: 'butcher', n: 9 }] }] }, { title: 'Поверх такого же', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher', n: 18 }, { wild: 'apple', n: 2 }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', n: 32, stars: 1 }, { wild: 'apple', n: 2 }] }] }),
+  fish: (p) => pair(p, { title: 'Подальше от пасти', beast: true, frames: ride('fishery', [12, 9, 6, 3]) }, { title: 'У самой пасти', beast: true, frames: near('fishery', 12, 4) }),
+  hungry: (p) => pair(p, { title: 'Ничего не построил', head: cap('clocheBad', 2), frames: [{ tiles: [{ wild: 'apple', n: 2 }, { wild: 'mushroom', n: 2 }] }, { tiles: [{ wild: 'apple', n: 2, bitten: true }, { wild: 'mushroom', n: 2 }] }, { tiles: [{ wild: 'apple', n: 2, bitten: true }, { wild: 'mushroom', n: 2, bitten: true }] }] }, { title: 'Поставил здание', head: cap('cloche'), frames: [{ tiles: [{ wild: 'apple', house: 'bakery', n: 14 }, { wild: 'mushroom', n: 2 }] }, { tiles: [{ wild: 'apple', house: 'bakery', n: 14, bitten: true }, { wild: 'mushroom', n: 2 }] }] }),
+  oven: (p) => pair(p, { title: 'Рядом пусто', frames: beside('oven', { wild: 'apple' }, { wild: 'mushroom' }, [2, 4, 6], [2, 4, 6]) }, { title: 'Рядом с блюдами', frames: beside('oven', { wild: 'apple', house: 'bakery' }, { wild: 'mushroom', house: 'butcher' }, [14, 18, 22], [18, 22, 26]) }),
+  order: (_, dish) => h('div', { class: 'show' }, h('span', { class: 'big' }, beastPic()), h('span', { class: 'think' }, dishPic(dish, true)), '▸', h('span', { class: 'big' }, icon('gift'))),
+  cellar: (p) => pair(p, { title: 'Рядом с хлебом и мясом', frames: beside('cellar', { house: 'bakery' }, { house: 'butcher' }, [5, 5, 5], [7, 7, 7]) }, { title: 'Рядом с сыром и рыбой', frames: beside('cellar', { house: 'cheesery' }, { house: 'fishery' }, [1, 8, 15], [12, 14, 16]) }),
+  smokehouse: (p) => pair(p, { title: 'Рядом с хлебом и сыром', frames: beside('smokehouse', { house: 'bakery' }, { house: 'cheesery' }, [5, 5], [1, 1]) }, { title: 'Рядом с мясом и рыбой', frames: beside('smokehouse', { house: 'butcher' }, { house: 'fishery' }, [7, 22], [12, 27]) }),
+}

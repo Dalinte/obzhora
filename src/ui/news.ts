@@ -74,7 +74,7 @@ export function openNews(screens: Screens, card: NewsCard): Promise<void> {
       h('h2', { class: 'news-title' }, card.icon && h('span', { class: 'news-icon' }, card.icon()), card.title),
       picture && h('div', { class: `news-stage ${card.stage ? '' : 'plain'}` }, picture),
       h('p', null, rich(card.text)), card.best && bestLine(card.best),
-      h('button', { class: 'news-ok', type: 'button', onclick: close }, 'Понятно', h('kbd', null, 'Пробел')),
+      h('button', { class: 'news-ok', type: 'button', onclick: close }, 'Понятно'),
       card.from && h('small', null, card.from)))
     screens.show(el, { enter: close, onClose: done })
   })

@@ -4,7 +4,7 @@ import { buildingOf, toolOf } from '../core/rules.ts'
 import type { BuildingId, DishId, State } from '../core/types.ts'
 import { tempo } from '../app/settings.ts'
 import { h, plural } from './dom.ts'
-import { dishPic, icon, type ICON, productPic, toolPic } from './icons.ts'
+import { dishPic, icon, type IconName, productPic, toolPic } from './icons.ts'
 import { tip } from './tip.ts'
 
 export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void; refresh(): void }
@@ -15,7 +15,7 @@ export const arrow = (n: number) => (n ? h('i', { class: n > 0 ? 'up' : 'dn' }, 
 /** Помощник вместо своей сытости показывает, кому, сколько и где прибавит. Стрелка та же, что у чисел: растёт каждый ход. */
 export function scheme(kind: BuildingId, level = 1): HTMLElement | null {
   const e = buildingOf(kind).effects[0]; if (!e || !('satiety' in e.give) || e.who === 'self') return null
-  const n = e.give.satiety * (e.when === 'build' ? 1 : level), on = e.only?.products?.length ? e.only.products.map(productPic).join('') : '🌿'
+  const n = e.give.satiety * (e.when === 'build' ? 1 : level), on = e.only?.products?.length ? e.only.products.map(productPic) : icon('wild')
   return h('span', { class: 'scheme' }, h('b', null, on), e.when === 'turn' ? arrow(n) : h('b', { class: 'plus' }, `+${n}`), h('span', null, { around: 'рядом', next: 'следующему', city: 'всем', block: 'тут', self: '', beast: '' }[e.who]))
 }
 
@@ -45,9 +45,9 @@ export class Hud {
 <use href="#gutp" fill="#dfeaf4" fill-opacity=".62"/><g clip-path="url(#gut)"><rect class="plan" x="0" width="300" y="0" height="400" fill="url(#stripes)"/><rect class="food" x="0" width="300" y="0" height="400" fill="#f08a24"/><g class="lines"></g></g>
 <use href="#gutp" fill="none" stroke="#d58a5a" stroke-width="11"/><path d="M206 60 c0 34 6 54 24 82" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".7"/><rect x="166" y="8" width="72" height="24" rx="10" fill="#e7a06c"/></svg><b class="now"></b><b class="tag" data-keep="3"></b>`
     this.orderEl = h('div', { class: 'order', hidden: true }); this.roadEl = h('div', { class: 'road', 'data-keep': '2' }); this.traysEl = h('div', { class: 'trays' })
-    this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, h('i', { class: 'dome' }), h('span', null, 'К обеду', h('kbd', null, 'Пробел')))
-    const side = (name: keyof typeof ICON, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))
-    this.undoEl = side('back', 'Вернуть дом на поднос', act.undo); this.speedEl = side('fast', 'Скорость показа', act.speed)
+    this.bellEl = h('button', { class: 'bell', type: 'button', 'data-keep': '3', onclick: () => act.ring() }, h('i', { class: 'dome' }), h('span', null, 'К обеду'))
+    const side = (name: IconName, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))
+    this.undoEl = side('back', 'Вернуть здание на поднос', act.undo); this.speedEl = side('fast', 'Скорость показа', act.speed)
     this.crumbsEl = h('button', { class: 'crumbs', type: 'button', hidden: true, onclick: () => act.refresh() })
     this.noteEl = h('div', { class: 'note', role: 'status' })
     this.el = h('div', { class: 'hud' }, this.nightEl, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
@@ -92,13 +92,13 @@ export class Hud {
   }
 
   /** Подносы. dealt: что лежало в начале хода, чтобы закрытый поднос не спутать с пустым. */
-  trays(s: State, dealt: readonly (BuildingId | null)[], hand: number | null, fresh: BuildingId | null) {
+  trays(s: State, dealt: readonly (BuildingId | null)[], hand: number | null, marks: { fresh: ReadonlySet<BuildingId>; better: ReadonlySet<BuildingId> }) {
     this.traysEl.replaceChildren(...dealt.map((was, i) => {
       const kind = s.phase === 'build' ? s.trays[i] ?? null : null, b = kind ? buildingOf(kind) : null, grow = b?.effects.find((e) => e.when === 'turn' && e.who === 'self'), n = grow && 'satiety' in grow.give ? grow.give.satiety : 0
       if (!b) return h('div', { class: `tray ${was && s.phase === 'build' ? 'taken' : 'shut'}` }, h('i', { class: 'lid' }), h('i', { class: 'dish' }))
-      return h('button', { class: `tray ${hand === i ? 'held' : ''} ${s.builds ? '' : 'rest'} ${kind === fresh ? 'fresh' : ''}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': s.builds ? null : 'true', onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
-        h('i', { class: 'lid' }), h('i', { class: 'dish' }), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), kind === fresh && h('em', null, 'Новое'),
-        h('span', { class: 'label' }, h('b', null, b.name), h('span', null, b.product ? [String(b.satiety), leg(), arrow(n)] : scheme(kind!))), h('kbd', null, String(i + 1)))
+      return h('button', { class: `tray ${hand === i ? 'held' : ''} ${s.builds ? '' : 'rest'}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': s.builds ? null : 'true', onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
+        h('i', { class: 'lid' }), h('i', { class: 'dish' }), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение'),
+        h('span', { class: 'label' }, h('b', null, b.name), h('span', null, b.product ? [String(b.satiety), leg(), arrow(n)] : scheme(kind!))))
     }))
   }
   trayEl(i: number) { return this.traysEl.children[i] as HTMLElement | undefined }

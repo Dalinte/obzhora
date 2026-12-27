@@ -9,8 +9,6 @@ export interface Settings {
   speed: Speed
   /** «Быстрая» уже открыта. Игра открывает её после первых пяти-десяти раундов: set({ fast: true }). До этого переключателя скорости на экране нет. */
   fast: boolean
-  /** Меньше движения: у страницы появляется класс calm, анимации стилей сразу стоят в конце. */
-  calm: boolean
   hints: boolean
 }
 export const speedName: Record<Speed, string> = { 1: 'Обычная', 2: 'Быстрая' }
@@ -23,7 +21,7 @@ export const tempo = () => rush * TEMPO[settings.fast ? settings.speed : 1]
 const rush = import.meta.env?.MODE === 'work' ? Number(new URLSearchParams(location.search).get('rush')) || 1 : 1
 
 const KEY = own('settings')
-const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, fast: false, calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, hints: true }
+const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, fast: false, hints: true }
 const listeners = new Set<(s: Settings) => void>()
 
 function read(): Settings {
@@ -42,4 +40,6 @@ export function set(patch: Partial<Settings>) {
 /** Вызывается сразу с текущими значениями и потом при каждом изменении. */
 export function onSettings(l: (s: Settings) => void) { listeners.add(l); l(settings) }
 
-onSettings((s) => globalThis.document?.documentElement.classList.toggle('calm', s.calm))
+// Меньше движения: своего переключателя нет, слушаем браузер. Класс calm сразу ставит анимации стилей в конец.
+const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), follow = () => { globalThis.document?.documentElement.classList.toggle('calm', still!.matches) }
+if (still) { follow(); still.addEventListener('change', follow) }
