@@ -24,6 +24,7 @@ class Log {
 
 // ───────── Случай ─────────
 
+const streams = (seed: string): State['rng'] => ({ trays: makeRng(seed, 'trays'), land: makeRng(seed, 'land'), order: makeRng(seed, 'order'), gifts: makeRng(seed, 'gifts') })
 const fill = (s: State, stream: 'trays' | 'land', bag: Record<string, number>) => shuffle(s.rng[stream], Object.entries(bag).flatMap(([id, n]) => Array<string>(n).fill(id)))
 /** Мешок зданий раунда: из начала забега и всё, что добавили раунды до нынешнего. */
 const pool = (s: State): Record<BuildingId, number> => Object.assign({}, runOf(s.run).bag, ...runOf(s.run).rounds.slice(0, s.round + 1).map((r) => r.add ?? {}))
@@ -53,8 +54,11 @@ function openRound(s: State, log: Log) {
   s.open.push(...(r.open ?? []).filter((x) => !s.open.includes(x)))
   if (r.add) s.bags.buildings = fill(s, 'trays', pool(s))
   s.crumbs += r.crumbs ?? 0
+  wish(s, log)
+}
+function wish(s: State, log: Log) {
   s.order = s.promised = null
-  if (!r.order) return
+  if (!roundOf(s).order) return
   // Заказ всегда выполним: дикий продукт растёт во втором, третьем или четвёртом квартале, нужное здание есть в мешке, самого блюда на ленте ещё нет.
   const bag = Object.keys(pool(s)), maker = (needs: readonly string[]) => bag.find((k) => needs.includes(buildingOf(k).product ?? ''))
   const can = DISHES.filter((d) => d.needs.length === 2 && maker(d.needs) && s.blocks.slice(1, 4).some((b) => b.plots.includes(null) && d.needs.includes(b.wild.product)) && !s.blocks.some((b) => serve(b)?.id === d.id))
@@ -134,20 +138,29 @@ function camp(s: State, log: Log) {
 
 // ───────── Команды ─────────
 
-/** Новый забег. known: страницы, которые игрок уже раскрасил. */
-/** again: город уже игран. Учить нечему, поэтому кварталы начала перемешаны, а подносы с первого хода полные. */
+/** Новый забег. known: страницы, которые игрок уже раскрасил. again: город уже игран. Учить нечему, поэтому кварталы начала перемешаны, а подносы с первого хода полные. */
 export function startRun(id: number, seed: string, known: readonly DishId[] = [], again = false): Result {
   const run = runOf(id), r = run.rounds[0]!, log = new Log()
   const s: State = {
     v: VERSION, run: id, seed, phase: 'build', round: 0, turn: 0, rules: { ...run.rules }, open: [], blocks: [],
     beast: { id: run.beast, belly: 0, hunger: r.hunger, sleep: 0, tastes: {}, menu: [], mark: null },
     trays: [], builds: 0, crumbs: 0, tools: [], order: null, promised: null, gifts: [], known: [...known], bags: { buildings: [], land: [], tools: [] },
-    rng: { trays: makeRng(seed, 'trays'), land: makeRng(seed, 'land'), order: makeRng(seed, 'order'), gifts: makeRng(seed, 'gifts') }, nextId: 1,
+    rng: streams(seed), nextId: 1,
   }
   if (again) s.again = true
   s.blocks = (again ? shuffle(s.rng.land, r.start!) : r.start!).map((l) => block(s, l))
   openRound(s, log); deal(s, log)
   return { state: s, events: log.events }
+}
+
+/** Раунд с первого хода: город, запас, крошки и приборы те же, случай другой. start: состояние первого хода этого раунда. */
+export function replay(start: State, seed: string): State {
+  const s = structuredClone(start), log = new Log()
+  s.rng = streams(seed); if (s.order) s.asked = (s.asked ?? []).slice(0, -1)
+  // Мешки собираем заново: остаток прежнего повторил бы те же подносы и ту же землю.
+  s.bags.buildings = fill(s, 'trays', pool(s)); s.bags.land = []
+  wish(s, log); deal(s, log)
+  return s
 }
 
 /** Обычные постройки кончились, но хватает крошек на лишнюю. */
