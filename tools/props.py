@@ -185,6 +185,7 @@ def menu():
     def shade(im, k): a = arr(im); a[..., :3] *= k; return img(a)
     save('board', m['board'], 1240, 84)
     save('btn-red', shade(calm(m['btn-red'], mid, .4), .9), 300); save('btn-green', shade(calm(m['btn-green'], mid, .4), .84), 300)
+    save('btn-gold', dye(calm(paper(m['btn-cream']), mid, .4), (243, 186, 66)), 300)
     save('btn-cream', calm(paper(m['btn-cream']), mid, .4), 300); save('page', calm(paper(m['page']), mid, .4), 240); save('lawn', calm(m['lawn'], (.2, .2, .8, .7), .55), 240)
 
 

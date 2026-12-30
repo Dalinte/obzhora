@@ -120,7 +120,8 @@ def build():
     all_ = {'hunger': cut('small', SMALL, 3, 3)['hunger']}; all_['hungerPale'] = pale(all_['hunger'])
     all_.update({k: dark(v) if k in ('music', 'sound') else v for k, v in cut('marks', MARKS, 3, 3).items() if k in ('no', 'yes', 'music', 'sound')})
     for name in SHEETS: all_.update(cut(name))
-    one = clean(Image.open(ROOT / 'art/images/wagon.png')); one = Image.fromarray(one.round().astype(np.uint8)); all_['wagon'] = one.crop(one.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox())
+    for key in ('wagon', 'again'): one = Image.fromarray(clean(Image.open(ROOT / f'art/images/{key}.png')).round().astype(np.uint8)); all_[key] = one.crop(one.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox())
+    all_['again'] = dark(all_['again'])
     all_['clocheNow'] = gold(all_['cloche'])
     keys = [k for k in DISHES] + sorted(k for k in all_ if k not in DISHES)
     rows = -(-len(keys) // COLS); sheet = Image.new('RGBA', (COLS * CELL, rows * CELL)); cells = {}

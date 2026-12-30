@@ -1,0 +1,7 @@
+Handmade modeling-clay (plasticine) interface icon from a stop-motion cartoon. Chunky rounded shape, soft fingerprint dents, matte clay, no outlines. Warm late-morning light from the upper left, soft warm shading on the object itself. No letters, no words, no numbers.
+
+The attached sheet of icons is the previous sheet of the same set: same clay, same light, same bold simple pieces.
+
+Exactly ONE object, centred, filling about 85 percent of a square image, seen flat from the front. Transparent background (real alpha), no floor, no cast shadow on the background, clean silhouette, nothing touches the image edge.
+
+The object: a "start again" sign. One very thick round roll of pale cream parchment clay colour #FDF0D2, bent into an almost complete circle, open at the upper right, the end of the roll turns into one big fat triangular arrowhead that points clockwise. Big empty round hole in the middle. The roll is as thick as the thickest icons of the attached sheet. It must be recognised at 24 pixels as a circular "restart" arrow, and must not look like the curved "undo" arrow of the attached sheet.

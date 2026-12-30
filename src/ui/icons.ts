@@ -4,7 +4,7 @@ import { food } from './pictures.ts'
 // Значки. У каждого понятия один, рисунок одинаковый на поле, на подносе, в карточке и в книге (docs/TEXTS.md). Все нарисованы и лежат на общем листе с едой.
 const DRAWN = {
   leg: 'leg', hunger: 'hungerPale', plate: 'plate', cloche: 'cloche', clocheBad: 'clocheBad', clocheNow: 'clocheNow', fire: 'fire', ash: 'ash', gate: 'gate', crumb: 'crumbs', gift: 'gift', wild: 'wild',
-  upgrade: 'upgrade', star: 'star', wagon: 'wagon', lock: 'lock', back: 'back', book: 'book', gear: 'gear', fast: 'fast', slow: 'slow', music: 'music', sound: 'sound', yes: 'yes', no: 'no',
+  upgrade: 'upgrade', star: 'star', wagon: 'wagon', lock: 'lock', back: 'back', again: 'again', book: 'book', gear: 'gear', fast: 'fast', slow: 'slow', music: 'music', sound: 'sound', yes: 'yes', no: 'no',
 } as const
 export type IconName = keyof typeof DRAWN
 export function icon(name: IconName): Element { const el = food(DRAWN[name]); el.classList.add('ico'); return el }
