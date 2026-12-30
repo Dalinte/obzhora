@@ -8,6 +8,6 @@ export const btn = (text: string, go: () => void, plain = false) => h('button', 
 /** Главная кнопка экрана: одна и крупнее всех. */
 export const main = (text: string, go: () => void) => h('button', { class: 'btn main', type: 'button', onclick: go }, text)
 export const AGAIN = { round: 'Начать с первого хода', city: 'Начать с первого раунда' } as const
-/** Начать заново: золотая кнопка со стрелкой по кругу. Под словами мелко, какой раунд пойдёт снова и останется ли город. go: null, когда начинать заново нечего. big: на этом экране она главная. */
-export const again = (what: keyof typeof AGAIN, round: number, go: (() => void) | null, big = false, text: string = AGAIN[what]) => h('button', { class: `btn gold ${big ? 'main' : ''}`, type: 'button', disabled: !go, onclick: () => go?.() }, icon('again'), h('span', null, text, h('small', null, `Снова раунд ${round}, город ${what === 'round' ? 'прежний' : 'новый'}`)))
+/** Начать заново: золотая кнопка со стрелкой по кругу. Под словами мелко, какой раунд пойдёт снова и останется ли город. text: свои слова, если возвращаемся в прошлый раунд. go: null, когда начинать заново нечего. big: на этом экране она главная. */
+export const again = (what: keyof typeof AGAIN, round: number, go: (() => void) | null, big = false, text: string = AGAIN[what]) => h('button', { class: `btn gold ${big ? 'main' : ''}`, type: 'button', disabled: !go, onclick: () => go?.() }, icon('again'), h('span', null, text, h('small', null, text !== AGAIN[what] ? 'Город станет прежним' : `Снова раунд ${round}, город ${what === 'round' ? 'прежний' : 'новый'}`)))
 export const CITY = ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый', 'Шестой']

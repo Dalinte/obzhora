@@ -1,6 +1,6 @@
 // Проходит город одной мышью за того, кто берёт самое большое число на табличках: npm run shot -- --query "?rush=8&seed=1&run=3" --steps tools/steps/auto.ts
 // Подносы читает наведением, ставит щелчком по полю, звонит по звонку, карточки закрывает кнопкой. Клавиш и внутренних вызовов нет, состояние игры только читает.
-// Переменные: TURNS сколько ходов пройти, SHOTS номера ходов, которые снять до стройки и после, ещё gift и end. STOP: закончить на первом экране победы или проигрыша.
+// Переменные: TURNS сколько ходов пройти, SHOTS номера ходов, которые снять до стройки и после, ещё gift и end. STOP=1: закончить на первом экране победы или проигрыша, STOP=won: проиграл, значит, возвращается и играет до ворот.
 import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
@@ -21,7 +21,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     if (s.phase === 'gift') { await page.waitForTimeout(350); if (want.has('gift')) await shot('подарок'); await page.locator('.giftcard').first().click(); await page.waitForTimeout(300); continue }
     if (await page.locator('.shade.on').count()) {
       const text = (await page.locator('.shade.on').innerText()).replace(/\n+/g, ' | '); log.push(text); if (want.has('end')) { await page.waitForTimeout(400); await shot(`экран-${s.id}`) }
-      if (process.env.STOP) break
+      if (process.env.STOP && (process.env.STOP !== 'won' || text.includes('спасён'))) break
       await page.waitForTimeout(400); await page.locator('.shade.on .btn').first().click(); await page.waitForTimeout(300); continue
     }
     if (s.phase !== 'build') continue
