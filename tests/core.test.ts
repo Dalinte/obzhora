@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BUILDINGS, DISHES, NEWS, PRODUCTS, RUNS, TOOLS } from '../src/content/index.ts'
-import { apply, ends, forecast, hints, lastRound, lastTurn, roundOf, scales, startRun } from '../src/core/game.ts'
+import { apply, ends, forecast, hints, lastRound, lastTurn, replay, roundOf, scales, startRun } from '../src/core/game.ts'
 import { rescue, review } from '../src/core/advice.ts'
 import { lessonStart, mistake, solve } from '../src/core/lessons.ts'
 import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
-import { build, buildingOf, copy, count, plan, spot, steps, work, type Scales } from '../src/core/rules.ts'
+import { build, buildingOf, copy, count, plan, serve, spot, steps, work, type Scales } from '../src/core/rules.ts'
 import type { Block, Command, Played, State } from '../src/core/types.ts'
+import { does } from '../src/ui/words.ts'
 import { lesson } from '../tools/lessons.ts'
 
 const S: Scales = { rules: RUNS[1]!.rules, tools: [], order: null }
@@ -163,6 +164,23 @@ test('заказ последнего раунда платит сразу: жи
   const s = startRun(2, 'пир').state; s.round = 4; s.turn = 1; s.beast.hunger = 38; s.beast.belly = 30; s.order = 'charlotte'; s.blocks = strip('apple+bakery apple apple apple')
   const r = must(s, { do: 'ring' }), treat = r.events.find((e) => e.e === 'treat'); assert.equal(r.state.phase, 'build'); assert.deepEqual(treat && { satiety: treat.satiety, belly: treat.belly }, { satiety: 38, belly: 30 + 14 - 38 + 38 }); assert.equal(r.state.beast.belly, 44); assert.equal(r.state.served, 1); assert.deepEqual(r.state.tools, [])
 })
+test('раунд с первого хода: город, запас и приборы те же, подносы и земля другие, учебные раунды прежние', () => {
+  let fresh = 0, orders = 0
+  for (const id of [2, 3]) for (let seed = 1; seed <= 6; seed++) {
+    // До второго раунда доходит сытый город, дальше сравниваем его первый ход с двадцатью повторами.
+    let s = startRun(id, `повтор-${seed}`).state; for (let n = 0; n < 60 && !(s.round === 2 && s.phase === 'build'); n++) { if (s.phase === 'build') s.beast.belly = 999; s = must(s, s.phase === 'camp' ? { do: 'go' } : s.phase === 'gift' ? { do: 'gift', pick: 0 } : { do: 'ring' }).state }
+    const kept = (x: State) => [x.run, x.round, x.turn, x.phase, x.blocks, x.beast, x.crumbs, x.tools, x.rules, x.known, x.builds, x.open, x.nextId], hands = new Set<string>(), lands = new Set<string>()
+    for (let n = 0; n < 20; n++) {
+      const a = replay(s, `снова-${n}`); assert.deepEqual(kept(a), kept(s)); assert.deepEqual(a, replay(s, `снова-${n}`)); assert.equal(a.trays.filter(Boolean).length, 3); hands.add(a.trays.join())
+      a.beast.belly = 999; lands.add(must(a, { do: 'ring' }).state.blocks.at(-1)!.wild.product); const w = roundOf(a).turns[0]!.with; if (w) assert.ok(a.trays.includes(w), 'новинка раунда на подносе')
+      if (a.order) { orders++; assert.equal(a.asked!.length, new Set(a.asked).size); assert.equal(a.asked!.at(-1), a.order); assert.ok(!a.blocks.some((b) => serve(b)?.id === a.order)) }
+    }
+    if (hands.size > 5 && lands.size > 2) fresh++
+  }
+  assert.ok(fresh >= 11, `по-настоящему разных ${fresh} из 12`); assert.ok(orders > 100)
+  for (const n of [0, 1, 2, 3]) { const s = lessonStart(n), a = replay(s, 'урок ещё раз'); assert.deepEqual([a.trays, a.blocks, a.builds], [s.trays, s.blocks, s.builds]); assert.equal(solve(a).can, true) }
+  assert.deepEqual(replay(startRun(2, 'рыба').state, 'другой').trays, ['fishery', null, null], 'учебный первый ход остаётся')
+})
 test('от чего отказался, то в следующем подарке не предлагают, пока есть другое', () => {
   for (const seed of ['раз', 'два', 'три', 'четыре']) {
     let s = startRun(2, seed).state; const seen: string[][] = []; Object.assign(s, { phase: 'gift', gifts: ['spoon', 'cloth'] })
@@ -215,4 +233,8 @@ test('содержимое согласовано: ключи есть, карт
   for (const e of [...BUILDINGS, ...TOOLS].flatMap((x) => x.effects)) { assert.ok('satiety' in e.give || 'flat' in e.give); if ('satiety' in e.give) assert.ok(e.who === 'self' || e.only?.products || e.only?.wild, 'прибавка называет, на что ложится') }
   for (const run of RUNS) for (const r of run.rounds) for (const t of r.turns) { for (const k of [...(t.trays ?? []), ...(t.with ? [t.with] : []), ...Object.keys(r.add ?? {}), ...Object.keys(run.bag)]) buildingOf(k); if (t.news) used.add(t.news) }
   for (const n of NEWS) { assert.ok(n.text.split(/\s+/).length <= 10, n.text); assert.ok(used.has(n.id) || n.size, n.id); if (n.building) assert.ok(buildingOf(n.building).place) }
+})
+test('слова о здании называют число его уровня', () => {
+  assert.equal(does('oven'), buildingOf('oven').does); assert.match(does('oven', 2), /\+4 всему/); assert.match(does('cheesery', 3), /Сначала 1 сытость, потом \+6/); assert.match(does('fishery', 2), /Сразу 12 сытости, потом −6 каждый ход, минимум 3/); assert.match(does('smokehouse', 2), /на 30\./)
+  for (const b of BUILDINGS) { const e = b.effects[0]; if (e && 'satiety' in e.give) assert.notEqual(does(b.id, 2), b.does, b.id); else assert.equal(does(b.id, 2), b.does) }
 })

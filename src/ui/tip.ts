@@ -44,8 +44,8 @@ export const bestLine = (text: string, found?: Set<string>) => h('p', { class: '
 let layer: HTMLElement | undefined
 let timer = 0, watch = 0, owner: unknown = null, waiting: unknown = null
 
-/** Показать подсказку у точки или прямоугольника экрана. Для предметов сцены вызывай её сам. */
-export function showTip(tip: Tip, place: Place, by: unknown = null) {
+/** Показать подсказку у точки или прямоугольника экрана. Для предметов сцены вызывай её сам. still: стоит ровно над вещью, даже если закроет соседей. */
+export function showTip(tip: Tip, place: Place, by: unknown = null, still = false) {
   layer ??= h('div', { class: 'tips', 'aria-hidden': 'true' })
   if (!layer.isConnected) document.body.append(layer)
   const found = new Set<string>()
@@ -65,7 +65,7 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   layer.replaceChildren(...(main ? [main] : []), ...(side.length ? [h('div', { class: 'tip-side' }, side)] : []))
   layer.classList.add('on')
   // Подсказку обучения не закрываем: она говорит о том же предмете.
-  const hint = placeOf('.hint.on'), spot = findSpot(layer.offsetWidth, layer.offsetHeight, place, 14, [...blocks(place), ...(hint ? [{ ...boxOf(hint), weight: 6 }] : [])])
+  const hint = placeOf('.hint.on'), spot = findSpot(layer.offsetWidth, layer.offsetHeight, place, 14, [...(still ? [] : blocks(place)), ...(hint ? [{ ...boxOf(hint), weight: 6 }] : [])])
   layer.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`
 }
 export function hideTip(by: unknown = null) {
@@ -77,7 +77,7 @@ export function hideTip(by: unknown = null) {
 }
 
 /** Подсказка для элемента интерфейса: по наведению и по фокусу с клавиатуры. */
-export function tip(el: HTMLElement, make: () => Tip | null, delay = 140) {
+export function tip(el: HTMLElement, make: () => Tip | null, delay = 140, still = false) {
   /** По вещи щёлкнули: о ней уже знают. Подсказка вернётся, когда мышь уйдёт и придёт снова. */
   let known = false
   const open = (wait: number) => {
@@ -86,7 +86,7 @@ export function tip(el: HTMLElement, make: () => Tip | null, delay = 140) {
     timer = window.setTimeout(() => {
       waiting = null
       const t = make(), place = placeOf(el)
-      if (t && place) showTip(t, place, el)
+      if (t && place) showTip(t, place, el, still)
     }, wait)
   }
   const close = () => { if (waiting === el) { clearTimeout(timer); waiting = null } hideTip(el) }

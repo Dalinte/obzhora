@@ -4,7 +4,7 @@ import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const how = process.env.PLACE ?? 'near'
-  await page.locator('.menu .btn').click()
+  await page.locator('.menu .main').click()
   for (let i = 0; i < 400; i++) {
     await page.waitForTimeout(60)
     const s = await page.evaluate(() => { const p = (window as any).game?.play; return p ? { busy: p.playing, phase: p.state.phase, builds: p.state.builds } : null }); if (!s || s.busy) continue

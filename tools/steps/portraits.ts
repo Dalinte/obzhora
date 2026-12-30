@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import type { Page } from 'playwright-core'
 
 export default async (page: Page) => {
-  await page.locator('.menu .btn').click(); await page.waitForFunction(() => !!(window as any).game?.play); await page.waitForTimeout(700)
+  await page.locator('.menu .main').click(); await page.waitForFunction(() => !!(window as any).game?.play); await page.waitForTimeout(700)
   await page.keyboard.press('Space'); await page.waitForTimeout(500)
   const run = (code: string) => page.evaluate(`(async () => { const g = window.game, { field, beast, stage, play } = g, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); ${code} })()`)
   /** Снимок куска сцены, сжатый самим браузером в webp. */

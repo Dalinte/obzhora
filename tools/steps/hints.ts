@@ -26,7 +26,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     // Карточки прошлых городов игрок уже видел, иначе они займут очередь новых.
     const seen = [['goal', 'dish', 'cheese', 'upgrade'], ['fish', 'hungry', 'oven', 'order', 'cellar', 'smokehouse']].slice(0, Number(run) - 1).flat()
     await page.goto(root); await page.evaluate((news) => { localStorage.clear(); localStorage.setItem('obzhora.settings', JSON.stringify({ music: 0, sfx: 0, speed: 1, fast: false, hints: true })); localStorage.setItem('obzhora.news', JSON.stringify({ v: 1, data: news })) }, seen)
-    await page.goto(`${root}?${extra}&run=${run}&round=${round}`); await page.locator('.menu .btn').click(); await page.waitForFunction(() => !!(window as any).game?.play)
+    await page.goto(`${root}?${extra}&run=${run}&round=${round}`); await page.locator('.menu .main').click(); await page.waitForFunction(() => !!(window as any).game?.play)
     for (let turn = 1; turn <= Number(process.env.TURNS ?? 3); turn++) {
       await calm(); await look(`${id}.${turn}`)
       for (let k = 0; k < 3; k++) {

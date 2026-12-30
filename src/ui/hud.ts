@@ -7,8 +7,12 @@ import { h, plural } from './dom.ts'
 import { dishPic, icon, type IconName, productPic, toolPic } from './icons.ts'
 import { GUT, prop, PROPS } from './pictures.ts'
 import { tip } from './tip.ts'
+import { does } from './words.ts'
 
-export interface Actions { grab(tray: number): void; peek(tray: number | null): void; ring(): void; undo(): void; book(): void; menu(): void; speed(): void }
+/** Столько миллисекунд мышь стоит над зданием, прежде чем о нём расскажут: пока она едет мимо, говорят числа. */
+export const REST = 450
+/** idle: зданию с этого подноса сейчас некому помочь. */
+export interface Actions { grab(tray: number): void; peek(tray: number | null): void; idle(tray: number): boolean; ring(): void; undo(): void; book(): void; menu(): void; speed(): void }
 export const leg = () => icon('leg')
 
 /** Стрелка рядом с числом: на сколько оно изменится за ход. */
@@ -35,6 +39,8 @@ export class Hud {
   private readonly undoEl: HTMLButtonElement
   private readonly speedEl: HTMLButtonElement
   private readonly crumbsEl: HTMLElement
+  /** Места под здания этого хода: пустые показывают, сколько ещё влезет. */
+  readonly placesEl: HTMLElement
   private readonly noteEl: HTMLElement
   private readonly pics: Map<string, string>
   private readonly act: Actions
@@ -54,12 +60,14 @@ export class Hud {
     const side = (name: IconName, label: string, go: () => void) => h('button', { class: 'round', type: 'button', 'aria-label': label, title: label, onclick: go }, icon(name))
     this.undoEl = side('back', 'Вернуть здание на поднос', act.undo); this.speedEl = side('fast', 'Скорость показа', act.speed)
     this.crumbsEl = h('div', { class: 'crumbs', 'data-keep': '1', hidden: true })
-    this.noteEl = h('div', { class: 'note', role: 'status' })
-    this.el = h('div', { class: 'hud' }, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Настройки', act.menu), this.speedEl), this.noteEl)
+    this.placesEl = h('div', { class: 'places', 'data-keep': '1', hidden: true })
+    this.noteEl = h('div', { class: 'note', role: 'status', 'data-keep': '4' })
+    this.el = h('div', { class: 'hud' }, this.bellyEl, this.orderEl, this.roadEl, h('div', { class: 'table' }, h('div', { class: 'cloth' }), this.traysEl, this.crumbsEl, this.placesEl, this.bellEl), h('div', { class: 'side' }, this.undoEl, side('book', 'Поваренная книга', act.book), side('gear', 'Пауза и настройки', act.menu), this.speedEl), this.noteEl)
     root.prepend(this.el)
     tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько нужно зверю на каждый обед. После обеда эта сытость уходит из живота.\nПолосы показывают, что добавит этот обед.' }))
     tip(this.orderEl, () => { const d = DISHES.find((x) => x.id === this.wish); return d ? { title: d.name, body: () => h('div', { class: 'recipe' }, d.needs.flatMap((id, i) => [i ? h('span', null, '+') : null, productPic(id), h('span', null, productOf(id).name.toLowerCase())])) } : null })
     tip(this.crumbsEl, () => ({ title: 'Крошки', text: `Каждое съеденное блюдо роняет крошку.\nЗа ${RUNS[0]!.rules.extra} крошки можно взять ещё одно здание в тот же ход.` }))
+    tip(this.placesEl, () => ({ title: 'Места для зданий', text: `За ход можно поставить два здания.${this.placesEl.querySelector('.more') ? '\nКрошек хватает ещё на одно.' : ''}` }))
     tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: без новых построек он съест в этот ход столько кварталов. Повозка вместо числа означает, что он её догонит.' : ''}` }))
   }
 
@@ -104,13 +112,24 @@ export class Hud {
     // Обычные постройки кончились, но здание можно купить за крошки: на подносе висит ценник.
     // Ленты молчат, пока здание в руке: выбор сделан, а подсказке под кварталом нужно место.
     const price = marks.price ?? null, rest = !s.builds && !price?.enough
-    this.traysEl.replaceChildren(...dealt.map((was, i) => {
+    this.traysEl.replaceChildren(...dealt.map((was, i): HTMLElement => {
       const kind = s.phase === 'build' ? s.trays[i] ?? null : null, b = kind ? buildingOf(kind) : null, grow = b?.effects.find((e) => e.when === 'turn' && e.who === 'self'), n = (grow && 'satiety' in grow.give ? grow.give.satiety : 0) + (b?.product ? helped(b.product, s.tools) : 0)
       if (!b) return h('div', { class: `tray ${was && s.phase === 'build' ? 'taken' : 'shut'}` }, prop(was && s.phase === 'build' ? 'tray-open' : 'tray-shut'))
-      return h('button', { class: `tray ${hand === i ? 'held' : ''} ${rest ? 'rest' : ''}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': rest ? 'true' : null, onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
+      const el = h('button', { class: `tray ${hand === i ? 'held' : ''} ${rest ? 'rest' : ''}`, type: 'button', 'data-tray': i, 'data-keep': hand === null ? '2' : null, 'aria-pressed': String(hand === i), 'aria-disabled': rest ? 'true' : null, onpointerdown: (e: PointerEvent) => { if (e.button === 0) this.act.grab(i) }, onpointerenter: () => this.act.peek(i), onpointerleave: () => this.act.peek(null) },
         prop('tray-open'), h('img', { src: this.pics.get(kind!) ?? '', alt: '', draggable: 'false' }), hand === null && (marks.fresh.has(kind!) ? h('em', null, 'Новое здание') : marks.better.has(kind!) && h('em', { class: 'better' }, 'Улучшение')), price && h('span', { class: `price ${price.enough ? '' : 'poor'}` }, icon('crumb'), String(price.cost)),
         h('span', { class: 'label' }, h('b', null, b.name), h('span', null, b.product ? [String(b.satiety), leg(), arrow(n)] : scheme(kind!))))
+      // Имя и числа уже на подносе, прибавки на табличках. Мышь задержалась: говорим словами, что здание делает.
+      tip(el, () => (hand === null ? { text: does(kind!) + (this.act.idle(i) ? '\nСейчас никому не поможет.' : '') } : null), REST, true); return el
     }))
+  }
+  /**
+   * За ход можно поставить несколько зданий: между подносами и звонком лежит по месту на каждое, поставленное занимает своё.
+   * extra: крошек хватает ещё на одно, для него открывается отдельное место. Одно здание за ход: мест не показываем, хватает подносов.
+   */
+  places(all: number, put: readonly BuildingId[], extra: boolean) {
+    this.placesEl.hidden = all < 2; const n = Math.max(all, put.length) + (extra ? 1 : 0)
+    this.placesEl.setAttribute('aria-label', `Зданий за ход: ${put.length} из ${n}`)
+    this.placesEl.replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { class: i >= all ? 'more' : '' }, put[i] ? h('img', { src: this.pics.get(put[i]!) ?? '', alt: '' }) : i >= all ? icon('crumb') : null)))
   }
   trayEl(i: number) { return this.traysEl.children[i] as HTMLElement | undefined }
   /** Счётчик крошек слева от подносов. */

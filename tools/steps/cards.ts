@@ -3,7 +3,7 @@
 import type { Page } from 'playwright-core'
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
-  await page.locator('.menu .btn').click(); await page.waitForFunction(() => !!(window as any).game?.play); await page.waitForTimeout(500)
+  await page.locator('.menu .main').click(); await page.waitForFunction(() => !!(window as any).game?.play); await page.waitForTimeout(500)
   await page.evaluate(() => (window as any).game.screens.clear())
   for (const id of (process.env.CARDS ?? 'goal,dish,cheese,upgrade,fish,hungry,oven,order,cellar,smokehouse').split(',')) {
     await page.waitForTimeout(350); await page.evaluate((x) => { const g = (window as any).game; g.guide.forget(); void g.card(x, 'fishchips') }, id)

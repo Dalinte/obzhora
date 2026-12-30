@@ -6,14 +6,14 @@ import type { Page } from 'playwright-core'
 
 type Box = Record<string, any>
 const look = (page: Page) => page.evaluate(() => { const g = (window as any).game, p = g?.play; return p ? { busy: p.playing || g.line.playing, open: g.screens.open as boolean, phase: p.state.phase as string, id: `${p.state.run}.${p.state.round + 1}.${p.state.turn + 1}`, builds: p.state.builds as number, belly: p.state.beast.belly as number, houses: p.state.blocks.flatMap((b: any) => b.plots.map((h: any) => (h ? `${h.kind}${h.level}.${h.satiety}` : '-'))).join() as string } : null })
-const start = async (page: Page) => { await page.locator('.menu .btn').click(); await page.waitForFunction(() => !!(window as any).game?.play) }
+const start = async (page: Page) => { await page.locator('.menu .main').click(); await page.waitForFunction(() => !!(window as any).game?.play) }
 
 async function check(page: Page, shot: (name: string) => Promise<void>, dir: string) {
   const say = (name: string, ok: boolean, more: unknown = '') => { console.log(`${ok ? 'да ' : 'НЕТ'} ${name} ${typeof more === 'string' ? more : JSON.stringify(more)}`); if (!ok) process.exitCode = 1 }
   for (const file of readdirSync(dir).filter((f) => f.startsWith(process.env.ONLY ?? ''))) {
     const all = JSON.parse(readFileSync(`${dir}/${file}`, 'utf8')) as Box, name = file.replace('.json', ''), was = all.run?.data.now
     await page.evaluate((x) => { localStorage.clear(); for (const [k, v] of Object.entries(x)) localStorage.setItem(`obzhora.${k}`, JSON.stringify(v)) }, all)
-    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.menu .btn'); const word = await page.locator('.menu .btn').innerText(); await start(page)
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.menu .main'); const word = await page.locator('.menu .main').innerText(); await start(page)
     let s = await look(page); for (let i = 0; i < 160 && (s!.busy || (s!.phase === 'lost' && !(await page.locator('.shade.on').count()))); i++) { await page.waitForTimeout(50); s = await look(page) }
     await page.waitForTimeout(450); await shot(`сохранение-${name}`)
     // Город пройден: начинается следующий.

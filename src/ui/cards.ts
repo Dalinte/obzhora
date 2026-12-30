@@ -1,12 +1,12 @@
-// Карточки «Новое» и экраны: цель, подарок, проигрыш с разбором ошибки, победа, книга, настройки.
+// Карточки «Новое» и экраны забега: цель, подарок, проигрыш с разбором ошибки, победа, книга. Меню лежат в menus.ts.
 import { DISHES, NEWS, PRODUCTS } from '../content/index.ts'
 import { buildingOf, productOf, toolOf } from '../core/rules.ts'
 import type { Mistake } from '../core/lessons.ts'
 import type { DishId, NewsId, State } from '../core/types.ts'
-import { settings, set, speedName } from '../app/settings.ts'
 import { h, plural } from './dom.ts'
 import { beastPic, dishPic, icon, mark, productPic, toolPic } from './icons.ts'
 import type { NewsCard } from './news.ts'
+import { again, AGAIN, btn, CITY, main, paper } from './paper.ts'
 import { prop } from './pictures.ts'
 import { SCENES, type Pics } from './scenes.ts'
 import type { Screens } from './screens.ts'
@@ -17,9 +17,6 @@ export function newsCard(id: NewsId, pics: Pics, dish: DishId | null = null): Ne
   const n = NEWS.find((x) => x.id === id)!, b = n.building ? buildingOf(n.building) : null, scene = SCENES[id]
   return { id, title: n.title, text: n.text, ribbon: id === 'goal' ? 'Цель' : b ? 'Новое здание' : 'Новое', best: b?.place ?? n.place, icon: b ? () => pic(pics, b.id) : id === 'upgrade' ? () => icon('upgrade') : id === 'order' ? () => icon('gift') : id === 'hungry' ? () => icon('clocheBad') : undefined, stage: scene ? () => scene(pics, dish) : undefined }
 }
-
-const paper = (...kids: Parameters<typeof h>[2][]) => h('div', { class: 'shade' }, h('div', { class: 'paper' }, ...kids))
-const btn = (text: string, go: () => void, plain = false) => h('button', { class: `btn ${plain ? 'plain' : ''}`, type: 'button', onclick: go }, text)
 
 export function giftScreen(screens: Screens, tools: readonly string[], take: (i: number) => void, dish: DishId | null = null) {
   const el = paper(h('h2', null, 'Подарок за заказ'), dish && h('div', { class: 'served' }, h('i', null, dishPic(dish, true), mark(true)), h('b', null, dishName(dish))), h('p', null, 'Возьми один прибор, он поможет до самых ворот.'), h('div', { class: 'gifts' }, tools.map((id, i) => { const t = toolOf(id); return h('button', { class: 'giftcard', type: 'button', onclick: () => { screens.close(el); take(i) } }, h('i', null, toolPic(id)), h('b', null, t.name), h('span', null, t.does)) })))
@@ -50,7 +47,7 @@ export function mistakeText(m: Mistake): string {
   return `Здесь сытнее поставить ${house}.`
 }
 /** round: с какого раунда начнётся повтор, с нуля. */
-export function lostScreen(screens: Screens, s: State, need: number, m: Mistake | null, pics: Pics, round: number, again: () => void, fresh: () => void) {
+export function lostScreen(screens: Screens, s: State, need: number, m: Mistake | null, pics: Pics, round: number, retry: () => void, fresh: () => void, home: () => void) {
   // Числа под крестом и галочкой те же, что стояли на табличках: по ним видно, чего стоил ход.
   const strip = m && h('div', { class: 'mini' }, h('span', { class: 'face' }, beastPic()), m.before.blocks.map((b, i) => {
     // Верных зданий бывает несколько: каждое встаёт на своё место, под кварталом общая прибавка.
@@ -61,22 +58,22 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
   }))
   const close = (go: () => void) => () => { screens.clear(); go() }, when = m && (m.before.round === s.round ? `Раунд решился на ${m.turn + 1}-м ходу.` : `Не хватило ${need}, но решилось всё раньше: раунд ${m.before.round + 1}, ход ${m.turn + 1}.`)
   screens.show(paper(h('h2', null, 'Обжора догнал повозку'), m ? [h('p', null, when), strip, h('p', null, mistakeText(m))] : [h('p', null, `Не хватило ${need}, и запаса уже не было.`), h('p', null, 'Копи впрок: сыр ставь вдали от пасти, печь рядом с блюдами.')],
-    h('div', { class: 'row-btn' }, btn(s.run === 1 ? 'Переиграть раунд' : `Переиграть с раунда ${round + 1}`, close(again)), btn(s.run === 1 ? 'Начать город заново' : 'Новый город', close(fresh), true))), { closable: false, enter: close(again) })
+    // Победить ещё можно было только с первого раунда: это и есть город заново.
+    ...(round ? [again(round === s.round ? AGAIN.round : `Вернуться к раунду ${round + 1}`, close(retry), true), h('div', { class: 'row-btn small' }, again(AGAIN.city, close(fresh)), btn('Главное меню', close(home), true))] : [again(AGAIN.city, close(fresh), true), h('div', { class: 'row-btn small' }, btn('Главное меню', close(home), true))])), { closable: false, enter: close(round ? retry : fresh) })
 }
 /** Заголовок у каждого города свой: одинаковый экран во второй раз уже не радует. */
 const WON = ['Победа! Обжора застрял в воротах', 'Снова застрял! Второй город спасён', 'Объелся и застрял! Третий город спасён']
-const CITY = ['Первый', 'Второй', 'Третий', 'Четвёртый', 'Пятый', 'Шестой']
 /** Насколько хорошо пройдено. blocks: сколько кварталов дошло до ворот из скольких. orders: сколько заказов подано, null: в этом городе их не было. */
 export interface Facts { blocks: [number, number]; orders: [number, number] | null }
 /** Длинное слово в узкой клетке переносится, а не упирается в края. */
 const soft = (name: string) => name.replace('Бефстр', 'Беф\u00adстр')
 const fact = (pic: Node, n: string, what: string) => h('div', { class: 'fact' }, h('span', null, pic, h('b', null, n)), h('small', null, what))
 /** run: какой город пройден. more: следующий уже построен. */
-export function wonScreen(screens: Screens, run: number, more: boolean, pages: readonly DishId[], facts: Facts, next: () => void, again: () => void) {
-  const go = () => { screens.clear(); (more ? next : again)() }
+export function wonScreen(screens: Screens, run: number, more: boolean, pages: readonly DishId[], facts: Facts, next: () => void, repeat: () => void, home: () => void) {
+  const go = () => { screens.clear(); (more ? next : repeat)() }
   const el = paper(h('h2', null, WON[run - 1] ?? WON[0]!), 
     h('div', { class: 'facts' }, fact(icon('book'), String(pages.length), plural(pages.length, 'новое блюдо', 'новых блюда', 'новых блюд')), fact(prop('lawn'), facts.blocks.join(' из '), 'кварталов дошло'), facts.orders && fact(icon('gift'), facts.orders.join(' из '), 'заказов подано')),
-    pages.length > 0 && h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), soft(dishName(d))))), !more && h('p', null, `${CITY[run]} город ещё строится. ${CITY[run - 1]} каждый раз новый.`), h('div', { class: 'row-btn' }, btn(more ? 'Следующий город' : `Сыграть ${CITY[run - 1]!.toLowerCase()} ещё раз`, go)))
+    pages.length > 0 && h('div', { class: 'dishes' }, pages.map((d) => h('span', null, h('i', null, dishPic(d, true)), soft(dishName(d))))), !more && h('p', null, `${CITY[run]} город ещё строится. ${CITY[run - 1]} каждый раз новый.`), main(more ? 'Следующий город' : `Сыграть ${CITY[run - 1]!.toLowerCase()} ещё раз`, go), h('div', { class: 'row-btn small' }, btn('Главное меню', () => { screens.clear(); home() }, true)))
   // Зверь спит в воротах прямо за экраном, поэтому листок стоит справа, а морду видно целиком.
   el.classList.add('side-card'); screens.show(el, { closable: false, enter: go })
 }
@@ -84,21 +81,3 @@ export function bookScreen(screens: Screens, known: readonly DishId[]) {
   const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? soft(d.name) : icon('lock')), h('small', null, d.needs.map(productPic))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
   screens.show(el); void PRODUCTS
 }
-/** Ползунок громкости: слышно сразу, пока его тянешь. Стрелки на клавиатуре двигают его тоже. */
-function volume(key: 'music' | 'sfx', name: string, pic: 'music' | 'sound') {
-  const fill = h('i'), input = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(settings[key] * 100), 'aria-label': name }), draw = () => fill.style.setProperty('--at', String(Number(input.value) / 100))
-  input.addEventListener('input', () => { set({ [key]: Number(input.value) / 100 }); draw() }); draw()
-  return h('label', { class: 'volume' }, icon(pic), h('b', null, name), h('span', { class: 'rail' }, fill, input))
-}
-/** Клавиши перечислены только здесь: на кнопках их нет. */
-const KEYS: readonly [string[], string][] = [[['1', '2', '3'], 'взять здание'], [['←', '→', 'Enter'], 'выбрать квартал и поставить'], [['Пробел'], 'позвонить к обеду, закрыть карточку'], [['Backspace'], 'вернуть здание на поднос'], [['Esc'], 'отпустить здание, открыть настройки']]
-export function menuScreen(screens: Screens, o: { restart: () => void; reset: () => void }) {
-  const el = paper(h('h2', null, 'Настройки')), box = el.firstElementChild!, sound = h('div', { class: 'volumes' }, volume('music', 'Музыка', 'music'), volume('sfx', 'Звуки', 'sound')), draw = () => {
-    box.replaceChildren(h('h2', null, 'Настройки'), sound,
-      h('div', { class: 'row-btn' }, settings.fast && ([1, 2] as const).map((v) => h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.speed === v), onclick: () => { set({ speed: v }); draw() } }, `${speedName[v]} скорость`)), h('button', { class: 'btn plain', type: 'button', 'aria-pressed': String(settings.hints), onclick: () => { set({ hints: !settings.hints }); draw() } }, settings.hints ? 'Подсказки включены' : 'Подсказки выключены')),
-      h('div', { class: 'keys' }, KEYS.map(([k, what]) => [h('span', null, k.map((x) => h('kbd', null, x))), h('span', null, what)])),
-      h('div', { class: 'row-btn' }, btn('Начать город заново', () => { screens.clear(); o.restart() }, true), btn('Начать игру с начала', () => { screens.clear(); o.reset() }, true), btn('Продолжить', () => screens.close(el))))
-  }
-  draw(); screens.show(el)
-}
-export const turnsWord = (n: number) => `${n} ${plural(n, 'ход', 'хода', 'ходов')}`

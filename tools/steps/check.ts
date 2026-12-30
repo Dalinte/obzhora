@@ -9,7 +9,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   // Карточка открывается через миг после показа, поэтому спокойно только тогда, когда тихо три раза подряд.
   const calm = async () => { for (let i = 0, still = 0; i < 400; i++) { await page.waitForTimeout(60); const s = await state(); if (s.busy) { still = 0; continue } if (await page.locator('.news.on').count()) { still = 0; await page.waitForTimeout(540); await page.keyboard.press('Space'); await page.waitForTimeout(300); continue } if (++still > 3) return s } throw new Error('Показ не кончился') }
   const at = async (block: number) => page.evaluate((id) => { const g = (window as any).game, p = g.field.point(id, 'wild').clone(); p.y -= 1.2; p.z += 1; return g.stage.project(p) as { x: number; y: number } }, block)
-  await page.locator('.menu .btn').click(); await page.waitForFunction(() => !!(window as any).game?.play); let s = await calm()
+  await page.locator('.menu .main').click(); await page.waitForFunction(() => !!(window as any).game?.play); let s = await calm()
   for (const name of (process.env.CASE ?? 'undo,drag,keys,reload').split(',')) {
     s = await calm()
     if (name === 'undo') {
@@ -30,7 +30,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     }
     if (name === 'reload') {
       await page.keyboard.press('Digit1'); await page.locator('.sign.gain').first().click(); const was = await calm()
-      await page.evaluate(() => history.replaceState(null, '', location.pathname + '?rush=14')); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(700); say('в меню «Продолжить»', (await page.locator('.menu .btn').innerText()) === 'Продолжить'); await page.locator('.menu .btn').click(); await page.waitForFunction(() => !!(window as any).game?.play); const now = await calm()
+      await page.evaluate(() => history.replaceState(null, '', location.pathname + '?rush=14')); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(700); say('в меню «Продолжить»', (await page.locator('.menu .main').innerText()) === 'Продолжить'); await page.locator('.menu .main').click(); await page.waitForFunction(() => !!(window as any).game?.play); const now = await calm()
       say('перезагрузка вернула тот же ход', now.id === was.id && now.houses.join() === was.houses.join() && now.belly === was.belly && now.trays.join() === was.trays.join(), now.id); await page.keyboard.press('Backspace'); await page.waitForTimeout(150); say('отмена пережила перезагрузку', (await state()).houses.join() === s.houses.join())
     }
     if (name === 'double') { const was = s.id; await page.locator('.bell').dblclick(); await page.waitForTimeout(400); say('двойной щелчок по звонку хода не сжёг', (await state()).id === was); await page.waitForTimeout(1100); await page.locator('.bell').click(); await page.waitForTimeout(200); say('второй удар через секунду звонит', (await state()).busy || (await state()).id !== was) }

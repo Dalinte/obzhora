@@ -5,7 +5,7 @@ import type { Page } from 'playwright-core'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const turns = Number(process.env.TURNS ?? 15), want = new Set((process.env.SHOTS ?? '').split(',').filter(Boolean)), log: string[] = []
   const state = () => page.evaluate(() => { const p = (window as any).game?.play; return p ? { busy: p.playing, phase: p.state.phase, id: `${p.state.run}.${p.state.round + 1}.${p.state.turn + 1}`, builds: p.state.builds, trays: p.state.trays as (string | null)[], belly: p.state.beast.belly, left: p.state.blocks.length } : null })
-  await page.locator('.menu .btn').click()
+  await page.locator('.menu .main').click()
   let done = 0, last = ''
   for (let guard = 0; guard < 900 && done <= turns; guard++) {
     await page.waitForTimeout(60)

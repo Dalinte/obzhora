@@ -72,7 +72,9 @@ export class Place {
     this.clear.color.setRGB(mix(1, 0.62, k), mix(1, 0.52, k), mix(1, 0.9, k)); this.stream.dusk(k); clayLook.grade.value = 1 - 0.8 * k
     this.flicker(this.glow); this.stage.invalidate()
   }
-  night(on: boolean, seconds = 1.1) { const from = this.dark, to = on ? 1 : 0; return from === to ? Promise.resolve() : tween(this.stage, seconds, (k) => this.dusk(from + (to - from) * k), ease.inOut) }
+  night(on: boolean, seconds = 1.1) { const from = this.dark, to = on ? 1 : 0, turn = ++this.turn; return from === to ? Promise.resolve() : tween(this.stage, seconds, (k) => { if (turn === this.turn) this.dusk(from + (to - from) * k) }, ease.inOut) }
+  /** Который по счёту вечер или рассвет: новый отменяет прежний. */
+  private turn = 0
   /** Огонь дрожит: яркость света около единицы. */
   flicker(glow: number) { this.glow = glow; this.fire.intensity = DUSK.fire * this.dark * glow }
   /** Вода бежит: сцена зовёт двенадцать раз в секунду вместе с пламенем. */

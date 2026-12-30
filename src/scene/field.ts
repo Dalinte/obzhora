@@ -9,7 +9,7 @@ import { ease, tween } from './motion.ts'
 import { Place } from './place.ts'
 import { Picker, type Stage } from './stage.ts'
 
-interface Body { id: Uid; group: THREE.Group; wild: THREE.Object3D; houses: Map<Uid, THREE.Object3D>; lots: THREE.Object3D[]; plots: number; ring: THREE.Object3D; shine: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
+interface Body { id: Uid; /** Что на нём растёт: в новом городе тот же номер квартала бывает у другого растения. */ land: string; group: THREE.Group; wild: THREE.Object3D; houses: Map<Uid, THREE.Object3D>; lots: THREE.Object3D[]; plots: number; ring: THREE.Object3D; shine: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
 /** Где стоят ворота, в которых застрял зверь: вокруг его шеи, проёмом к игроку. */
 const GATE = { x: -2.7, z: 0.75, turn: -0.85 }
 /** Рыба теряет свежесть: та же краска, но светлее и серее. Оттенков всего четыре, у каждого один материал на всех. */
@@ -44,6 +44,8 @@ export class Field {
   /** На сколько кварталов лента длиннее шести: Скатерть. */
   private more = 0
   private near = 0
+  /** Который по счёту наезд камеры: новый отменяет прежний. */
+  private zoom = 0
   constructor(stage: Stage, models: Models) {
     this.stage = stage; this.models = models; this.picker = new Picker(stage); this.place = new Place(stage, models); stage.onResize(() => this.frame())
     const cart = models.make('wagon'); cart.rotation.y = WAGON.turn; cart.traverse((o) => { if (o.name.startsWith('wheel')) this.wheels.push(o); else if (/^flame\d/.test(o.name)) this.flames.push(o) })
@@ -69,10 +71,14 @@ export class Field {
   night(on: boolean, seconds?: number) { return this.place.night(on, seconds) }
   has(id: Uid) { return this.bodies.has(id) }
 
+  /** Растёт с каждой новой расстановкой. Движение, начатое до неё, больше ничего не меняет: игрок ушёл из города или начал раунд заново. */
+  private era = 0
+  private move(seconds: number, step: (k: number) => void, curve = ease.out) { const era = this.era; return tween(this.stage, seconds, (k) => { if (era === this.era) step(k) }, curve) }
+
   /** Ставит ленту сразу. */
   set(blocks: readonly Block[]) {
-    this.root.getObjectByName('gate')?.removeFromParent(); this.wagon.visible = true
-    for (const id of [...this.bodies.keys()]) if (!blocks.some((b) => b.id === id)) this.drop(id)
+    this.era++; for (const name of ['gate', 'pot']) this.root.getObjectByName(name)?.removeFromParent(); this.wagon.visible = true; this.wagon.rotation.z = 0
+    for (const [id, body] of [...this.bodies]) if (!blocks.some((b) => b.id === id && b.wild.product === body.land && b.plots.length === body.plots)) this.drop(id)
     this.order = blocks.map((b) => b.id)
     blocks.forEach((b, i) => {
       const body = this.bodies.get(b.id) ?? this.create(b)
@@ -86,15 +92,15 @@ export class Field {
   }
   /** Камера вмещает ленту такой длины вместе с повозкой. */
   async room(length: number, seconds: number, close = false) {
-    const from = this.more, to = Math.max(0, length - 6), near = this.near, goal = close ? 1 : 0; if (from === to && near === goal) return
-    await tween(this.stage, seconds, (k) => { this.more = from + (to - from) * k; this.near = near + (goal - near) * k; this.frame() }, ease.inOut)
+    const from = this.more, to = Math.max(0, length - 6), near = this.near, goal = close ? 1 : 0, turn = ++this.zoom; if (from === to && near === goal) return
+    await tween(this.stage, seconds, (k) => { if (turn !== this.zoom) return; this.more = from + (to - from) * k; this.near = near + (goal - near) * k; this.frame() }, ease.inOut)
   }
   private create(b: Block): Body {
     const group = new THREE.Group(), plots = b.plots.length, slab = this.model('slab'), wild = this.model(b.wild.product), ring = this.model('teeth')
     const shine = new THREE.Mesh(halo, new THREE.MeshBasicMaterial({ color: '#ffd23f', fog: false })); shine.position.y = -0.34; shine.visible = ring.visible = false; ring.traverse((o) => { o.castShadow = false })
-    const lots = b.plots.map((_, i) => { const o = this.model('lot'); o.position.copy(plotAt(i, plots)); if (plots > 1) o.scale.set(0.7, 1, 0.96); else o.scale.set(1.2, 1, 1.3); o.traverse((m) => { m.castShadow = false }); return o })
+    const lots = b.plots.map((_, i) => { const o = this.model('lot'); o.position.copy(plotAt(i, plots)); if (plots > 1) o.scale.set(0.66, 1, 0.82); else o.scale.set(1.2, 1, 1.3); o.traverse((m) => { m.castShadow = false }); return o })
     wild.position.copy(wildAt(plots)); wild.scale.setScalar(wildSize(plots)); group.add(slab, wild, ring, shine, ...lots); group.userData.block = b.id; this.root.add(group)
-    const body: Body = { id: b.id, group, wild, houses: new Map(), lots, plots, ring, shine }; this.bodies.set(b.id, body); return body
+    const body: Body = { id: b.id, land: b.wild.product, group, wild, houses: new Map(), lots, plots, ring, shine }; this.bodies.set(b.id, body); return body
   }
   private settle(body: Body, h: House, plot: number) {
     let o = body.houses.get(h.id)
@@ -120,18 +126,18 @@ export class Field {
     const i = this.order.length - 1, body = this.create(b), at = blockAt(i), from = this.wagon.position.clone(), to = this.wagonAt(i + 1)
     b.plots.forEach((h, p) => { if (h) this.settle(body, h, p) }); this.lots(body, b.plots.map((h) => !h))
     body.group.position.copy(at)
-    await tween(this.stage, 0.6, (k) => { const q = Math.min(1, k * 1.2); this.drive(from.x + (to.x - from.x) * q, from.y + (to.y - from.y) * q + Math.abs(Math.sin(k * 14)) * 0.04 * (1 - k), from.z + (to.z - from.z) * q); body.group.scale.setScalar(Math.max(0.01, ease.back(k))) }, ease.out)
+    await this.move(0.6, (k) => { const q = Math.min(1, k * 1.2); this.drive(from.x + (to.x - from.x) * q, from.y + (to.y - from.y) * q + Math.abs(Math.sin(k * 14)) * 0.04 * (1 - k), from.z + (to.z - from.z) * q); body.group.scale.setScalar(Math.max(0.01, ease.back(k))) }, ease.out)
   }
   /** Квартал съеден: остальные съезжаются к пасти, повозка следом. */
   async slide() {
-    const start = this.order.map((id) => this.bodies.get(id)!.group.position.clone()), from = this.wagon.position.clone(), to = this.wagonAt(this.order.length)
-    await tween(this.stage, 0.45, (k) => { this.order.forEach((id, i) => this.bodies.get(id)?.group.position.lerpVectors(start[i]!, blockAt(i), k)); this.drive(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k) }, ease.inOut)
+    const order = [...this.order], start = order.map((id) => this.bodies.get(id)!.group.position.clone()), from = this.wagon.position.clone(), to = this.wagonAt(order.length)
+    await this.move(0.45, (k) => { order.forEach((id, i) => this.bodies.get(id)?.group.position.lerpVectors(start[i]!, blockAt(i), k)); this.drive(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k) }, ease.inOut)
   }
   async put(block: Uid, plot: number, h: House) {
     const body = this.bodies.get(block); if (!body) return
     const had = body.houses.has(h.id), o = this.settle(body, h, plot), s = o.scale.clone()
     this.lots(body, Array.from({ length: body.plots }, (_, i) => ![...body.houses.values()].some((x) => Math.abs(x.position.x - plotAt(i, body.plots).x) < 0.01)))
-    await tween(this.stage, 0.42, (k) => { const q = ease.back(k); o.scale.set(s.x * (had ? 1 + Math.sin(k * Math.PI) * 0.25 : q), s.y * (had ? 1 + Math.sin(k * Math.PI) * 0.35 : Math.max(0.01, 2 * q - q * q)), s.z * (had ? 1 : q)) }, ease.linear)
+    await this.move(0.42, (k) => { const q = ease.back(k); o.scale.set(s.x * (had ? 1 + Math.sin(k * Math.PI) * 0.25 : q), s.y * (had ? 1 + Math.sin(k * Math.PI) * 0.35 : Math.max(0.01, 2 * q - q * q)), s.z * (had ? 1 : q)) }, ease.linear)
     o.scale.copy(s)
   }
   /** Дом или дикий продукт подпрыгнул: он сработал или получил прибавку. */
@@ -147,26 +153,26 @@ export class Field {
     return body.group
   }
   /** Повозку трясут. Качается только наклон: место повозки в это время может смениться. */
-  shake() { return tween(this.stage, 0.9, (k) => { this.wagon.rotation.z = Math.sin(k * 40) * 0.06 * (1 - k) }, ease.linear) }
-  private async sink(ids: readonly Uid[], seconds: number) { const list = ids.map((id) => this.bodies.get(id)!.group); await tween(this.stage, seconds, (k) => { for (const g of list) { g.scale.setScalar(Math.max(0.01, 1 - k)); g.position.y -= k * 0.05 } }, ease.in); for (const id of ids) this.drop(id) }
+  shake() { return this.move(0.9, (k) => { this.wagon.rotation.z = Math.sin(k * 40) * 0.06 * (1 - k) }, ease.linear) }
+  private async sink(ids: readonly Uid[], seconds: number) { const era = this.era, list = ids.map((id) => this.bodies.get(id)!.group); await this.move(seconds, (k) => { for (const g of list) { g.scale.setScalar(Math.max(0.01, 1 - k)); g.position.y -= k * 0.05 } }, ease.in); if (era === this.era) for (const id of ids) this.drop(id) }
   /** За ночь выросла новая улица: старая уходит в землю, новая поднимается от пасти к повозке. */
   async street(blocks: readonly Block[]) {
-    await this.sink([...this.order], 0.35); this.set(blocks)
-    const list = blocks.map((b) => this.bodies.get(b.id)!.group), last = (list.length - 1) * 0.1; for (const g of list) g.scale.setScalar(0.01)
-    await tween(this.stage, last + 0.4, (k) => { const t = k * (last + 0.4); list.forEach((g, i) => { const q = Math.max(0, Math.min(1, (t - i * 0.1) / 0.4)); g.scale.setScalar(Math.max(0.01, ease.back(q))) }) }, ease.linear)
+    const era = this.era; await this.sink([...this.order], 0.35); if (era !== this.era) return
+    this.set(blocks); const list = blocks.map((b) => this.bodies.get(b.id)!.group), last = (list.length - 1) * 0.1; for (const g of list) g.scale.setScalar(0.01)
+    await this.move(last + 0.4, (k) => { const t = k * (last + 0.4); list.forEach((g, i) => { const q = Math.max(0, Math.min(1, (t - i * 0.1) / 0.4)); g.scale.setScalar(Math.max(0.01, ease.back(q))) }) }, ease.linear)
   }
   /** Конец забега: повозка проезжает ворота, ворота подъезжают к зверю, и он в них застревает. */
   async gates() {
-    const arch = new THREE.Group(), gate = this.model('gate'), w = this.wagon.position.clone(), far = w.x + 6; arch.name = 'gate'; gate.rotation.y = Math.PI / 2; gate.getObjectByName('light')!.visible = false; arch.add(gate); this.root.add(arch)
-    await Promise.all([this.sink([...this.order], 0.5), tween(this.stage, 1, (k) => { arch.position.set(far + 6 * (1 - k), -0.5, 0.4); this.drive(w.x + k * 1.5, w.y, w.z) }, ease.out)]); this.order = []
-    await tween(this.stage, 0.9, (k) => { this.drive(w.x + 1.5 + k * 12, w.y + Math.abs(Math.sin(k * 20)) * 0.05, w.z) }, ease.in); this.wagon.visible = false
-    await tween(this.stage, 1.5, (k) => { arch.position.x = far + (GATE.x - far) * k; arch.position.z = 0.4 + (GATE.z - 0.4) * k; arch.rotation.y = GATE.turn * k }, ease.inOut)
+    const arch = new THREE.Group(), gate = this.model('gate'), w = this.wagon.position.clone(), far = w.x + 6, era = this.era; arch.name = 'gate'; gate.rotation.y = Math.PI / 2; gate.getObjectByName('light')!.visible = false; arch.add(gate); this.root.add(arch)
+    await Promise.all([this.sink([...this.order], 0.5), this.move(1, (k) => { arch.position.set(far + 6 * (1 - k), -0.5, 0.4); this.drive(w.x + k * 1.5, w.y, w.z) }, ease.out)]); if (era !== this.era) return
+    this.order = []; await this.move(0.9, (k) => { this.drive(w.x + 1.5 + k * 12, w.y + Math.abs(Math.sin(k * 20)) * 0.05, w.z) }, ease.in); if (era !== this.era) return
+    this.wagon.visible = false; await this.move(1.5, (k) => { arch.position.x = far + (GATE.x - far) * k; arch.position.z = 0.4 + (GATE.z - 0.4) * k; arch.rotation.y = GATE.turn * k }, ease.inOut)
   }
   /** Жители кормят зверя из котла: отсюда на привале полный живот. */
   async feast(mouth: THREE.Vector3) {
-    const pot = this.model('cauldron'), from = this.wagon.position.clone(), to = mouth.clone().add(new THREE.Vector3(0.4, -0.7, 0.9)); this.root.add(pot)
-    await tween(this.stage, 0.8, (k) => { pot.position.lerpVectors(from, to, k); pot.position.y += Math.sin(k * Math.PI) * 1.6; pot.rotation.z = Math.sin(k * 9) * 0.1 }, ease.inOut)
-    await tween(this.stage, 0.9, (k) => { pot.rotation.z = k * 1.5 }, ease.inOut)
+    const pot = this.model('cauldron'), from = this.wagon.position.clone(), to = mouth.clone().add(new THREE.Vector3(0.4, -0.7, 0.9)); pot.name = 'pot'; this.root.add(pot)
+    await this.move(0.8, (k) => { pot.position.lerpVectors(from, to, k); pot.position.y += Math.sin(k * Math.PI) * 1.6; pot.rotation.z = Math.sin(k * 9) * 0.1 }, ease.inOut)
+    await this.move(0.9, (k) => { pot.rotation.z = k * 1.5 }, ease.inOut)
     pot.removeFromParent()
   }
 

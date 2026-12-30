@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { apply, forecast, hints } from '../src/core/game.ts'
+import { apply, forecast, hints, replay } from '../src/core/game.ts'
 import { review } from '../src/core/advice.ts'
 import type { State } from '../src/core/types.ts'
 
@@ -29,6 +29,8 @@ for (const { v, name, all } of files) test(`сохранение выпуска 
   for (const s of states) { assert.equal(s.rules.extra, 2); assert.equal('refresh' in s.rules, false) }
   assert.deepEqual([now.now.blocks, now.now.beast, now.now.trays, now.now.phase, now.undo.length, now.played.length], [was.now.blocks, was.now.beast, was.now.trays, was.now.phase, was.undo.length, was.played.length])
   if (now.now.phase === 'build') assert.ok(forecast(now.now).plates.length)
+  // Начала раундов из прежнего выпуска: каждый раунд можно начать с первого хода.
+  for (const s of now.starts.filter(Boolean)) { const a = replay(s, 'после обновления'); assert.deepEqual([a.round, a.turn, a.blocks, a.beast.belly], [s.round, 0, s.blocks, s.beast.belly]); assert.match(finish(a).phase, /won|lost/) }
   if (now.now.phase === 'lost') assert.doesNotThrow(() => review(now.played)); else assert.match(finish(now.now).phase, /won|lost/)
 })
 test('кто прошёл второй город в пробе, тому открыт третий; кто не дошёл, тот там же, где был', () => {

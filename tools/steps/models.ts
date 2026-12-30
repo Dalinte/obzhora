@@ -17,7 +17,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const sheet = async (name: string, query: string) => { if (!wanted(name)) return; await page.goto(`${root}models.html?${query}`); await page.waitForFunction('window.ready === true', undefined, { timeout: 20000 }); await snap(name) }
   /** Открывает забег с чистого листа и ждёт хода игрока. */
   const play = async (query: string) => {
-    await page.goto(root); await page.evaluate(() => localStorage.clear()); await page.goto(root + query); await page.waitForTimeout(250); await page.locator('.menu .btn').first().click(); await page.waitForFunction(() => !!(window as any).game?.play)
+    await page.goto(root); await page.evaluate(() => localStorage.clear()); await page.goto(root + query); await page.waitForTimeout(250); await page.locator('.menu .main').first().click(); await page.waitForFunction(() => !!(window as any).game?.play)
     for (let i = 0; i < 90; i++) { await page.waitForTimeout(40); if (await page.locator('.news.on').count()) { await page.waitForTimeout(540); await page.keyboard.press('Space'); continue } if (i > 8 && !(await page.evaluate(() => (window as any).game.play.playing))) break }
     // Мышь над подносом показывает подсказки, для снимка она не нужна.
     await page.mouse.move(3, 400); await page.waitForTimeout(250)

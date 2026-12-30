@@ -7,13 +7,13 @@ import './scenes.css'
 
 export type Pics = Map<string, string>
 /** Клетка улицы: что растёт, что построено, сколько даёт. bitten: в зубах, stars: улучшена, gone: уже съедена. */
-interface Tile { wild?: string; house?: string; more?: string; n?: number; bitten?: boolean; stars?: number; gone?: boolean }
+export interface Tile { wild?: string; house?: string; more?: string; n?: number; bitten?: boolean; stars?: number; gone?: boolean }
 /** Кадр половины: улица и то, что из неё вышло. */
 interface Frame { tiles: Tile[]; sum?: string }
 interface Half { title: string; frames: Frame[]; beast?: boolean; head?: () => Node }
 
 const STEP = 620
-const tile = (pics: Pics, t: Tile) => h('span', { class: `tl ${t.bitten ? 'bitten' : ''} ${t.gone ? 'gone' : ''} ${t.wild && t.house ? 'both' : ''} ${t.more ? 'trio' : ''}` },
+export const tile = (pics: Pics, t: Tile) => h('span', { class: `tl ${t.bitten ? 'bitten' : ''} ${t.gone ? 'gone' : ''} ${t.wild && t.house ? 'both' : ''} ${t.more ? 'trio' : ''}` },
   t.wild && h('img', { class: 'w', src: pics.get(t.wild) ?? '', alt: '' }), t.house && h('img', { class: 'b', src: pics.get(t.house) ?? '', alt: '' }), t.more && h('img', { class: 'm', src: pics.get(t.more) ?? '', alt: '' }), t.stars && h('sup', null, Array.from({ length: t.stars }, () => icon('star'))), t.n !== undefined && h('b', null, String(t.n)))
 
 function half(pics: Pics, x: Half, good: boolean) {

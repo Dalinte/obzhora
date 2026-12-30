@@ -207,6 +207,9 @@ export class Beast {
   /** 0 в начале забега, 1 у ворот: сегменты толще, ножки едва достают до земли. */
   fat(k: number) { this.plumpTo = clamp(k, 0, 1) }
 
+  /** Бросает недоеденное: город на экране ставят заново. */
+  drop() { this.meal?.done() }
+
   /** Ползёт на месте волной, пока под ним едет дорога. */
   crawl(seconds: number): Promise<void> {
     let t = 0
