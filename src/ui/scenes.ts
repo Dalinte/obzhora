@@ -7,7 +7,7 @@ import './scenes.css'
 
 export type Pics = Map<string, string>
 /** Клетка улицы: что растёт, что построено, сколько даёт. bitten: в зубах, stars: улучшена, gone: уже съедена. */
-export interface Tile { wild?: string; house?: string; more?: string; n?: number; bitten?: boolean; stars?: number; gone?: boolean }
+export interface Tile { wild?: string; house?: string; more?: string; n?: number | string; bitten?: boolean; stars?: number; gone?: boolean }
 /** Кадр половины: улица и то, что из неё вышло. */
 interface Frame { tiles: Tile[]; sum?: string }
 interface Half { title: string; frames: Frame[]; beast?: boolean; head?: () => Node }
@@ -57,9 +57,9 @@ export const SCENES: Record<NewsId, (pics: Pics, dish: DishId | null) => Node> =
   cellar: (p) => pair(p, { title: 'Рядом с хлебом и мясом', frames: beside('cellar', { house: 'bakery' }, { house: 'butcher' }, [5, 5, 5], [7, 7, 7]) }, { title: 'Рядом с сыром и рыбой', frames: beside('cellar', { house: 'cheesery' }, { house: 'fishery' }, [1, 8, 15], [12, 14, 16]) }),
   smokehouse: (p) => pair(p, { title: 'Рядом с хлебом и сыром', frames: beside('smokehouse', { house: 'bakery' }, { house: 'cheesery' }, [5, 5], [1, 1]) }, { title: 'Рядом с мясом и рыбой', frames: beside('smokehouse', { house: 'butcher' }, { house: 'fishery' }, [7, 22], [12, 27]) }),
   // забег 3
-  plots: (p) => pair(p, { title: 'Одно здание', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher' }], sum: '×2 = 18' }] }, { title: 'Два здания', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }], sum: '×4 = 40' }] }),
+  plots: (p) => pair(p, { title: 'Простое блюдо', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher' }], sum: '×2 = 18' }] }, { title: 'Большое блюдо', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'cheesery' }], sum: '×4 = 40' }] }),
   crumbs: (p) => h('div', { class: 'pair' }, step('Съел блюдо', dishPic('charlotte', true), icon('crumb'), '+1'), step('Взял ещё здание', icon('crumb'), h('img', { src: p.get('bakery') ?? '', alt: '' }), '−2')),
   milk: (p) => pair(p, { title: 'Дальше пусто', frames: [{ tiles: [{ house: 'dairy' }, { wild: 'apple', n: 2 }] }, { tiles: [{ house: 'dairy', bitten: true }, { wild: 'apple', n: 7 }] }] }, { title: 'Дальше блюдо', frames: [{ tiles: [{ house: 'dairy' }, { wild: 'apple', house: 'bakery', n: 14 }] }, { tiles: [{ house: 'dairy', bitten: true }, { wild: 'apple', house: 'bakery', n: 24 }] }] }),
-  onion: (p) => pair(p, { title: 'В пустой квартал', frames: [{ tiles: [{ wild: 'potato', n: 2 }] }, { tiles: [{ wild: 'potato', house: 'onions', n: 5 }] }] }, { title: 'В готовое блюдо', frames: [{ tiles: [{ wild: 'potato', house: 'fishery', n: 28 }] }, { tiles: [{ wild: 'potato', house: 'fishery', more: 'onions', n: 68 }] }] }),
-  mill: (p) => pair(p, { title: 'Пекарня одна', frames: [5, 8, 11].map((n) => ({ tiles: [{ house: 'bakery', n }, { house: 'mill' }] })) }, { title: 'Пекарен много', frames: [5, 8, 11].map((n) => ({ tiles: [{ house: 'bakery', n }, { house: 'mill' }, { house: 'bakery', n }] })) }),
+  onion: (p) => pair(p, { title: 'К грибам с мясом', frames: [{ tiles: [{ wild: 'mushroom', house: 'butcher', n: 18 }] }, { tiles: [{ wild: 'mushroom', house: 'butcher', more: 'onions', n: 24 }] }] }, { title: 'К блюду с картофелем', frames: [{ tiles: [{ wild: 'potato', house: 'fishery', n: 28 }] }, { tiles: [{ wild: 'potato', house: 'fishery', more: 'onions', n: 68 }] }] }),
+  mill: (p) => pair(p, { title: 'Пекарня одна', frames: [{ tiles: [{ house: 'mill' }, { house: 'bakery' }] }, { tiles: [{ house: 'mill' }, { house: 'bakery', n: '+3' }] }] }, { title: 'Пекарен много', frames: [{ tiles: [{ house: 'bakery' }, { house: 'mill' }, { house: 'bakery' }] }, { tiles: [{ house: 'bakery', n: '+3' }, { house: 'mill' }, { house: 'bakery', n: '+3' }] }] }),
 }

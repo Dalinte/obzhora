@@ -9,7 +9,7 @@ import { ease, tween } from './motion.ts'
 import { Place } from './place.ts'
 import { Picker, type Stage } from './stage.ts'
 
-interface Body { id: Uid; /** Что на нём растёт: в новом городе тот же номер квартала бывает у другого растения. */ land: string; group: THREE.Group; wild: THREE.Object3D; houses: Map<Uid, THREE.Object3D>; lots: THREE.Object3D[]; plots: number; ring: THREE.Object3D; shine: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
+interface Body { id: Uid; /** Что на нём растёт: в новом городе тот же номер квартала бывает у другого растения. */ land: string; group: THREE.Group; wild: THREE.Object3D; houses: Map<Uid, THREE.Object3D>; lots: THREE.Object3D[]; plots: number; ring: THREE.Object3D; shine: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; /** Отблеск на траве: кольцо зубов прячет сияние под плиткой. */ veil: THREE.Mesh }
 /** Где стоят ворота, в которых застрял зверь: вокруг его шеи, проёмом к игроку. */
 const GATE = { x: -2.7, z: 0.75, turn: -0.85 }
 /** Рыба теряет свежесть: та же краска, но светлее и серее. Оттенков всего четыре, у каждого один материал на всех. */
@@ -21,12 +21,14 @@ function pale(from: THREE.MeshStandardMaterial, k: number): THREE.Material {
   if (!m) { const c = new THREE.MeshStandardMaterial().copy(pales.get(0) as THREE.MeshStandardMaterial); c.color.setRGB(1 + 0.25 * k, 1 + 0.06 * k, 1 - 0.10 * k); pales.set(k, m = clay(c)) }
   return m
 }
-export type Shine = 'dish' | 'upgrade' | 'free'
-const SHINE: Record<Shine, string> = { dish: '#ffd23f', upgrade: '#8fdc3a', free: '#fff4de' }
+/** reach: сюда дотягивается помощник, над которым мышь. */
+export type Shine = 'dish' | 'upgrade' | 'free' | 'reach'
+const SHINE: Record<Shine, string> = { dish: '#ffd23f', upgrade: '#8fdc3a', free: '#fff4de', reach: '#6fe0ff' }
 /** Радиус колеса повозки и её размер. Повозка стоит чуть боком: виден борт и передок с фонарём. */
 const WHEEL = 0.35, WAGON = { size: 1.12, turn: 0.2 }
 /** Сияние под плиткой: скруглённый лист чуть шире квартала. */
 const halo = (() => { const s = new THREE.Shape(), a = 1.13, r = 0.34, n = -FRONT - 0.13, f = -BACK + 0.13; s.moveTo(-a + r, n).lineTo(a - r, n).quadraticCurveTo(a, n, a, n + r).lineTo(a, f - r).quadraticCurveTo(a, f, a - r, f).lineTo(-a + r, f).quadraticCurveTo(-a, f, -a, f - r).lineTo(-a, n + r).quadraticCurveTo(-a, n, -a + r, n); return new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false }).rotateX(-Math.PI / 2) })()
+const VEIL = new THREE.MeshBasicMaterial({ color: '#d8f8ff', transparent: true, opacity: 0.42, depthWrite: false, fog: false })
 export class Field {
   readonly root = new THREE.Group()
   readonly wagon = new THREE.Group()
@@ -97,10 +99,10 @@ export class Field {
   }
   private create(b: Block): Body {
     const group = new THREE.Group(), plots = b.plots.length, slab = this.model('slab'), wild = this.model(b.wild.product), ring = this.model('teeth')
-    const shine = new THREE.Mesh(halo, new THREE.MeshBasicMaterial({ color: '#ffd23f', fog: false })); shine.position.y = -0.34; shine.visible = ring.visible = false; ring.traverse((o) => { o.castShadow = false })
+    const shine = new THREE.Mesh(halo, new THREE.MeshBasicMaterial({ color: '#ffd23f', fog: false })); shine.position.y = -0.34; const veil = new THREE.Mesh(halo, VEIL); veil.position.set(0, 0.03, 0.02); veil.scale.set(0.8, 0.2, 0.82); shine.visible = veil.visible = ring.visible = false; ring.traverse((o) => { o.castShadow = false })
     const lots = b.plots.map((_, i) => { const o = this.model('lot'); o.position.copy(plotAt(i, plots)); if (plots > 1) o.scale.set(0.66, 1, 0.82); else o.scale.set(1.2, 1, 1.3); o.traverse((m) => { m.castShadow = false }); return o })
-    wild.position.copy(wildAt(plots)); wild.scale.setScalar(wildSize(plots)); group.add(slab, wild, ring, shine, ...lots); group.userData.block = b.id; this.root.add(group)
-    const body: Body = { id: b.id, land: b.wild.product, group, wild, houses: new Map(), lots, plots, ring, shine }; this.bodies.set(b.id, body); return body
+    wild.position.copy(wildAt(plots)); wild.scale.setScalar(wildSize(plots)); group.add(slab, wild, ring, shine, veil, ...lots); group.userData.block = b.id; this.root.add(group)
+    const body: Body = { id: b.id, land: b.wild.product, group, wild, houses: new Map(), lots, plots, ring, shine, veil }; this.bodies.set(b.id, body); return body
   }
   private settle(body: Body, h: House, plot: number) {
     let o = body.houses.get(h.id)
@@ -149,7 +151,7 @@ export class Field {
   /** Отдаёт квартал зверю: дальше им распоряжается пасть. */
   food(block: Uid): THREE.Object3D | null {
     const body = this.bodies.get(block); if (!body) return null
-    body.ring.visible = body.shine.visible = false; this.bodies.delete(block); this.order = this.order.filter((id) => id !== block)
+    body.ring.visible = body.shine.visible = body.veil.visible = false; this.bodies.delete(block); this.order = this.order.filter((id) => id !== block)
     return body.group
   }
   /** Повозку трясут. Качается только наклон: место повозки в это время может смениться. */
@@ -178,7 +180,7 @@ export class Field {
 
   // ── подсветка и рука ──
   marks(bites: readonly Uid[]) { for (const b of this.bodies.values()) b.ring.visible = bites.includes(b.id); this.stage.invalidate() }
-  shine(list: ReadonlyMap<Uid, Shine>) { for (const b of this.bodies.values()) { const s = list.get(b.id); b.shine.visible = !!s; if (s) { b.shine.material.color.set(SHINE[s]); b.shine.scale.set(s === 'free' ? 0.96 : 1, 1, s === 'free' ? 0.96 : 1) } } this.stage.invalidate() }
+  shine(list: ReadonlyMap<Uid, Shine>) { for (const b of this.bodies.values()) { const s = list.get(b.id); b.shine.visible = !!s; b.veil.visible = s === 'reach'; if (s) { b.shine.material.color.set(SHINE[s]); b.shine.scale.set(s === 'free' ? 0.96 : 1, 1, s === 'free' ? 0.96 : 1) } } this.stage.invalidate() }
   /** Призрак здания под курсором. Улучшение показывает само здание следующего уровня, прежнее на это время спрятано. */
   shadow(at: { block: Uid; plot: number; kind: BuildingId; upgrade: boolean } | null) {
     this.shade?.removeFromParent(); this.shade = null; if (this.under) { this.under.visible = true; this.under = null }

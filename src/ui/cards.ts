@@ -2,9 +2,9 @@
 import { DISHES, NEWS, PRODUCTS } from '../content/index.ts'
 import { buildingOf, productOf, toolOf } from '../core/rules.ts'
 import type { Mistake } from '../core/lessons.ts'
-import type { DishId, NewsId, State } from '../core/types.ts'
+import type { DishId, NewsId, ProductId, State } from '../core/types.ts'
 import { h, plural } from './dom.ts'
-import { beastPic, dishPic, icon, mark, productPic, toolPic } from './icons.ts'
+import { beastPic, dishPic, icon, mark, medal, productPic, toolPic } from './icons.ts'
 import type { NewsCard } from './news.ts'
 import { again, AGAIN, btn, CITY, main, paper } from './paper.ts'
 import { prop } from './pictures.ts'
@@ -59,7 +59,7 @@ export function lostScreen(screens: Screens, s: State, need: number, m: Mistake 
   const close = (go: () => void) => () => { screens.clear(); go() }, when = m && (m.before.round === s.round ? `Раунд решился на ${m.turn + 1}-м ходу.` : `Не хватило ${need}, но решилось всё раньше: раунд ${m.before.round + 1}, ход ${m.turn + 1}.`)
   screens.show(paper(h('h2', null, 'Обжора догнал повозку'), m ? [h('p', null, when), strip, h('p', null, mistakeText(m))] : [h('p', null, `Не хватило ${need}, и запаса уже не было.`), h('p', null, 'Копи впрок: сыр ставь вдали от пасти, печь рядом с блюдами.')],
     // Победить ещё можно было только с первого раунда: это и есть город заново.
-    ...(round ? [again(round === s.round ? AGAIN.round : `Вернуться к раунду ${round + 1}`, close(retry), true), h('div', { class: 'row-btn small' }, again(AGAIN.city, close(fresh)), btn('Главное меню', close(home), true))] : [again(AGAIN.city, close(fresh), true), h('div', { class: 'row-btn small' }, btn('Главное меню', close(home), true))])), { closable: false, enter: close(round ? retry : fresh) })
+    ...(round ? [again('round', round + 1, close(retry), true, round === s.round ? AGAIN.round : `Вернуться к раунду ${round + 1}`), h('div', { class: 'row-btn small' }, again('city', 1, close(fresh)), btn('Главное меню', close(home), true))] : [again('city', 1, close(fresh), true), h('div', { class: 'row-btn small' }, btn('Главное меню', close(home), true))])), { closable: false, enter: close(round ? retry : fresh) })
 }
 /** Заголовок у каждого города свой: одинаковый экран во второй раз уже не радует. */
 const WON = ['Победа! Обжора застрял в воротах', 'Снова застрял! Второй город спасён', 'Объелся и застрял! Третий город спасён']
@@ -77,7 +77,9 @@ export function wonScreen(screens: Screens, run: number, more: boolean, pages: r
   // Зверь спит в воротах прямо за экраном, поэтому листок стоит справа, а морду видно целиком.
   el.classList.add('side-card'); screens.show(el, { closable: false, enter: go })
 }
-export function bookScreen(screens: Screens, known: readonly DishId[]) {
-  const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map((d) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), h('b', null, on ? soft(d.name) : icon('lock')), h('small', null, d.needs.map(productPic))) })), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
+/** known: открытые блюда. seen: продукты, которые игрок уже видел: из них понятно, что сложить, даже пока само блюдо закрыто. */
+export function bookScreen(screens: Screens, known: readonly DishId[], seen: ReadonlySet<ProductId>) {
+  const page = (d: (typeof DISHES)[0]) => { const on = known.includes(d.id); return h('div', { class: `page ${on ? '' : 'shut'}` }, h('i', null, dishPic(d.id, true)), medal(d.mult), h('b', null, on ? soft(d.name) : icon('lock')), h('small', null, d.needs.map((n) => { const x = productPic(n); if (!on && !seen.has(n)) x.classList.add('dim'); return x }))) }
+  const el = paper(h('h2', null, 'Поваренная книга'), h('p', null, `Открыто ${known.length} из ${DISHES.length}`), h('div', { class: 'bookgrid' }, DISHES.map(page)), h('div', { class: 'row-btn' }, btn('Закрыть', () => screens.close(el), true)))
   screens.show(el); void PRODUCTS
 }

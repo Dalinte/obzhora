@@ -15,9 +15,9 @@ export const NEWS: News[] = [
   { id: 'cellar', title: 'Погреб', text: 'Каждый ход +5 сыру и рыбе рядом.', building: 'cellar', scene: 'cellar-helps-cheese-and-fish' },
   { id: 'smokehouse', title: 'Коптильня', text: 'Мясо и рыба рядом сразу сытнее на 15.', building: 'smokehouse', scene: 'smoke-hits-at-once' },
   // забег 3
-  { id: 'plots', title: 'Два участка', text: 'За ход два здания. Блюдо из трёх продуктов вчетверо сытнее.', scene: 'two-plots-two-builds' },
+  { id: 'plots', title: 'Два участка', text: 'За ход два здания. Большие блюда вчетверо сытнее.', scene: 'simple-dish-and-big-dish' },
   { id: 'milk', title: 'Молочная ферма', text: 'Когда её съедят, следующий квартал получит +5.', building: 'dairy', scene: 'milk-goes-to-the-next-plot' },
   { id: 'crumbs', title: 'Крошки', text: 'За 2 крошки можно взять ещё одно здание.', scene: 'crumbs-buy-the-third-tray' },
-  { id: 'onion', title: 'Луковый огород', text: 'Лук превращает простое блюдо в большое.', building: 'onions', scene: 'onion-joins-a-dish' },
-  { id: 'mill', title: 'Мельница', text: 'Каждый ход +3 каждой пекарне города.', building: 'mill', scene: 'mill-helps-all-bakeries' },
+  { id: 'onion', title: 'Луковый огород', text: 'Блюдо с картофелем и луком вчетверо сытнее.', building: 'onions', scene: 'onion-joins-a-potato-dish' },
+  { id: 'mill', title: 'Мельница', text: 'Каждый ход +3 каждой пекарне города.', building: 'mill', scene: 'every-bakery-gets-three' },
 ]

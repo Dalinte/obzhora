@@ -2,11 +2,11 @@
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
 import { apply, ends, forecast, hints, lastRound, payable, replay, startRun } from '../core/game.ts'
-import { buildingOf } from '../core/rules.ts'
+import { buildingOf, reach } from '../core/rules.ts'
 import { review } from '../core/advice.ts'
 import { lessonStart, skipTo, type Mistake } from '../core/lessons.ts'
 import { PACE } from '../core/pace.ts'
-import type { Block, Command, DishId, Event, Forecast, Hint, Plate, RunSave, State, Uid } from '../core/types.ts'
+import type { Block, BuildingId, Command, DishId, Event, Forecast, Hint, Plate, ProductId, RunSave, State, Uid } from '../core/types.ts'
 import type { GameSound } from '../audio/game.ts'
 import type { Beast, Mood } from '../scene/beast.ts'
 import { Field, type Shine } from '../scene/field.ts'
@@ -41,6 +41,8 @@ const GONE = Symbol('показ оборван')
 const luck = () => Math.random().toString(36).slice(2)
 /** Здесь выйдет новое блюдо из трёх продуктов. */
 const grandOf = (q: Hint) => !!q.dish && (q.after.plates.find((p) => p.block === q.block)?.mult ?? 1) > 2
+/** Каким блюдом выйдет этот квартал. */
+const dishAt = (f: Forecast, block: Uid) => f.plates.find((p) => p.block === block)?.dish ?? null
 export class Play {
   readonly hud: Hud
   readonly signs: Signs
@@ -62,9 +64,11 @@ export class Play {
   private era = 0
   constructor(parts: Parts) {
     this.p = parts; const { root, stage, field, screens } = parts
-    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), peek: (i) => this.peek(i), idle: (i) => { const list = hints(this.state, i); return !!list.length && list.every((x) => !x.gain) }, ring: () => this.ring(), undo: () => this.undo(), book: () => { parts.guide.did('book'); bookScreen(screens, this.profile.pages) }, menu: () => this.menu(), speed: () => { parts.guide.did('speed'); set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) } }, parts.pics)
+    this.hud = new Hud(root, { grab: (i) => this.grab(i, true), peek: (i) => this.peek(i), idle: (i) => { const list = hints(this.state, i); return !!list.length && list.every((x) => !x.gain) }, ring: () => this.ring(), undo: () => this.undo(), book: () => { parts.guide.did('book'); bookScreen(screens, this.profile.pages, this.seen) }, menu: () => this.menu(), speed: () => { parts.guide.did('speed'); set({ speed: settings.speed === 1 ? 2 : 1 }); this.hud.speed(settings.fast, settings.speed === 2) } }, parts.pics)
     this.signs = new Signs(root, stage, field); dishOnTongue('unknown')
     this.signs.onPick = (id) => this.drop(id); this.signs.onOver = (id) => this.hover(id); this.signs.onTold = () => parts.guide.did('sum')
+    // Мышь задержалась над помощником: светится всё, до чего он дотягивается.
+    this.signs.onAbout = (id) => { if (this.hand !== null || this.busy || this.hintMap) return; const i = this.shown.findIndex((b) => b.id === id); field.shine(new Map((this.shown[i]?.plots ?? []).flatMap((x) => (x ? this.reach(i, x.kind) : [])))) }
     const c = stage.canvas
     c.addEventListener('pointermove', (e) => { const free = this.hand === null, id = free && this.busy ? null : field.pick(e); this.signs.about(free ? id : null); if (free) { c.style.cursor = 'default'; return } this.hover(id); c.style.cursor = id !== null && this.hintMap?.has(id) ? 'pointer' : 'default'; if (this.hand !== null && this.over === null) parts.beast.look(stage.unproject(e.clientX, e.clientY, 0.8)) })
     c.addEventListener('pointerleave', () => this.signs.about(null))
@@ -144,12 +148,17 @@ export class Play {
   private get idle() { const s = this.state; return s.phase === 'build' && s.builds > 0 && !this.useful }
   /** Последний ход, и зверь наестся: можно звонить, ничего не строя. */
   private get enough() { return ends(this.state) && !this.now.caught }
+  /** Кварталы, до которых дотянется здание из квартала i. */
+  private reach(i: number, kind: BuildingId) { return reach(this.shown, i, kind).map((j): [Uid, Shine] => [this.shown[j]!.id, 'reach']) }
+  /** Продукты, которые игрок уже видел: всё, что растёт в открытых городах, и продукты зданий, которые ему предлагали. */
+  private get seen(): Set<ProductId> { const run = Math.max(this.profile.run, this.state.run); return new Set([...RUNS.filter((r) => r.id <= run).flatMap((r) => Object.keys(r.land)), ...[...this.profile.met, ...this.save.dealt].flatMap((k) => (k && buildingOf(k).product) || [])]) }
   /** Прогноз под рукой: таблички, зубы, живот, звонок. */
   private paint() {
     const s = this.state, build = s.phase === 'build' && !this.busy, hint = this.over !== null ? this.hintMap?.get(this.over) ?? null : null, f = hint?.after ?? this.now
     this.signs.update({ blocks: this.shown, forecast: this.now, known: s.known, order: s.order, run: s.run, hints: this.hintMap, over: hint ? this.over : null, quiet: this.busy })
     this.p.field.marks(build ? f.bites : []); const all = this.hintMap ? [...this.hintMap.values()] : [], up = all.filter((x) => x.upgrade), list = up.length ? up : all
-    this.p.field.shine(new Map(build ? list.map((x): [Uid, Shine] => [x.block, x.upgrade ? 'upgrade' : x.dish ? 'dish' : 'free']) : []))
+    const zone = build && hint && this.hand !== null ? this.reach(this.shown.findIndex((b) => b.id === hint.block), s.trays[this.hand]!) : []
+    this.p.field.shine(new Map(zone.length ? zone : build ? list.map((x): [Uid, Shine] => [x.block, x.upgrade ? 'upgrade' : x.dish ? 'dish' : 'free']) : []))
     this.p.field.shadow(hint && this.hand !== null ? { block: hint.block, plot: hint.plot, kind: s.trays[this.hand]!, upgrade: hint.upgrade } : null)
     if (this.busy) { this.hud.bell({ on: false, ready: false, danger: false }); return }
     this.hud.belly(s.beast.belly, f.belly, s.beast.hunger, { caught: build && f.caught })
@@ -157,10 +166,14 @@ export class Play {
     if (build && s.run > 1 && this.p.news.has('hungry')) this.hud.holes(s.turn, f.ahead)
     this.hud.bell({ on: build, ready: build && this.hand === null && ((!s.builds && !(this.useful && payable(s))) || !this.useful || this.enough), danger: build && f.caught })
     if (build && f.caught && (this.hand === null || hint)) this.hud.note(`Зверь догонит повозку: не хватает ${s.beast.hunger - f.belly}`, 'bad')
+    // Третий продукт меняет блюдо: заказ под рукой пропадает, а знак подарка уходит молча.
+    else if (build && hint && s.order && dishAt(this.now, hint.block) === s.order && dishAt(f, hint.block) !== s.order) this.hud.note('Здесь выйдет другое блюдо, заказ пропадёт', 'warn')
     // Беду видно за ход: одного красного колпака новичок не заметил. Говорим после стройки, когда ещё можно вернуть здание или докупить: в начале хода это висело бы через раз.
     else if (build && s.run > 1 && !s.builds && f.ahead[1] === 0 && (this.hand === null || hint)) this.hud.note('Следующим обедом зверь догонит повозку', 'warn')
     // Помощник, которому некому помочь: одни нули на табличках новичок принял за молчание игры.
     else if (build && this.hand !== null && this.hintMap?.size && all.every((x) => !x.gain)) this.hud.note(`${buildingOf(s.trays[this.hand]!).name} сейчас никому не поможет`)
+    // Подносы закрыты: в последний ход строить уже незачем.
+    else if (build && this.idle && s.run > 1) this.hud.note('Последний обед, еды хватает. Звони')
     else if (performance.now() - this.warned > 2500) this.hud.note(null)
     if (!build) return
     this.p.sound.place(this.now.caught ? 'danger' : 'town')
@@ -259,7 +272,7 @@ export class Play {
       case 'open': { field.tremble(e.block); this.signs.signEl(e.block)?.classList.add('over'); const food = field.food(e.block), c = chew.get(e.block) ?? 1.6, k = e.pace; if (food) waits.push(beast.bite(food, { open: PACE.open * k, snap: PACE.snap * k, chew: Math.max(0.2, c - (PACE.snap + PACE.gulp) * k), gulp: PACE.gulp * k })); break }
       case 'bite': this.signs.counter(mouth()); this.shown = this.shown.filter((b) => b.id !== e.block); this.signs.remove(e.block); break
       case 'part': this.signs.part(e.part.product, e.part.satiety, e.sum); break
-      case 'times': this.signs.times(e.dish, before.known.includes(e.dish), e.mult, e.sum); beast.taste(dishOnTongue(e.dish), 0.7); break
+      case 'times': this.signs.times(e.dish, before.known.includes(e.dish) || e.dish === before.order, e.mult, e.sum); beast.taste(dishOnTongue(e.dish), 0.7); break
       case 'flat': this.signs.flat(e.add, e.sum); break
       case 'fed': waits.push(landed = this.signs.toBelly(this.hud.bellyPoint(), e.satiety, PACE.fly * 0.9).then(live(() => { belly = e.belly; this.hud.belly(belly, belly, hunger, { seconds: 0.3 }) }))); waits.push(field.slide()); void beast.crawl(0.5); break
       case 'page': void this.toast(h('small', null, 'Новая страница книги'), h('i', null, dishPic(e.dish, true)), h('b', null, dishName(e.dish)), PACE.page - 0.1); this.feel('amazed'); break

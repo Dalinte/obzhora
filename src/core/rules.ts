@@ -47,6 +47,8 @@ function* targets(blocks: readonly Block[], i: number, e: Effect): Iterable<numb
   else if (e.who === 'around') { for (const j of [i - 1, i, i + 1]) if (blocks[j]) yield j }
   else if (e.who === 'city') yield* blocks.keys()
 }
+/** Кварталы, до которых здание из квартала i дотягивается: свой и соседние, следующий или весь город. Кто заботится только о себе, не дотягивается никуда. */
+export const reach = (blocks: readonly Block[], i: number, kind: BuildingId): number[] => [...new Set(buildingOf(kind).effects.flatMap((e) => (e.who === 'self' ? [] : [...targets(blocks, i, e)])))]
 const apart = (blocks: readonly Block[], i: number, h: House, e: Effect, n: number): Gain[] => {
   const by = { house: h.id }, satiety = satietyOf(e) * n
   if (e.who === 'self') return [{ by, block: blocks[i]!, house: h, satiety }]

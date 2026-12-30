@@ -1,5 +1,5 @@
 import { h } from './dom.ts'
-import { blocks, boxOf, findSpot, placeOf, type Place } from './place.ts'
+import { blocks, boxOf, findSpot, placeOf, type Place, type Side } from './place.ts'
 export type { Place } from './place.ts'
 
 // Подсказка по наведению. Термины в тексте пишутся как [[звон]] и сразу раскрываются карточками рядом:
@@ -76,7 +76,7 @@ export function hideTip(by: unknown = null) {
   layer?.classList.remove('on')
 }
 
-/** Подсказка для элемента интерфейса: по наведению и по фокусу с клавиатуры. */
+/** Подсказка для элемента интерфейса: по наведению и по фокусу с клавиатуры. С какой стороны ей встать, элемент говорит сам: data-tip="left". */
 export function tip(el: HTMLElement, make: () => Tip | null, delay = 140, still = false) {
   /** По вещи щёлкнули: о ней уже знают. Подсказка вернётся, когда мышь уйдёт и придёт снова. */
   let known = false
@@ -85,7 +85,7 @@ export function tip(el: HTMLElement, make: () => Tip | null, delay = 140, still 
     waiting = el
     timer = window.setTimeout(() => {
       waiting = null
-      const t = make(), place = placeOf(el)
+      const t = make(), place = placeOf(el, el.dataset.tip as Side | undefined)
       if (t && place) showTip(t, place, el, still)
     }, wait)
   }

@@ -5,6 +5,7 @@ import { icon } from './icons.ts'
 import { again, AGAIN, btn, CITY, main, paper } from './paper.ts'
 import { tile, type Pics, type Tile } from './scenes.ts'
 import type { Screens } from './screens.ts'
+import { tip } from './tip.ts'
 
 /** Место игрока в забеге: город, раунд, всего раундов. Всё с единицы. */
 export interface Where { run: number; round: number; rounds: number }
@@ -35,21 +36,21 @@ export function pauseScreen(screens: Screens, o: { round: (() => void) | null; c
   const leave = (go: () => void) => () => { screens.clear(); go() }
   // Пройденные раунды жалко потерять из-за промаха мышью: про них спрашиваем.
   const ask = (go: () => void) => () => {
-    const el = paper(h('h2', null, `${AGAIN.city}?`), h('p', null, `Сейчас идёт раунд ${o.at[0]} из ${o.at[1]}. Всё построенное пропадёт.`), h('div', { class: 'row-btn' }, again(AGAIN.city, leave(go)), btn('Вернуться', () => screens.close(el), true)))
+    const el = paper(h('h2', null, `${AGAIN.city}?`), h('p', null, `Сейчас идёт раунд ${o.at[0]} из ${o.at[1]}. Всё построенное пропадёт.`), h('div', { class: 'row-btn' }, again('city', 1, leave(go)), btn('Вернуться', () => screens.close(el), true)))
     screens.show(el)
   }
   const el = paper(h('h2', null, 'Пауза'), main('Продолжить', () => screens.close(el)),
-    h('div', { class: 'row-btn small' }, again(AGAIN.round, o.round && leave(o.round)), again(AGAIN.city, o.city && (o.at[0] > 1 ? ask(o.city) : leave(o.city)))),
+    h('div', { class: 'row-btn small' }, again('round', o.at[0], o.round && leave(o.round)), again('city', 1, o.city && (o.at[0] > 1 ? ask(o.city) : leave(o.city)))),
     ...controls(), h('div', { class: 'row-btn small' }, btn('Клавиши', () => keysScreen(screens), true), btn('Главное меню', leave(o.home), true)))
   el.classList.add('pause'); screens.show(el)
 }
 
 /** at: город, к которому вернёт «Продолжить», round 0: он ещё не начат. null: игрок здесь впервые. fresh: новая игра, null, пока играть заново нечего. */
 export function homeScreen(screens: Screens, o: { at: Where | null; go: () => void; fresh: (() => void) | null }) {
-  const go = () => o.go(), at = o.at
+  const go = () => o.go(), at = o.at, gear = h('button', { class: 'round', type: 'button', 'aria-label': 'Настройки', 'data-tip': 'left', onclick: () => settingsScreen(screens) }, icon('gear')); tip(gear, () => ({ title: 'Настройки' }))
   screens.show(h('div', { class: 'menu' }, h('h1', null, 'Обжора'), h('p', null, 'Он съест твой город. Приготовь его повкуснее.'),
-    h('div', { class: 'menu-btns' }, h('button', { class: 'btn main', type: 'button', onclick: go }, at ? 'Продолжить' : 'Играть', at && h('small', null, `${CITY[at.run - 1]} город${at.round ? `, раунд ${at.round}` : ''}`)), o.fresh && again('Новая игра', o.fresh, false, 'wagon')),
-    h('button', { class: 'round', type: 'button', 'aria-label': 'Настройки', title: 'Настройки', onclick: () => settingsScreen(screens) }, icon('gear'))), { closable: false, enter: go })
+    h('div', { class: 'menu-btns' }, h('button', { class: 'btn main', type: 'button', onclick: go }, at ? 'Продолжить' : 'Играть', at && h('small', null, `${CITY[at.run - 1]} город${at.round ? `, раунд ${at.round}` : ''}`)), o.fresh && h('button', { class: 'btn gold', type: 'button', onclick: o.fresh }, icon('wagon'), 'Новая игра')),
+    gear), { closable: false, enter: go })
 }
 
 /** Чем узнаётся город: два его квартала. */
