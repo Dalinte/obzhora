@@ -111,6 +111,7 @@ export interface Rules {
   plots: number           // участков в квартале
   trays: number           // подносов
   builds: number          // построек за ход
+  first?: number          // на сколько построек больше в первый ход раунда
   levels: number          // максимум улучшения
   wild: number            // сытость дикого продукта
   crumbs: number          // крошек за съеденное блюдо

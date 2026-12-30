@@ -70,9 +70,8 @@ const loving = (love: BuildingId, bot: Bot): Bot => (s, list, r) => {
 function endow(s: State, tools: readonly string[]) {
   for (const id of tools) {
     const add = toolOf(id).rules ?? {}; s.tools.push(id)
-    for (const k of Object.keys(add) as (keyof typeof add)[]) s.rules[k] += add[k]!
+    for (const k of Object.keys(add) as (keyof typeof add)[]) s.rules[k] = (s.rules[k] ?? 0) + add[k]!
     for (const b of s.blocks) b.wild.satiety += add.wild ?? 0
-    for (let n = 0; n < (add.length ?? 0); n++) s.blocks.push({ id: s.nextId++, wild: { product: s.blocks[n]!.wild.product, satiety: s.rules.wild }, plots: Array(s.rules.plots).fill(null), extra: [], mult: 0, lane: 0 })
   }
 }
 /** Какой прибор берёт толковый, если предложили два. */
@@ -155,7 +154,9 @@ else if (import.meta.main) {
     const rows: Record<string, unknown> = {}, use: Record<string, Record<string, string>> = {}
     for (const b of list) {
       const all = await crowd({ bot: b, n: Number(n), id, mode, extra }), avg = (f: (g: Game) => number) => +(all.reduce((s, g) => s + f(g), 0) / all.length).toFixed(1), at = all[0]!.at.map((_, j) => all.reduce((s, g) => s + g.at[j]!, 0)), sum = at.reduce((x, y) => x + y, 0) || 1, s: Record<string, number> = {}, k: Record<string, number> = {}
-      rows[b] = { 'побед %': Math.round(all.filter((g) => g.won).length / all.length * 100), 'гибель по раундам': roundsOf(id).map((_, q) => all.filter((g) => !g.won && g.round === q).length).join(' '), ...(extra.retry ? { 'повторов по раундам': roundsOf(id).map((_, q) => avg((g) => g.tries[q]!)).join(' ') } : {}), 'лишних укусов': avg((g) => g.extra), заказов: avg((g) => g.served), 'лишних построек': avg((g) => g.refresh), 'самый сытный квартал': avg((g) => g.big), 'квартал в конце': avg((g) => g.late), 'больше всего в животе': avg((g) => g.belly), 'место от пасти %': at.slice(0, 6).map((x) => Math.round(x / sum * 100)).join(' ') }
+      // Насколько сытный квартал у тех, кто дожил до четвёртого раунда. Погибшие раньше сюда не входят: их нули занизили бы среднее.
+      const late = (l: Game[]) => { const x = l.filter((g) => g.late); return +(x.reduce((n, g) => n + g.late, 0) / (x.length || 1)).toFixed(1) }
+      rows[b] = { 'побед %': Math.round(all.filter((g) => g.won).length / all.length * 100), 'гибель по раундам': roundsOf(id).map((_, q) => all.filter((g) => !g.won && g.round === q).length).join(' '), ...(extra.retry ? { 'повторов по раундам': roundsOf(id).map((_, q) => avg((g) => g.tries[q]!)).join(' ') } : {}), 'лишних укусов': avg((g) => g.extra), заказов: avg((g) => g.served), 'лишних построек': avg((g) => g.refresh), 'самый сытный квартал': avg((g) => g.big), 'квартал в конце': late(all), 'больше всего в животе': avg((g) => g.belly), 'место от пасти %': at.slice(0, 6).map((x) => Math.round(x / sum * 100)).join(' ') }
       for (const g of all) { for (const x in g.seen) s[x] = (s[x] ?? 0) + g.seen[x]!; for (const x in g.took) k[x] = (k[x] ?? 0) + g.took[x]! }
       use[b] = Object.fromEntries(Object.keys(s).sort().map((x) => [x, Math.round((k[x] ?? 0) / s[x]! * 100) + '%']))
     }

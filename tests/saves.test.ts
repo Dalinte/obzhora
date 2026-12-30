@@ -37,6 +37,10 @@ test('кто прошёл второй город в пробе, тому отк
   const at = (name: string) => { open(files.find((f) => f.name === name)!.all); return readProfile().run }
   assert.deepEqual([at('1.1.1'), at('1.4.4-won'), at('2.5.2-placed'), at('2.5.4-won')], [1, 2, 2, 3])
 })
+test('Скатерть из прошлого выпуска: лишний квартал остаётся, новое правило действует', () => {
+  const all = structuredClone(files.find((f) => f.name === '2.5.2-placed')!.all); all.run.data.now.tools = ['cloth']; all.run.data.now.rules.length = 7; open(all); const now = readSave()!.now
+  assert.deepEqual([now.rules.length, now.rules.first], [7, 1]); open(files.find((f) => f.name === '1.3.2-placed')!.all); assert.equal(readSave()!.now.rules.first, undefined)
+})
 test('испорченное сохранение не запирает игру: город начинается заново, профиль цел', () => {
   const all = structuredClone(files.find((f) => f.name === '2.5.2-placed')!.all); all.run.data.now.blocks[0].wild.product = 'нет-такого'
   open(all); assert.equal(readSave(), null); assert.equal(readProfile().run, 2)

@@ -11,6 +11,8 @@ export const roundOf = (s: State): RoundDef => runOf(s.run).rounds[s.round]!
 export const turnOf = (s: State): TurnDef => roundOf(s).turns[s.turn]!
 export const lastTurn = (s: State) => s.turn === roundOf(s).turns.length - 1
 export const lastRound = (s: State) => s.round === runOf(s.run).rounds.length - 1
+/** Сколько зданий можно поставить в этот ход, не считая тех, что за крошки. */
+export const room = (s: State) => Math.min(s.rules.builds + (s.turn ? 0 : s.rules.first ?? 0), s.rules.trays)
 export const scales = (s: State): Scales => ({ rules: s.rules, tools: s.tools, order: s.order })
 
 /** Журнал сам ведёт время: say пишет событие сейчас, wait двигает часы. */
@@ -77,7 +79,7 @@ function deal(s: State, log: Log) {
     if (trays.includes(s.promised)) s.promised = null
     else if (!given && (s.turn === 1 || int(s.rng.order, 0, 1))) { trays[trays.findLastIndex((k) => k !== star)] = s.promised; s.promised = null } // новинку с карточки не вытесняет
   }
-  s.builds = Math.min(s.rules.builds, trays.length)
+  s.builds = Math.min(room(s), trays.length)
   while (trays.length < n) trays.push(null)
   s.trays = trays
   log.say({ e: 'turn', round: s.round, turn: s.turn, trays: [...trays], ...(turn.news ? { news: turn.news } : {}) })
@@ -205,9 +207,8 @@ export function apply(state: State, command: Command): Result {
       s.tools.push(id); s.gifts = []; s.phase = 'build'
       log.say({ e: 'gift', tool: id }); log.wait(PACE.work)
       const add = toolOf(id).rules ?? {}
-      for (const k of Object.keys(add) as (keyof typeof add)[]) s.rules[k] += add[k]!
+      for (const k of Object.keys(add) as (keyof typeof add)[]) s.rules[k] = (s.rules[k] ?? 0) + add[k]!
       if (add.wild) { for (const b of s.blocks) b.wild.satiety += add.wild; log.gains(s.blocks.map((b) => ({ by: { tool: id }, block: b, house: null, satiety: add.wild! }))); log.wait(PACE.work) }
-      for (let n = 0; n < (add.length ?? 0); n++) { const b = block(s, ground(s)); s.blocks.push(b); log.say({ e: 'road', block: structuredClone(b) }); log.wait(PACE.road) }
       onward(s, log)
       return done()
     }

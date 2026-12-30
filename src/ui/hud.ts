@@ -27,6 +27,9 @@ export function scheme(kind: BuildingId, level = 1): HTMLElement | null {
 /** Сколько каждый ход добавляют продукту взятые приборы: тёрка сыру, лёд рыбе. Без этого поднос спорил бы с полем. */
 const helped = (product: string, tools: readonly string[]) => tools.flatMap((t) => toolOf(t).effects).reduce((n, e) => n + (e.when === 'turn' && e.who === 'city' && e.only?.products?.includes(product) && 'satiety' in e.give ? e.give.satiety : 0), 0)
 
+/** «два здания»: сколько можно поставить. */
+export const homes = (n: number) => ['', 'одно здание', 'два здания', 'три здания'][n] ?? `${n} ${plural(n, 'здание', 'здания', 'зданий')}`
+
 /** Высоты в рисунке живота: дно и место, куда доходит полный живот. Чуть выше плеч: уровень заходит в горлышко, и чертам просторнее. */
 const FLOOR = GUT.floor, CEIL = GUT.ceil - 36, TALL = GUT.height
 export class Hud {
@@ -70,7 +73,7 @@ export class Hud {
     tip(this.bellyEl, () => ({ title: 'Живот', text: 'Красная черта показывает голод: столько нужно зверю на каждый обед. После обеда эта сытость уходит из живота.\nПолосы показывают, что добавит этот обед.' }))
     tip(this.orderEl, () => { const d = DISHES.find((x) => x.id === this.wish); return d ? { title: d.name, body: () => h('div', { class: 'recipe' }, d.needs.flatMap((id, i) => [i ? h('span', null, '+') : null, productPic(id), h('span', null, productOf(id).name.toLowerCase())])) } : null })
     tip(this.crumbsEl, () => ({ title: 'Крошки', text: `Каждое съеденное блюдо роняет крошку.\nЗа ${RUNS[0]!.rules.extra} крошки можно взять ещё одно здание в тот же ход.` }))
-    tip(this.placesEl, () => ({ title: 'Места для зданий', text: `За ход можно поставить два здания.${this.placesEl.querySelector('.more') ? '\nКрошек хватает ещё на одно.' : ''}` }))
+    tip(this.placesEl, () => ({ title: 'Места для зданий', text: `В этот ход можно поставить ${homes(Number(this.placesEl.dataset.all))}.${Number(this.placesEl.dataset.gift) ? '\nОдно место добавила Скатерть.' : ''}${this.placesEl.querySelector('.more') ? '\nКрошек хватает ещё на одно.' : ''}` }))
     tip(this.roadEl, () => ({ title: 'Дорога до ворот', text: `Колпак это ход, костёр это раунд. В воротах Обжора застрянет.${this.holeEl() ? '\nКрасный колпак: без новых построек он съест в этот ход столько кварталов. Повозка вместо числа означает, что он её догонит.' : ''}` }))
   }
 
@@ -127,12 +130,12 @@ export class Hud {
   }
   /**
    * За ход можно поставить несколько зданий: между подносами и звонком лежит по месту на каждое, поставленное занимает своё.
-   * all: сколько мест обычных, ноль прячет их вовсе. extra: крошек хватает ещё на одно, для него открывается отдельное место.
+   * all: сколько мест без крошек, ноль прячет их вовсе. gift: сколько последних из них добавила Скатерть. extra: крошек хватает ещё на одно, для него открывается отдельное место.
    */
-  places(all: number, put: readonly BuildingId[], extra: boolean) {
-    const n = Math.max(all, put.length) + (extra ? 1 : 0); this.placesEl.hidden = !all
+  places(all: number, put: readonly BuildingId[], gift: number, extra: boolean) {
+    const n = Math.max(all, put.length) + (extra ? 1 : 0), given = (i: number) => i < all && i >= all - gift; this.placesEl.hidden = !all; this.placesEl.dataset.all = String(all); this.placesEl.dataset.gift = String(gift)
     this.placesEl.setAttribute('aria-label', `Зданий за ход: ${put.length} из ${n}`)
-    this.placesEl.replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { class: i >= all ? 'more' : '' }, put[i] ? h('img', { src: this.pics.get(put[i]!) ?? '', alt: '' }) : i >= all ? icon('crumb') : null)))
+    this.placesEl.replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { class: i >= all ? 'more' : given(i) ? 'given' : '' }, put[i] ? h('img', { src: this.pics.get(put[i]!) ?? '', alt: '' }) : i >= all ? icon('crumb') : given(i) ? toolPic('cloth') : null)))
   }
   trayEl(i: number) { return this.traysEl.children[i] as HTMLElement | undefined }
   /** Счётчик крошек слева от подносов. */

@@ -1,7 +1,7 @@
 // Ведёт забег на экране: принимает щелчки, шлёт команды ядру, проигрывает журнал и сохраняет игру.
 import * as THREE from 'three'
 import { RUNS } from '../content/index.ts'
-import { apply, ends, forecast, hints, lastRound, payable, replay, startRun } from '../core/game.ts'
+import { apply, ends, forecast, hints, lastRound, payable, replay, room, startRun } from '../core/game.ts'
 import { buildingOf, reach } from '../core/rules.ts'
 import { review } from '../core/advice.ts'
 import { lessonStart, skipTo, type Mistake } from '../core/lessons.ts'
@@ -17,7 +17,7 @@ import type { Stage } from '../scene/stage.ts'
 import { bookScreen, giftScreen, lostScreen, newsCard, wonScreen } from '../ui/cards.ts'
 import { h, plural } from '../ui/dom.ts'
 import type { Guide } from '../ui/guide.ts'
-import { Hud, leg } from '../ui/hud.ts'
+import { homes, Hud, leg } from '../ui/hud.ts'
 import { dishPic, icon } from '../ui/icons.ts'
 import { pauseScreen } from '../ui/menus.ts'
 import type { News } from '../ui/news.ts'
@@ -140,8 +140,8 @@ export class Play {
   private trays() {
     const s = this.state, kinds = s.trays.flatMap((k, i) => (k ? [{ k, i }] : [])), fresh = new Set(kinds.filter(({ k }) => !this.profile.met.includes(k)).map(({ k }) => k)), better = new Set(kinds.filter(({ i }) => hints(s, i).some((x) => x.upgrade)).map(({ k }) => k))
     // Одно здание за ход: мест не показываем, хватает подносов. Ставить больше незачем: пустые места не зовут.
-    const put = s.phase === 'build' ? this.save.dealt.flatMap((k, i) => (k && !s.trays[i] ? [k] : [])) : []
-    this.hud.places(s.rules.builds < 2 ? 0 : this.idle ? Math.min(put.length, s.rules.builds) : s.rules.builds, put, s.phase === 'build' && payable(s) && s.trays.some(Boolean) && !this.idle)
+    const put = s.phase === 'build' ? this.save.dealt.flatMap((k, i) => (k && !s.trays[i] ? [k] : [])) : [], all = Math.min(room(s), this.save.dealt.filter(Boolean).length)
+    this.hud.places(all < 2 ? 0 : this.idle ? Math.min(put.length, all) : all, put, Math.max(0, all - s.rules.builds), s.phase === 'build' && payable(s) && s.trays.some(Boolean) && !this.idle)
     this.hud.trays(this.idle ? { ...s, trays: s.trays.map(() => null) } : s, this.idle ? s.trays.map(() => null) : this.save.dealt, this.hand, { fresh, better, price: s.phase === 'build' && !s.builds && s.open.includes('crumbs') ? { cost: s.rules.extra, enough: payable(s) } : null })
   }
   /** Последний ход, еды хватает: подносы закрыты, остаётся позвонить. */
@@ -199,7 +199,7 @@ export class Play {
   private grab(i: number, press = false) {
     const s = this.state; if (this.busy || s.phase !== 'build' || !s.trays[i]) return
     if (this.idle) return
-    if (!s.builds && !payable(s)) { this.say(s.open.includes('crumbs') ? `Не хватает крошек: нужно ${s.rules.extra}, есть ${s.crumbs}` : s.rules.builds > 1 ? 'За ход можно поставить два здания' : 'За ход можно поставить одно здание'); return }
+    if (!s.builds && !payable(s)) { this.say(s.open.includes('crumbs') ? `Не хватает крошек: нужно ${s.rules.extra}, есть ${s.crumbs}` : `${s.turn || !s.rules.first ? 'За' : 'В этот'} ход можно поставить ${homes(room(s))}`); return }
     if (this.hand === i) { this.release(); return }
     hideTip(); this.pressed = press; this.hand = i; this.over = null; this.hintMap = new Map(hints(s, i).map((x) => [x.block, x])); this.p.guide.did('grab'); this.p.sound.ui('grab'); this.trays(); this.paint()
   }

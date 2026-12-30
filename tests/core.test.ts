@@ -188,10 +188,15 @@ test('от чего отказался, то в следующем подарк�
     assert.equal(seen[0]!.includes('cloth'), false); assert.equal(seen[1]!.some((t) => seen[0]!.slice(1).includes(t)), false, 'отвергнутое в прошлый раз ждёт'); assert.ok(seen[1]!.includes('cloth'), 'а отвергнутое раньше вернулось')
   }
 })
-test('подарок действует сразу: ложка на то, что уже растёт, скатерть открывает квартал', () => {
+test('ложка действует сразу на то, что уже растёт, скатерть даёт лишнее здание в первый ход раунда', () => {
   const s = startRun(2, 'дары').state; Object.assign(s, { phase: 'gift', gifts: ['spoon', 'cloth'] })
   const wild = s.blocks.map((b) => b.wild.satiety), a = must(s, { do: 'gift', pick: 0 }).state; assert.deepEqual(a.blocks.slice(0, 6).map((b) => b.wild.satiety), wild.map((n) => n + 2)); assert.equal(a.blocks.at(-1)!.wild.satiety, 4)
-  assert.equal(must(s, { do: 'gift', pick: 1 }).state.blocks.length, s.blocks.length + 2)
+  for (const [id, usual] of [[2, 1], [3, 2]] as const) {
+    let c = startRun(id, 'скатерть').state; Object.assign(c, { phase: 'gift', gifts: ['spoon', 'cloth'] }); c = must(c, { do: 'gift', pick: 1 }).state; const seen: string[] = []
+    // Подносов в учебном первом ходу бывает меньше, чем мест.
+    for (let n = 0; n < 60 && c.phase !== 'won'; n++) { if (c.phase === 'build') { const dealt = c.trays.filter(Boolean).length; assert.equal(c.builds, Math.min(usual + (c.turn ? 0 : 1), dealt)); seen.push(`${c.turn ? 'другой' : 'первый'} ${c.builds}`); c.beast.belly = 999 } c = must(c, c.phase === 'camp' ? { do: 'go' } : c.phase === 'gift' ? { do: 'gift', pick: 0 } : { do: 'ring' }).state }
+    assert.ok(seen.includes(`первый ${usual + 1}`) && seen.includes(`другой ${usual}`), seen.join())
+  }
 })
 test('команды не по месту отвергаются и ничего не меняют', () => {
   const s = startRun(1, 'отказ').state

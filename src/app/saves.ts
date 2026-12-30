@@ -3,11 +3,11 @@ import { BUILDINGS, PRODUCTS, RUNS } from '../content/index.ts'
 import type { Profile, Rules, RunSave, State } from '../core/types.ts'
 import { slot } from './save.ts'
 
-/** Выпуск c334755 хранил забег под версией 2, цена крошек звалась refresh. Недостающие правила берём из забега. */
+/** Выпуск c334755 хранил забег под версией 2, цена крошек звалась refresh. Недостающие правила берём из забега. Скатерть тогда удлиняла город: лишний квартал остаётся, и новое её правило действует тоже. */
 function oldRun(data: unknown, from: number): RunSave | null {
   if (from !== 2) return null
   const s = data as RunSave
-  const fix = (x: State): State => { const { refresh: _, ...rules } = x.rules as Rules & { refresh?: number }; return { ...x, rules: { ...RUNS.find((r) => r.id === x.run)!.rules, ...rules } } }
+  const fix = (x: State): State => { const { refresh: _, ...rules } = x.rules as Rules & { refresh?: number }; return { ...x, rules: { ...RUNS.find((r) => r.id === x.run)!.rules, ...(x.tools.includes('cloth') ? { first: 1 } : {}), ...rules } } }
   // Начала раундов, которые игрок перепрыгнул, лежат пустыми.
   return { ...s, now: fix(s.now), undo: s.undo.map(fix), starts: s.starts.map((x) => x && fix(x)), played: s.played.map((p) => ({ before: fix(p.before), ready: fix(p.ready) })) }
 }
