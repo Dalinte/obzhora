@@ -42,7 +42,8 @@ kbd{font-weight:800}
 .tray .label>b{font-size:1.35rem;font-weight:800;line-height:1.15;white-space:nowrap}.tray .label>span{display:flex;align-items:center;gap:.3rem;font-size:1.9rem;font-weight:1000;line-height:1.1}
 button.tray:hover:not(.rest){translate:0 -.5rem}button.tray:hover:not(.rest) img{scale:1.07}
 .tray.held{translate:0 -1.2rem!important}.tray.held>.prop,.tray.held .label{--c:#ffd23f}
-.tray.rest{filter:saturate(.45) brightness(.8);cursor:not-allowed}
+/* Крошек не хватает: поднос гаснет, а цена на нём остаётся красной. */
+.tray.rest{cursor:not-allowed}.tray.rest>:not(.price){filter:saturate(.45) brightness(.8)}
 .tray em{position:absolute;left:50%;top:-.7rem;translate:-50%;z-index:2;white-space:nowrap;height:2.55rem;padding:.27rem 2.2rem 0;font-style:normal;font-size:1.35rem;line-height:1.25;font-weight:900;color:#fff;rotate:-2deg}
 .trays.nudge .tray{animation:nudge .4s 2}
 .scheme{display:inline-flex;align-items:center;gap:.3rem;font-size:1.6rem}/* Ряд кварталов: прибавка достаётся не только этому. Плитка та же, что на поле. */
