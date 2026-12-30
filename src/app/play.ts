@@ -135,7 +135,9 @@ export class Play {
   }
   private trays() {
     const s = this.state, kinds = s.trays.flatMap((k, i) => (k ? [{ k, i }] : [])), fresh = new Set(kinds.filter(({ k }) => !this.profile.met.includes(k)).map(({ k }) => k)), better = new Set(kinds.filter(({ i }) => hints(s, i).some((x) => x.upgrade)).map(({ k }) => k))
-    this.hud.places(s.rules.builds, this.save.dealt.flatMap((k, i) => (k && !s.trays[i] ? [k] : [])), s.phase === 'build' && payable(s) && s.trays.some(Boolean) && !this.idle)
+    // Одно здание за ход: мест не показываем, хватает подносов. Ставить больше незачем: пустые места не зовут.
+    const put = s.phase === 'build' ? this.save.dealt.flatMap((k, i) => (k && !s.trays[i] ? [k] : [])) : []
+    this.hud.places(s.rules.builds < 2 ? 0 : this.idle ? Math.min(put.length, s.rules.builds) : s.rules.builds, put, s.phase === 'build' && payable(s) && s.trays.some(Boolean) && !this.idle)
     this.hud.trays(this.idle ? { ...s, trays: s.trays.map(() => null) } : s, this.idle ? s.trays.map(() => null) : this.save.dealt, this.hand, { fresh, better, price: s.phase === 'build' && !s.builds && s.open.includes('crumbs') ? { cost: s.rules.extra, enough: payable(s) } : null })
   }
   /** Последний ход, еды хватает: подносы закрыты, остаётся позвонить. */

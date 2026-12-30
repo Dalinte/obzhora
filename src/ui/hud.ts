@@ -124,10 +124,10 @@ export class Hud {
   }
   /**
    * За ход можно поставить несколько зданий: между подносами и звонком лежит по месту на каждое, поставленное занимает своё.
-   * extra: крошек хватает ещё на одно, для него открывается отдельное место. Одно здание за ход: мест не показываем, хватает подносов.
+   * all: сколько мест обычных, ноль прячет их вовсе. extra: крошек хватает ещё на одно, для него открывается отдельное место.
    */
   places(all: number, put: readonly BuildingId[], extra: boolean) {
-    this.placesEl.hidden = all < 2; const n = Math.max(all, put.length) + (extra ? 1 : 0)
+    const n = Math.max(all, put.length) + (extra ? 1 : 0); this.placesEl.hidden = !all
     this.placesEl.setAttribute('aria-label', `Зданий за ход: ${put.length} из ${n}`)
     this.placesEl.replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { class: i >= all ? 'more' : '' }, put[i] ? h('img', { src: this.pics.get(put[i]!) ?? '', alt: '' }) : i >= all ? icon('crumb') : null)))
   }

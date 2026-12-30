@@ -5,6 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 
 type Box = Record<string, any>
+const CITY = ['Первый', 'Второй', 'Третий']
 const look = (page: Page) => page.evaluate(() => { const g = (window as any).game, p = g?.play; return p ? { busy: p.playing || g.line.playing, open: g.screens.open as boolean, phase: p.state.phase as string, id: `${p.state.run}.${p.state.round + 1}.${p.state.turn + 1}`, builds: p.state.builds as number, belly: p.state.beast.belly as number, houses: p.state.blocks.flatMap((b: any) => b.plots.map((h: any) => (h ? `${h.kind}${h.level}.${h.satiety}` : '-'))).join() as string } : null })
 const start = async (page: Page) => { await page.locator('.menu .main').click(); await page.waitForFunction(() => !!(window as any).game?.play) }
 
@@ -13,13 +14,13 @@ async function check(page: Page, shot: (name: string) => Promise<void>, dir: str
   for (const file of readdirSync(dir).filter((f) => f.startsWith(process.env.ONLY ?? ''))) {
     const all = JSON.parse(readFileSync(`${dir}/${file}`, 'utf8')) as Box, name = file.replace('.json', ''), was = all.run?.data.now
     await page.evaluate((x) => { localStorage.clear(); for (const [k, v] of Object.entries(x)) localStorage.setItem(`obzhora.${k}`, JSON.stringify(v)) }, all)
-    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.menu .main'); const word = await page.locator('.menu .main').innerText(); await start(page)
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.menu .main'); const word = (await page.locator('.menu .main').innerText()).replace(/\s*\n\s*/g, ', '); await start(page)
     let s = await look(page); for (let i = 0; i < 160 && (s!.busy || (s!.phase === 'lost' && !(await page.locator('.shade.on').count()))); i++) { await page.waitForTimeout(50); s = await look(page) }
     await page.waitForTimeout(450); await shot(`сохранение-${name}`)
     // Город пройден: начинается следующий.
-    if (!was) { say(name, word === 'Продолжить' && s!.id === `${Number(name[0]) + 1}.1.1`, `${word}, ${s!.id}`); continue }
+    if (!was) { say(name, word === `Продолжить, ${CITY[Number(name[0])]} город` && s!.id === `${Number(name[0]) + 1}.1.1`, `${word}, ${s!.id}`); continue }
     // Привал уже шёл, когда игру закрыли: он доигрывается сам, и начинается ход.
-    say(name, word === 'Продолжить' && s!.id === `${was.run}.${was.round + 1}.${was.turn + 1}` && (was.phase === 'camp' ? s!.phase === 'build' : s!.phase === was.phase), `${word}, ${s!.id} ${s!.phase}, в животе ${s!.belly}, ${s!.houses}`)
+    say(name, word === `Продолжить, ${CITY[was.run - 1]} город, раунд ${was.round + 1}` && s!.id === `${was.run}.${was.round + 1}.${was.turn + 1}` && (was.phase === 'camp' ? s!.phase === 'build' : s!.phase === was.phase), `${word}, ${s!.id} ${s!.phase}, в животе ${s!.belly}, ${s!.houses}`)
   }
 }
 

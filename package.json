@@ -10,6 +10,7 @@
     "bots": "/srv/projects/city-builder/tools/heavy node tools/bots.ts",
     "shot": "/srv/projects/city-builder/tools/heavy node tools/shot.ts",
     "quick": "/srv/projects/city-builder/tools/heavy --quick node tools/shot.ts",
+    "all": "bash tools/all.sh",
     "thumbs": "/srv/projects/city-builder/tools/heavy node tools/thumbs.ts",
     "docs": "node tools/docs.ts",
     "deploy": "bash tools/deploy.sh"
